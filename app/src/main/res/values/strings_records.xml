@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="records_retry_mode">失败重试</string>
-    <string name="records_scope_history">历史相册同步日志</string>
-    <string name="records_scope_realtime">实时同步日志</string>
+    <string name="records_scope_history">历史相册守护日志</string>
+    <string name="records_scope_realtime">实时守护日志</string>
     <string name="records_scope_legacy">旧版记录</string>
     <string name="records_scope_back">返回本页日志</string>
     <string name="records_scope_legacy_hint">升级保留了这些记录。旧版本没有标记它们属于历史还是实时。</string>
     <string name="records_scope_retry_all">将「%1$s」中当前失败的项目加入重试队列。</string>
-    <string name="records_scope_retry_queued">已加入 %1$d 个待重试文件。请开始相应的同步任务。</string>
+    <string name="records_scope_retry_queued">已加入 %1$d 个待重试文件。请开始相应的守护任务。</string>
     <string name="records_refresh">刷新记录</string>
     <string name="records_filter_all">全部</string>
     <string name="records_waiting_retry">待重试</string>
@@ -19,7 +19,7 @@
     <string name="record_media_loading">正在查找本机媒体…</string>
     <string name="record_media_permission">需要完整的照片和视频读取权限，才能核对并预览本机文件。</string>
     <string name="record_media_unavailable">本机相册中找不到这条记录的唯一对应文件。文件可能已删除、移出相册或所在存储已断开。</string>
-    <string name="record_media_unverified">本机文件的名称或时间与同步记录无法核对，已隐藏媒体预览。</string>
+    <string name="record_media_unverified">本机文件的名称或时间与守护记录无法核对，已隐藏媒体预览。</string>
     <string name="record_media_preview_unavailable">已找到本机文件，但无法生成预览。</string>
     <string name="record_media_photo">照片</string>
     <string name="record_media_video">视频</string>
@@ -43,14 +43,14 @@
     <string name="records_pending_unknown_channel">原频道已不在当前映射中</string>
     <string name="records_pending_destination">媒体归属日期 %1$s\n回执记录时间 %2$s\n原 Telegram 会话 %3$s</string>
     <string name="records_pending_unknown_reason">[SEND-UNKNOWN] 没有保存完整的发送回执，请先到 Telegram 核对是否收到。</string>
-    <string name="records_pending_pause_first">可让相册继续同步。若要处理这条记录，请先到原会话核对，仅在保存核对结果时暂停相册。</string>
-    <string name="records_pause_album">暂停相册同步</string>
+    <string name="records_pending_pause_first">可让相册继续守护。若要处理这条记录，请先到原会话核对，仅在保存核对结果时暂停相册。</string>
+    <string name="records_pause_album">暂停相册守护</string>
     <string name="records_pause_album_next">正在暂停相册任务。停止后再点这条记录，核对原会话是否收到。</string>
     <string name="records_pending_delivered">频道里已收到</string>
     <string name="records_pending_retry">频道里没有，允许重试</string>
     <string name="records_pending_confirm">确认核对结果</string>
     <string name="records_pending_delivered_confirm">确认此项已出现在 Telegram 原频道后，将它标记为已收到。</string>
-    <string name="records_pending_retry_confirm">确认 Telegram 原频道没有收到此项后，再允许重试。下次同步会按当前设置的频道发送。</string>
+    <string name="records_pending_retry_confirm">确认 Telegram 原频道没有收到此项后，再允许重试。下次守护会按当前设置的频道发送。</string>
     <string name="records_pending_resolving">正在保存核对结果…</string>
     <string name="records_pending_marked_received">已标记为收到。</string>
     <string name="records_pending_marked_retry">已允许重试。</string>

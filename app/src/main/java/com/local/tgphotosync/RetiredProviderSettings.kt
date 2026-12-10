@@ -16,7 +16,7 @@ internal fun removeRetiredProviderSettings(context: Context) {
     val keysRemoved = runCatching {
         val keystore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         keystore.deleteEntry("tgphotosync_ai_provider_v1")
-        keystore.deleteEntry("tgphotoly_ai_gemini_v1")
+        keystore.deleteEntry("tguard_ai_gemini_v1")
     }.isSuccess
     // Retry on the next process start if storage or Keystore was unavailable.
     if (filesRemoved && keysRemoved) migrations.edit().putBoolean(migration, true).apply()

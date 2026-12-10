@@ -59,7 +59,7 @@ private fun checkHistoryWaitNoticeFlow(gallery: GalleryRoutingFixture, output: B
     val firstRequests = listOf(history(first), history(unknown))
     val delayedReply = hold(firstRequests.last(), timeout = true)
     start(realtime = false)
-    await("历史同步正在等待第二份回执") { requests == firstRequests }
+    await("历史守护正在等待第二份回执") { requests == firstRequests }
     start(realtime = true)
     await("历史运行中启动实时监听") { SyncService.snapshot.mode == SyncMode.COMBINED }
     val live = publish("wait-live", PhotoOrigin.CAMERA)
@@ -71,7 +71,7 @@ private fun checkHistoryWaitNoticeFlow(gallery: GalleryRoutingFixture, output: B
     fun syncNotice(): Notification? = manager.activeNotifications.firstOrNull { it.id == 1001 }?.notification
     val guardTitle = context.getString(R.string.guard_notice_title)
     val endLabel = context.getString(R.string.sync_notice_end_history_action)
-    // 26.12.9 起常驻通知对外统一伪装为「KY安全」守护提示：合并历史期间也只显示守护文案，
+    // 26.12.9 起常驻通知对外统一伪装为「TGuard」守护提示：合并历史期间也只显示守护文案，
     // 不再暴露等待历史的标题或「先发实时照片」动作。结束历史优先仍可用（应用内 MainActivity 对话框），
     // 这里改为直接调用同款入口 SyncService.endHistoryPriority，验证功能与下游行为不变。
     await("合并历史期间常驻通知仍只显示守护文案，不泄露等待状态") {
@@ -169,7 +169,7 @@ private fun checkHistoryFirst(gallery: GalleryRoutingFixture, output: Bundle) = 
     val firstRequests = listOf(history(first), history(unknown))
     val delayedReply = hold(firstRequests.last(), timeout = true)
     start(realtime = false)
-    await("先启动的历史同步正在等待第二份回执") { requests == firstRequests }
+    await("先启动的历史守护正在等待第二份回执") { requests == firstRequests }
     check(SyncService.snapshot.mode == SyncMode.HISTORY_ONLY)
     check(SyncContinuity.unfinishedHistory(context) != null)
     start(realtime = true)

@@ -62,6 +62,8 @@ internal class BackgroundHealthActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        SettingsGate.guardActivity(this)
+        if (isFinishing) return
         setContentView(R.layout.activity_background_health)
         GlassWindowHelper.enableEdgeToEdge(this)
         bindPageNavigation(R.id.btnBackgroundHealthBack, R.id.backgroundHealthScrollContent)
@@ -103,6 +105,8 @@ internal class BackgroundHealthActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        SettingsGate.guardOnResume(this)
+        if (isFinishing) return
         BackgroundAccessReminder.check(this)
         handler.post(refresh)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {

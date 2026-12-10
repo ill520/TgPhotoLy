@@ -78,7 +78,7 @@
 
             <Button
                 android:id="@+id/btnGuideBotFather"
-                style="@style/Widget.TgPhotoLy.TextButton"
+                style="@style/Widget.TGuard.TextButton"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="@string/token_guide_open_official" />
@@ -157,7 +157,7 @@
 
             <Button
                 android:id="@+id/btnGuideReturnToToken"
-                style="@style/Widget.TgPhotoLy.Secondary"
+                style="@style/Widget.TGuard.Secondary"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/ui_space_16"

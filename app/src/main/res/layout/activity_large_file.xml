@@ -15,7 +15,7 @@
 
         <Button
             android:id="@+id/btnLargeFileBack"
-            style="@style/Widget.TgPhotoLy.TextButton"
+            style="@style/Widget.TGuard.TextButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content" />
 
@@ -30,7 +30,7 @@
             android:textStyle="bold" />
 
         <com.local.tgphotosync.FrostedGlassLayout
-            style="@style/Widget.TgPhotoLy.BackgroundHealth.Card"
+            style="@style/Widget.TGuard.BackgroundHealth.Card"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             app:glassVariant="card">
@@ -48,14 +48,14 @@
 
             <TextView
                 android:id="@+id/largeFileMethodDetail"
-                style="@style/Widget.TgPhotoLy.BackgroundHealth.Detail"
+                style="@style/Widget.TGuard.BackgroundHealth.Detail"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="@string/large_files_instructions" />
 
             <Button
                 android:id="@+id/btnLargeFilePick"
-                style="@style/Widget.TgPhotoLy.Secondary"
+                style="@style/Widget.TGuard.Secondary"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/ui_space_12"
@@ -63,14 +63,14 @@
 
             <TextView
                 android:id="@+id/largeFileSelection"
-                style="@style/Widget.TgPhotoLy.BackgroundHealth.Detail"
+                style="@style/Widget.TGuard.BackgroundHealth.Detail"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:accessibilityLiveRegion="polite" />
 
             <Button
                 android:id="@+id/btnLargeFileHandoff"
-                style="@style/Widget.TgPhotoLy.Primary"
+                style="@style/Widget.TGuard.Primary"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/ui_space_12"

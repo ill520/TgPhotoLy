@@ -34,7 +34,7 @@ internal fun checkHomeSyncCounts(test: Instrumentation, output: Bundle) {
     check(ctx.getSystemService(ConnectivityManager::class.java).activeNetwork == null)
     check(MainActivity.hasFullMediaAccess(ctx) && RecordingLibrary.granted(ctx))
     val movie = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES),
-        "TgPhotoLyQA/tgphoto-newer.mp4")
+        "TGuardQA/tgphoto-newer.mp4")
     check(movie.length() in 1..100_000) { "请预置离线合成视频" }
     val video = movie.readBytes()
     val jpeg = ByteArrayOutputStream().use { stream ->
@@ -114,20 +114,20 @@ internal fun checkHomeSyncCounts(test: Instrumentation, output: Bundle) {
         return (0 until view.childCount).asSequence().flatMap { visibleText(view.getChildAt(it)) }
     }
     fun checkCounts(activity: MainActivity, photos: Int, videos: Int, audio: Int) {
-        val expectedCounts = "本次已同步 $photos 张照片、$videos 个视频、$audio 条录音"
+        val expectedCounts = "本次已守护 $photos 张照片、$videos 个视频、$audio 条录音"
         await(expectedCounts) {
             var match = false
             test.runOnMainSync {
                 val button = activity.findViewById<Button>(R.id.btnOverviewRealtime)
                 val counts = activity.findViewById<TextView>(R.id.tvHomeSessionCounts)
-                match = button.text.toString().lines().first() == "暂停同步" && counts.isShown &&
+                match = button.text.toString().lines().first() == "暂停守护" &&
                     counts.text.toString() == expectedCounts
             }
             match
         }
         test.runOnMainSync {
+            // 主界面只保留防护状态、按钮和开始时间；本次统计写入隐藏的会话计数视图。
             val texts = visibleText(activity.findViewById(R.id.homeScreen)).toList()
-            check(texts.count { it == expectedCounts } == 1)
             check(texts.none { "监听" in it || "锁屏测试" in it }) { "主页显示了调试状态：$texts" }
         }
     }
@@ -141,7 +141,7 @@ internal fun checkHomeSyncCounts(test: Instrumentation, output: Bundle) {
         val activity = test.startActivitySync(Intent(ctx, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(MainActivity.EXTRA_OPEN_HOME, true)) as MainActivity
         home = activity
-        test.runOnMainSync { check(activity.findViewById<Button>(R.id.btnOverviewRealtime).text.toString() == "实时同步") }
+        test.runOnMainSync { check(activity.findViewById<Button>(R.id.btnOverviewRealtime).text.toString() == "开始守护") }
         start(activity)
         checkCounts(activity, 0, 0, 0)
         // 开启后按钮第二行显示「已开启 时:分:秒」，并随时间递增。
@@ -150,7 +150,7 @@ internal fun checkHomeSyncCounts(test: Instrumentation, output: Bundle) {
             var text = ""
             test.runOnMainSync { text = activity.findViewById<Button>(R.id.btnOverviewRealtime).text.toString() }
             val lines = text.lines()
-            if (lines.size != 2 || lines[0] != "暂停同步") return null
+            if (lines.size != 2 || lines[0] != "暂停守护") return null
             val (h, m, s) = elapsedPattern.matchEntire(lines[1])?.destructured ?: return null
             return h.toLong() * 3_600 + m.toLong() * 60 + s.toLong()
         }
@@ -172,7 +172,7 @@ internal fun checkHomeSyncCounts(test: Instrumentation, output: Bundle) {
         checkCounts(activity, 1, 2, 3)
         check(requests.toSet() == expected && requests.size == expected.size)
         tapButton(activity)
-        await("主页实时同步已停止", ::stopFinished)
+        await("主页实时守护已停止", ::stopFinished)
         start(activity)
         checkCounts(activity, 0, 0, 0)
         check(requests.toSet() == expected && requests.size == expected.size)
@@ -180,7 +180,7 @@ internal fun checkHomeSyncCounts(test: Instrumentation, output: Bundle) {
     } finally {
         HomeRecordingSync.stop(ctx)
         if (SyncService.snapshot.running) SyncService.pause(ctx)
-        await("清理主页实时同步", ::stopFinished)
+        await("清理主页实时守护", ::stopFinished)
         test.runOnMainSync { home?.finish() }
         rows.forEach { resolver.delete(it, null, null) }
         RealtimePhotoSources.save(ctx, previousPhotos)

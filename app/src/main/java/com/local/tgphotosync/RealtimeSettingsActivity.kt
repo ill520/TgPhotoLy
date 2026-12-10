@@ -28,6 +28,8 @@ internal class RealtimeSettingsActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        SettingsGate.guardActivity(this)
+        if (isFinishing) return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setRecentsScreenshotEnabled(false)
         setContentView(R.layout.activity_realtime_settings)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -43,6 +45,8 @@ internal class RealtimeSettingsActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        SettingsGate.guardOnResume(this)
+        if (isFinishing) return
         routes.values.forEach { it.reload() }
     }
 

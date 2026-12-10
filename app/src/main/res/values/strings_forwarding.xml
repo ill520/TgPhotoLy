@@ -3,9 +3,9 @@
     <string name="forwarding_mode_year">按年份</string>
     <string name="forwarding_mode_unified">统一目标</string>
     <string name="forwarding_year_help">历史备份只包含已填写年份的照片和视频，按文件保存时间判断年份。要备份所有年份，请选择「统一目标」。</string>
-    <string name="forwarding_history_year_required">请在「历史相册同步 → 转发方向」添加并保存至少一个具体年份，或选择「统一目标」备份所有年份</string>
+    <string name="forwarding_history_year_required">请在「历史相册守护 → 转发方向」添加并保存至少一个具体年份，或选择「统一目标」备份所有年份</string>
     <string name="forwarding_history_unsaved">转发方向有未保存的修改。请先核验并保存当前设置，再开始历史备份。</string>
-    <string name="forwarding_unified_help">历史补传的照片和视频共用一个目标。实时同步可在「设置 → 实时转发方向」选择独立目标，也可沿用历史转发方向。</string>
+    <string name="forwarding_unified_help">历史补传的照片和视频共用一个目标。实时守护可在「设置 → 实时转发方向」选择独立目标，也可沿用历史转发方向。</string>
     <string name="forwarding_year_header">年份</string>
     <string name="forwarding_year_hint">2026</string>
     <string name="forwarding_year_label">%1$s 年</string>
@@ -33,7 +33,7 @@
     <string name="forwarding_field_target_empty">转发目标还未填写。请输入 t.me 链接、@用户名或数字会话 ID，再点「核验转发方向」。</string>
     <string name="forwarding_field_check_target">请点「核验转发方向」，确认 Telegram 会话后再保存。</string>
     <string name="forwarding_history_bot_required">还没有可用的历史补传机器人令牌。请先在本页「历史补传机器人」填写并保存 @BotFather 发给你的令牌。</string>
-    <string name="forwarding_pause_first">请先暂停当前同步。任务退出后可核验或保存。</string>
+    <string name="forwarding_pause_first">请先暂停当前守护。任务退出后可核验或保存。</string>
     <string name="forwarding_verified_target">%1$s → %2$s</string>
     <string name="forwarding_target_type">%1$s · %2$s</string>
     <string name="forwarding_target_private">私有会话</string>
@@ -43,10 +43,10 @@
     <string name="forwarding_confirm_body">%1$s\n\n确认后，尚未发送的原件将发往以上会话。成员可以保存文件，原件中可能带有拍摄地点。</string>
     <string name="forwarding_save">保存转发设置</string>
     <string name="forwarding_saving">正在保存转发设置…</string>
-    <string name="forwarding_saved">已保存，可从「历史相册同步」开始补传。实时同步可在「设置 → 实时转发方向」确认独立目标，也可沿用历史转发方向。</string>
+    <string name="forwarding_saved">已保存，可从「历史相册守护」开始补传。实时守护可在「设置 → 实时转发方向」确认独立目标，也可沿用历史转发方向。</string>
     <string name="forwarding_stale">机器人或已保存的转发设置发生变化，请重新核验。</string>
     <string name="forwarding_save_error">暂时无法保存转发设置，请检查存储并重新核验。</string>
-    <style name="Widget.TgPhotoLy.ForwardingTarget" parent="">
+    <style name="Widget.TGuard.ForwardingTarget" parent="">
         <item name="android:background">@drawable/settings_input_background</item>
         <item name="android:ellipsize">end</item>
         <item name="android:hint">@string/forwarding_input_hint</item>
@@ -63,7 +63,7 @@
         <item name="android:textSize">@dimen/ui_control_text</item>
     </style>
 
-    <style name="Widget.TgPhotoLy.ForwardingLookup" parent="">
+    <style name="Widget.TGuard.ForwardingLookup" parent="">
         <item name="android:background">@drawable/glass_press_darken_rounded</item>
         <item name="android:minHeight">@dimen/ui_touch_target</item>
         <item name="android:saveEnabled">false</item>
@@ -73,7 +73,7 @@
         <item name="android:visibility">gone</item>
     </style>
 
-    <style name="Widget.TgPhotoLy.SourceOption" parent="">
+    <style name="Widget.TGuard.SourceOption" parent="">
         <item name="android:background">@drawable/glass_press_darken_rounded</item>
         <item name="android:minHeight">@dimen/ui_touch_target</item>
         <item name="android:saveEnabled">false</item>
@@ -81,7 +81,7 @@
         <item name="android:textSize">@dimen/ui_control_text</item>
     </style>
 
-    <style name="Widget.TgPhotoLy.ForwardingFeedback" parent="">
+    <style name="Widget.TGuard.ForwardingFeedback" parent="">
         <item name="android:layout_marginTop">4dp</item>
         <item name="android:accessibilityLiveRegion">polite</item>
         <item name="android:textSize">13sp</item>

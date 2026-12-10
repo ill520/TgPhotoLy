@@ -77,7 +77,7 @@ private fun migrateGalleryKeys(
     }
     if (renames.isEmpty()) return held
 
-    // 单次批量改键，避免对几万行同步日志逐张全表扫描；事务期间临时表固定在同一连接。
+    // 单次批量改键，避免对几万行守护日志逐张全表扫描；事务期间临时表固定在同一连接。
     db.execSQL("CREATE TEMP TABLE IF NOT EXISTS gallery_key_moves (old_id TEXT PRIMARY KEY, new_id TEXT NOT NULL, name TEXT NOT NULL)")
     db.execSQL("CREATE INDEX IF NOT EXISTS temp.gallery_key_destination ON gallery_key_moves(new_id)")
     db.execSQL("DELETE FROM gallery_key_moves")

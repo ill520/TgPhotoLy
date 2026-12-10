@@ -24,33 +24,33 @@
 
     <CheckBox
         android:id="@+id/cbRealtimeSourceCamera"
-        style="@style/Widget.TgPhotoLy.SourceOption"
+        style="@style/Widget.TGuard.SourceOption"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="@string/origin_camera" />
 
     <CheckBox
         android:id="@+id/cbRealtimeSourceScreenshot"
-        style="@style/Widget.TgPhotoLy.SourceOption"
+        style="@style/Widget.TGuard.SourceOption"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="@string/origin_screenshot" />
 
     <CheckBox
         android:id="@+id/cbRealtimeSourceDownload"
-        style="@style/Widget.TgPhotoLy.SourceOption"
+        style="@style/Widget.TGuard.SourceOption"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="@string/origin_download" />
 
     <CheckBox
         android:id="@+id/cbRealtimeSourceOther"
-        style="@style/Widget.TgPhotoLy.SourceOption"
+        style="@style/Widget.TGuard.SourceOption"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="@string/origin_other" />
 
-    <!-- 实时同步录音功能已冻结（26.12.9）。下面「录音」分组由 HomeRecordingSourceControls
+    <!-- 实时守护录音功能已冻结（26.12.9）。下面「录音」分组由 HomeRecordingSourceControls
          按 RecordingFeature.REALTIME_ENABLED 程序化显隐：正式包关闭时整组隐藏，
          测试进程打开时照常显示，便于验证保留的底层代码。 -->
     <TextView
@@ -66,35 +66,35 @@
 
     <CheckBox
         android:id="@id/cbHomeRecordingCall"
-        style="@style/Widget.TgPhotoLy.SourceOption"
+        style="@style/Widget.TGuard.SourceOption"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="@string/recording_origin_call" />
 
     <CheckBox
         android:id="@id/cbHomeRecordingQq"
-        style="@style/Widget.TgPhotoLy.SourceOption"
+        style="@style/Widget.TGuard.SourceOption"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="@string/home_sync_recording_qq" />
 
     <CheckBox
         android:id="@id/cbHomeRecordingWechat"
-        style="@style/Widget.TgPhotoLy.SourceOption"
+        style="@style/Widget.TGuard.SourceOption"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="@string/home_sync_recording_wechat" />
 
     <CheckBox
         android:id="@id/cbHomeRecordingRecorder"
-        style="@style/Widget.TgPhotoLy.SourceOption"
+        style="@style/Widget.TGuard.SourceOption"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="@string/recording_origin_recorder" />
 
     <CheckBox
         android:id="@id/cbHomeRecordingOther"
-        style="@style/Widget.TgPhotoLy.SourceOption"
+        style="@style/Widget.TGuard.SourceOption"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="@string/recording_origin_other" />

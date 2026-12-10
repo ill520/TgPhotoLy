@@ -13,5 +13,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "TgPhotoLy"
+rootProject.name = "TGuard"
 include(":app")

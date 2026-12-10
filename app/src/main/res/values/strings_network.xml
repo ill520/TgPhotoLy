@@ -49,9 +49,9 @@
     <string name="network_skipped">上一项未通过，已跳过</string>
     <string name="network_local_ok">已连接，可尝试访问外网</string>
     <string name="network_tls_ok">已验证证书，经%1$s连接</string>
-    <string name="network_bot_missing">[BOT-CONFIG] 请先在相应同步页面保存有效格式的机器人令牌。</string>
+    <string name="network_bot_missing">[BOT-CONFIG] 请先在相应守护页面保存有效格式的机器人令牌。</string>
     <string name="network_bot_ok">Telegram 已确认机器人身份</string>
-    <string name="network_target_missing">[TARGET-CONFIG] 请在相应同步页面确认转发方向后重新排查。</string>
+    <string name="network_target_missing">[TARGET-CONFIG] 请在相应守护页面确认转发方向后重新排查。</string>
     <string name="network_target_private">私聊已找到。只读检查无法确认对方是否已屏蔽机器人。请对方打开机器人并点击「开始」。</string>
     <string name="network_target_topic_required">[TARGET-TOPIC] 这是频道的私信会话，发消息还需要指定话题。请在转发方向中改选频道本身、普通群组或个人私聊。</string>
     <string name="network_target_ok">已确认可在所选目标发文字与文件</string>
@@ -64,18 +64,18 @@
     <string name="network_limited_seconds">[TG-429] Telegram 正在限流，请在 %1$d 秒后重新排查。</string>
     <string name="network_api_failed">[TG-%1$d] Telegram 未完成检查，请稍后重新排查。</string>
     <string name="network_unknown_error">[NET-CHECK] 无法完成检查，请核对连接方式并重新排查。</string>
-    <style name="Widget.TgPhotoLy.NetworkRadio" parent="">
+    <style name="Widget.TGuard.NetworkRadio" parent="">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:minHeight">@dimen/ui_touch_target</item>
         <item name="android:textColor">@color/app_ink</item>
         <item name="android:textSize">@dimen/ui_control_text</item>
     </style>
-    <style name="Widget.TgPhotoLy.NetworkText" parent="Widget.TgPhotoLy.BackgroundHealth.Detail">
+    <style name="Widget.TGuard.NetworkText" parent="Widget.TGuard.BackgroundHealth.Detail">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
     </style>
-    <style name="Widget.TgPhotoLy.NetworkResult" parent="Widget.TgPhotoLy.NetworkText">
+    <style name="Widget.TGuard.NetworkResult" parent="Widget.TGuard.NetworkText">
         <item name="android:accessibilityLiveRegion">polite</item>
     </style>
 </resources>

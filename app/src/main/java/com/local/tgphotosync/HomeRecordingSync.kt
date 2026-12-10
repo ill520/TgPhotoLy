@@ -110,16 +110,16 @@ internal object HomeRecordingSync {
         if (isActive(context)) return
         val prefs = RecordingSettings.prefs(context)
         require(!prefs.contains("session") && !RecordingService.historyStarting && RecordingService.activeSession == null) {
-            "请先暂停录音机同步页里的任务，等它停止后再开启主页录音。"
+            "请先暂停录音机守护页里的任务，等它停止后再开启主页录音。"
         }
-        require(selected(context).isNotEmpty()) { "请先勾选至少一种要实时同步的录音来源。" }
+        require(selected(context).isNotEmpty()) { "请先勾选至少一种要实时守护的录音来源。" }
         require(RecordingLibrary.granted(context)) { "请先允许应用读取手机共享存储中的录音。" }
         val route = RecordingConsent.liveRoute(context)
         require(expectedRoute == null || expectedRoute == route.key) {
             "实时录音方向或来源已变化，请重新确认后开启。"
         }
         SyncContinuity.ensureSyncNotificationChannel(context)
-        require(SyncContinuity.canShowSyncNotification(context)) { "请先允许同步通知，再开启主页实时录音。" }
+        require(SyncContinuity.canShowSyncNotification(context)) { "请先允许守护通知，再开启主页实时录音。" }
         val run = UUID.randomUUID().toString()
         val boot = SyncContinuity.bootCount(context)
         check(boot >= 0) { "无法核对本次系统启动，请重试。" }

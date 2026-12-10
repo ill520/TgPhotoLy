@@ -52,7 +52,7 @@ internal class RecordingService : BackupForegroundService() {
             val prefs = RecordingSettings.prefs(context)
             synchronized(HomeRecordingSync) {
                 require(!historyStarting && !prefs.contains("session") && activeSession == null &&
-                    !HomeRecordingSync.isActive(context)) { "请先暂停正在运行的录音同步，等它停止后再开启。" }
+                    !HomeRecordingSync.isActive(context)) { "请先暂停正在运行的录音守护，等它停止后再开启。" }
                 historyStarting = true
             }
             try {
@@ -67,7 +67,7 @@ internal class RecordingService : BackupForegroundService() {
                     "历史录音接收设置已变化，请重新确认录音清单。"
                 }
                 SyncContinuity.ensureSyncNotificationChannel(context)
-                require(SyncContinuity.canShowSyncNotification(context)) { "请先允许同步通知，再开启历史录音同步。" }
+                require(SyncContinuity.canShowSyncNotification(context)) { "请先允许守护通知，再开启历史录音守护。" }
                 RecordingJournal(context).use {
                     require(it.pending() == null) { "请先核对上一条历史录音是否已收到。" }
                 }
@@ -83,7 +83,7 @@ internal class RecordingService : BackupForegroundService() {
                 }
                 if (!RecordingSources.save(context, inventory.sources) ||
                     !RecordingConsent.grant(context, run, prefs.edit().putString("session", run)
-                        .putString("status", "正在启动历史录音同步"))) {
+                        .putString("status", "正在启动历史录音守护"))) {
                     prefs.edit().remove("session").commit()
                     throw RecordingProblem("无法保存历史录音任务，请检查手机剩余空间。")
                 }
@@ -110,7 +110,7 @@ internal class RecordingService : BackupForegroundService() {
             try {
                 ContextCompat.startForegroundService(context, Intent(context, RecordingService::class.java))
             } catch (_: IllegalStateException) {
-                paused(context, "系统限制了后台启动，请打开历史录音同步页重新开启。")
+                paused(context, "系统限制了后台启动，请打开历史录音守护页重新开启。")
             } catch (_: SecurityException) {
                 paused(context, "缺少前台运行权限，请检查通知和电池设置后重新开启。")
             }
@@ -176,14 +176,14 @@ internal class RecordingService : BackupForegroundService() {
         val homeRequested = home != null && (history == null || (homeMode && session == home))
         val wanted = if (homeRequested) home else history
         if (!promoted || !SyncContinuity.canShowSyncNotification(this)) {
-            if (wanted != null) finish(wanted, homeRequested, "请允许同步通知，再重新开启录音同步。")
+            if (wanted != null) finish(wanted, homeRequested, "请允许守护通知，再重新开启录音守护。")
             stopSelfResult(startId)
             return START_NOT_STICKY
         }
         if (intent?.action == PAUSE) {
             if (wanted != null && wanted == intent.getStringExtra("session")) {
                 val saved = if (homeRequested) HomeRecordingSync.finish(this, wanted, HomeRecordingSync.PAUSED)
-                    else paused(this, "已暂停历史录音同步。")
+                    else paused(this, "已暂停历史录音守护。")
                 if (!saved) android.widget.Toast.makeText(this, "已停止本次发送，暂停状态未能写入。请检查手机存储后再试。",
                     android.widget.Toast.LENGTH_LONG).show()
                 stopSelfResult(startId)
@@ -198,7 +198,7 @@ internal class RecordingService : BackupForegroundService() {
         try {
             startForeground(NOTICE, notice(wanted, homeRequested))
         } catch (_: RuntimeException) {
-            finish(wanted, homeRequested, "请允许同步通知，再重新开启录音同步。")
+            finish(wanted, homeRequested, "请允许守护通知，再重新开启录音守护。")
             stopSelfResult(startId)
             return START_NOT_STICKY
         }
@@ -217,7 +217,7 @@ internal class RecordingService : BackupForegroundService() {
             try {
                 reason = synchronize(wanted, homeRequested)
             } catch (stop: InterruptedException) {
-                reason = stop.message ?: "录音同步已停止，可重新开启。"
+                reason = stop.message ?: "录音守护已停止，可重新开启。"
                 Thread.currentThread().interrupt()
             } catch (_: SecurityException) {
                 reason = "读取录音的权限已关闭，请在系统设置里允许读取音乐和音频。"
@@ -232,7 +232,7 @@ internal class RecordingService : BackupForegroundService() {
                     if (session == wanted && !cancelled) {
                         if (homeRequested && HomeRecordingSync.session(this) == wanted && reason != null &&
                             SyncContinuity.canShowSyncNotification(this)) notifyHomeError(requireNotNull(reason))
-                        finish(wanted, homeRequested, reason ?: "录音同步已停止，可重新开启。")
+                        finish(wanted, homeRequested, reason ?: "录音守护已停止，可重新开启。")
                         stopSelfResult(latestStartId)
                     }
                 }
@@ -252,7 +252,7 @@ internal class RecordingService : BackupForegroundService() {
         if (!RecordingLibrary.granted(this)) throw SecurityException()
         val frozen = if (home) null else {
             HistoricalRecordingInventory.load(this, run)
-                ?: throw RecordingProblem("旧版任务已暂停，请在历史录音同步页使用历史录音专用机器人并重新确认清单。")
+                ?: throw RecordingProblem("旧版任务已暂停，请在历史录音守护页使用历史录音专用机器人并重新确认清单。")
         }
         val homeRoute = if (home) RecordingConsent.liveRoute(this) else null
         if (homeRoute != null && !RecordingConsent.sameLiveRoute(this, homeRoute))
@@ -296,7 +296,7 @@ internal class RecordingService : BackupForegroundService() {
                 active()
                 if (!SyncContinuity.canShowSyncNotification(this) ||
                     getSystemService(NotificationManager::class.java).activeNotifications.none { it.id == NOTICE })
-                    throw InterruptedException("同步通知已关闭或移除，请允许通知后重新开启。")
+                    throw InterruptedException("守护通知已关闭或移除，请允许通知后重新开启。")
                 beforeDelivery?.invoke()
             }, ::report)
             transport = sender
@@ -315,7 +315,7 @@ internal class RecordingService : BackupForegroundService() {
                 while (true) {
                     active()
                     if (!SyncContinuity.canShowSyncNotification(this))
-                        throw RecordingProblem("同步通知已关闭，请允许通知后重新开启。")
+                        throw RecordingProblem("守护通知已关闭，请允许通知后重新开启。")
                     try {
                         if (frozen != null) {
                             val target = checkNotNull(historicalTarget)

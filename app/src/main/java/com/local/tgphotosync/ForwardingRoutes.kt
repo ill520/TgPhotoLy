@@ -22,7 +22,7 @@ internal object ForwardingRoutes {
     private const val HISTORY_CREDENTIAL_REVISION = "history_credential_revision"
     private const val LIVE_CREDENTIAL_REVISION = "live_credential_revision"
     private const val MAX_CHAT_ID = 4_503_599_627_370_495L
-    private const val INVALID = "请到「历史相册同步 → 转发方向」核验并保存目标"
+    private const val INVALID = "请到「历史相册守护 → 转发方向」核验并保存目标"
     private val yearPattern = Regex("[0-9]{4}")
 
     private data class Saved(val bot: String, val options: ForwardingOptions, val credentialRevision: Long)

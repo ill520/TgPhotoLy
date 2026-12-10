@@ -3,7 +3,7 @@ package com.local.tgphotosync
 import android.content.Context
 import java.util.Locale
 
-/** 实时同步中照片和视频的来源。只依据系统相册登记的目录、文件名和保存应用判断，认不出的归「其他」。 */
+/** 实时守护中照片和视频的来源。只依据系统相册登记的目录、文件名和保存应用判断，认不出的归「其他」。 */
 internal enum class PhotoOrigin(val key: String) {
     CAMERA("camera"), SCREENSHOT("screenshot"), DOWNLOAD("download"), OTHER("other");
 
@@ -74,7 +74,7 @@ private val recorderPackages = setOf("com.android.soundrecorder", "com.sec.andro
 private val nonRecordingDirectories = setOf("music", "ringtones", "alarms", "notifications", "podcasts", "audiobooks")
 private val callNamePattern = Regex("""通话录音|call[ _-]?rec""")
 
-/** 返回 null 表示不是录音（铃声、音乐等），任何勾选都不会同步。 */
+/** 返回 null 表示不是录音（铃声、音乐等），任何勾选都不会守护。 */
 internal fun classifyRecordingOrigin(fileName: String, relativePath: String?, ownerPackage: String?,
                                      flags: AudioFlags = AudioFlags()): RecordingOrigin? {
     if (flags.ringtone || flags.alarm || flags.notification) return null
@@ -91,7 +91,7 @@ internal fun classifyRecordingOrigin(fileName: String, relativePath: String?, ow
     return RecordingOrigin.OTHER
 }
 
-/** 实时同步要发送哪些来源的照片和视频。只影响实时同步，历史补传不受影响。 */
+/** 实时守护要发送哪些来源的照片和视频。只影响实时守护，历史补传不受影响。 */
 internal object RealtimePhotoSources {
     private const val PREFS = "tg_realtime_sources"
     private const val KEY = "photo_sources"
@@ -105,13 +105,13 @@ internal object RealtimePhotoSources {
     fun legacySelection(context: Context): Set<PhotoOrigin> {
         val preferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         preferences.getStringSet(KEY, null)?.let { saved -> return saved.mapNotNullTo(HashSet(), PhotoOrigin::of) }
-        // 首次使用时沿用旧版「排除截图」规则，其余来源全部同步，与升级前的行为一致。
+        // 首次使用时沿用旧版「排除截图」规则，其余来源全部守护，与升级前的行为一致。
         val excludeScreenshots = try { SyncRulesStore.load(context).excludeScreenshots } catch (_: IllegalStateException) { false }
         return PhotoOrigin.entries.filterTo(HashSet()) { !(excludeScreenshots && it == PhotoOrigin.SCREENSHOT) }
     }
 }
 
-/** 录音同步要发送哪些来源。存放在录音同步自己的偏好中。 */
+/** 录音守护要发送哪些来源。存放在录音守护自己的偏好中。 */
 internal object RecordingSources {
     private const val KEY = "sources"
     /** 尚未选择时的默认勾选：只有电话和录音机，避免一次补传整个下载目录或其他音频。 */

@@ -289,7 +289,7 @@ internal object RecordingLibrary {
             wechat -> HomeRecordingOrigin.WECHAT
             origin == RecordingOrigin.CALL -> HomeRecordingOrigin.CALL
             origin == RecordingOrigin.RECORDER -> HomeRecordingOrigin.RECORDER
-            // 下载目录和未识别的公共目录也可能存有音乐，只在有可识别的录音线索时纳入实时同步。
+            // 下载目录和未识别的公共目录也可能存有音乐，只在有可识别的录音线索时纳入实时守护。
             name.substringAfterLast('.', "").lowercase(Locale.ROOT) in speechExtensions ||
                 recordingName.containsMatchIn(name.lowercase(Locale.ROOT)) ||
                 directories.any { it == "recordings" || recordingName.containsMatchIn(it) } -> HomeRecordingOrigin.OTHER

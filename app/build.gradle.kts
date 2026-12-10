@@ -5,7 +5,7 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-val signingDir = providers.environmentVariable("TGPHOTOLY_SIGNING_DIR")
+val signingDir = providers.environmentVariable("TGUARD_SIGNING_DIR")
     .orNull?.let { rootProject.file(it) }
 val signingProperties = signingDir?.resolve("signing.properties")?.let { config ->
     require(config.isFile) { "本机签名目录缺少 signing.properties" }
@@ -21,8 +21,8 @@ android {
         minSdk = 26
         targetSdk = 34
         testInstrumentationRunner = "com.local.tgphotosync.SyncRecoveryInstrumentation"
-        versionCode = 26120901
-        versionName = "26.12.9"
+        versionCode = 26121001
+        versionName = "26.12.10"
     }
 
     val localSigning = signingProperties?.let { config ->
@@ -62,7 +62,7 @@ android {
 
 tasks.matching { it.name in setOf("packageRelease", "packageReleaseBundle") }.configureEach {
     doFirst {
-        check(signingProperties != null) { "请先设置 TGPHOTOLY_SIGNING_DIR 指向本机签名目录" }
+        check(signingProperties != null) { "请先设置 TGUARD_SIGNING_DIR 指向本机签名目录" }
     }
 }
 

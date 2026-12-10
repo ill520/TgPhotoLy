@@ -111,11 +111,11 @@ internal object SyncContinuity {
     fun historyResumeIssue(context: Context): String? {
         val binding = unfinishedHistory(context) ?: return null
         val config = try { SyncMode.HISTORY_ONLY.startupConfig(context, restoring = true) }
-        catch (_: IllegalArgumentException) { return "上次历史相册同步尚未完成，请先核验历史转发方向。" }
+        catch (_: IllegalArgumentException) { return "上次历史相册守护尚未完成，请先核验历史转发方向。" }
         val rules = try { SyncRulesStore.load(context) }
         catch (_: IllegalStateException) { return context.getString(R.string.dashboard_rules_invalid) }
         return if (historyPassBinding(config, rules) == binding) null
-            else "上次历史相册同步尚未完成，配置已变化。请从历史相册页面重新开始。"
+            else "上次历史相册守护尚未完成，配置已变化。请从历史相册页面重新开始。"
     }
 
     fun historyPassBinding(config: SyncConfig, rules: SyncRules): String = mediaIndexEpoch(
@@ -209,7 +209,7 @@ internal object SyncContinuity {
         if (!isEnabled(context) || bootReceiverDisabled(context)) return false
         val activeBoot = prefs(context).getInt(KEY_ACTIVE_BOOT, UNKNOWN_BOOT)
         if (activeBoot < 0) return false
-        // Android 15 也会在应用解除强行停止时补发广播，当前开机周期内不要借此重启同步。
+        // Android 15 也会在应用解除强行停止时补发广播，当前开机周期内不要借此重启守护。
         return bootCount(context) > activeBoot
     }
 
@@ -275,7 +275,7 @@ internal class SyncBootReceiver : BroadcastReceiver() {
             SyncContinuity.tryResumeAfterBoot(context)
             if (SyncContinuity.isEnabled(context)) RecordingService.resume(context)
             else if (RecordingSettings.prefs(context).contains("session"))
-                RecordingService.paused(context, "设备已重启。开启录音同步后将继续补传。")
+                RecordingService.paused(context, "设备已重启。开启录音守护后将继续补传。")
         }
     }
 }

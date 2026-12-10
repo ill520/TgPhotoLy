@@ -48,6 +48,8 @@ internal class TelegramNetworkActivity : AppCompatActivity() {
             finish()
             return
         }
+        SettingsGate.guardActivity(this)
+        if (isFinishing) return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setRecentsScreenshotEnabled(false)
         setContentView(R.layout.activity_telegram_network)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -234,6 +236,8 @@ internal class TelegramNetworkActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        SettingsGate.guardOnResume(this)
+        if (isFinishing) return
         if (!::settings.isInitialized) return
         renderLastUpload()
         val choices = diagnosticChoices(this)

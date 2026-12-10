@@ -12,7 +12,7 @@
 
     <Button
         android:id="@+id/btnReviewLiveRecordingReceipt"
-        style="@style/Widget.TgPhotoLy.Secondary"
+        style="@style/Widget.TGuard.Secondary"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginBottom="@dimen/ui_space_8"
@@ -21,7 +21,7 @@
 
     <Button
         android:id="@+id/btnLiveRecordingFailureLog"
-        style="@style/Widget.TgPhotoLy.Secondary"
+        style="@style/Widget.TGuard.Secondary"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginBottom="@dimen/ui_space_8"
@@ -48,7 +48,7 @@
 
         <Button
             android:id="@+id/btnRecordLegacyScope"
-            style="@style/Widget.TgPhotoLy.Secondary"
+            style="@style/Widget.TGuard.Secondary"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="@dimen/ui_space_8"
@@ -84,7 +84,7 @@
 
             <Button
                 android:id="@+id/btnRecordLog"
-                style="@style/Widget.TgPhotoLy.RecordMode"
+                style="@style/Widget.TGuard.RecordMode"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
@@ -92,7 +92,7 @@
 
             <Button
                 android:id="@+id/btnRecordFailures"
-                style="@style/Widget.TgPhotoLy.RecordMode"
+                style="@style/Widget.TGuard.RecordMode"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
@@ -100,7 +100,7 @@
 
             <Button
                 android:id="@+id/btnRecordPending"
-                style="@style/Widget.TgPhotoLy.RecordMode"
+                style="@style/Widget.TGuard.RecordMode"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
@@ -140,7 +140,7 @@
 
         <Button
             android:id="@+id/btnPreviousSyncLog"
-            style="@style/Widget.TgPhotoLy.Secondary"
+            style="@style/Widget.TGuard.Secondary"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
@@ -157,7 +157,7 @@
 
         <Button
             android:id="@+id/btnNextSyncLog"
-            style="@style/Widget.TgPhotoLy.Secondary"
+            style="@style/Widget.TGuard.Secondary"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"

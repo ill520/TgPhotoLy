@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 主界面的防护盾牌：盾牌轮廓 + 绿色对勾，传递「设备已受守护」的视觉语言。 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="128dp"
+    android:height="128dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="@color/app_flag_blue"
+        android:pathData="M54,10 L90,23 V55 C90,76 75,92 54,100 C33,92 18,76 18,55 V23 Z"
+        android:strokeColor="@color/app_ink"
+        android:strokeLineJoin="round"
+        android:strokeWidth="3.4" />
+    <path
+        android:fillColor="#33FFFFFF"
+        android:pathData="M54,17 L83,27.5 V55 C83,71.5 70.5,84.5 54,91.5 Z" />
+    <path
+        android:fillColor="@android:color/transparent"
+        android:pathData="M34,55 L48,69 L75,40"
+        android:strokeColor="@color/app_success"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="8" />
+</vector>

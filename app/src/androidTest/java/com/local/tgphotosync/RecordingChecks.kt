@@ -38,7 +38,7 @@ internal fun checkRecordingPipeline(test: Instrumentation, output: Bundle) {
     val prefs = RecordingSettings.prefs(ctx)
     check(!prefs.contains("session") && !prefs.contains("target") && !prefs.contains("sources"))
     val prefix = "rec-qa-" + UUID.randomUUID().toString().take(8)
-    val dir = "/sdcard/Recordings/TgPhotoLy-AudioQA"
+    val dir = "/sdcard/Recordings/TGuard-AudioQA"
     val downloads = "/sdcard/Download"
     fun shell(cmd: String) = android.os.ParcelFileDescriptor.AutoCloseInputStream(
         test.uiAutomation.executeShellCommand(cmd)).bufferedReader().use { it.readText() }

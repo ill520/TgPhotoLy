@@ -279,7 +279,7 @@ internal fun checkRealtimeMotionPhoto(test: Instrumentation, output: Bundle) {
         check(RealtimePhotoSources.save(context, setOf(PhotoOrigin.CAMERA)))
         MotionPhotoDelivery.setNative(context, true)
         context.startForegroundService(intent)
-        await("启动实时同步") { SyncService.snapshot.running && SyncService.snapshot.scanComplete }
+        await("启动实时守护") { SyncService.snapshot.running && SyncService.snapshot.scanComplete }
         val serviceClass = SyncService::class.java
         val service = serviceClass.getDeclaredField("activeService").apply { isAccessible = true }.get(null)
         serviceClass.getDeclaredField("connectionRetry\$delegate").apply { isAccessible = true }
@@ -353,7 +353,7 @@ internal fun checkRealtimeMotionPhoto(test: Instrumentation, output: Bundle) {
         }
         cleanup {
             SyncService.pause(context)
-            check(SyncService.awaitStoppedForRules(30_000L)) { "无法结束测试同步服务" }
+            check(SyncService.awaitStoppedForRules(30_000L)) { "无法结束测试守护服务" }
         }
         rows.forEach { (row, name) -> cleanup { deleteMotionFixture(test, images, row, name, cameraPath) } }
         cleanup {

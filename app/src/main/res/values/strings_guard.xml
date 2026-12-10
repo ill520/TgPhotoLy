@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 主界面：只保留防护状态、开始按钮和开始时间。 -->
+    <string name="guard_home_shield_description">TGuard 防护盾牌</string>
+    <string name="guard_home_running">正在守护您的设备</string>
+    <string name="guard_home_idle">守护未开启</string>
+    <string name="guard_home_started_at">开始时间：%1$s</string>
+    <string name="guard_home_not_started">开始时间：—</string>
+
+    <!-- 设置访问密码：首次进入设置时创建，之后每次进入设置都要校验。 -->
+    <string name="guard_passcode_create_title">设置访问密码</string>
+    <string name="guard_passcode_verify_title">输入访问密码</string>
+    <string name="guard_passcode_change_title">修改访问密码</string>
+    <string name="guard_passcode_create_help">首次进入设置需要设置访问密码。之后每次进入设置都要输入密码，密码错误将无法访问设置。</string>
+    <string name="guard_passcode_verify_help">设置已受访问密码保护。请输入密码后继续。</string>
+    <string name="guard_passcode_change_help">先输入当前密码，再设置新密码。</string>
+    <string name="guard_passcode_current">当前密码</string>
+    <string name="guard_passcode_new">密码</string>
+    <string name="guard_passcode_confirm">再次输入密码</string>
+    <string name="guard_passcode_too_short">密码至少需要 %1$d 个字符。</string>
+    <string name="guard_passcode_too_long">密码不能超过 %1$d 个字符。</string>
+    <string name="guard_passcode_mismatch">两次输入的密码不一致。</string>
+    <string name="guard_passcode_wrong">密码错误，无法访问设置。</string>
+    <string name="guard_passcode_saved">访问密码已设置。</string>
+    <string name="guard_passcode_changed">访问密码已更新。</string>
+    <string name="guard_passcode_confirm_action">确定</string>
+    <string name="guard_passcode_entry">访问密码</string>
+    <string name="guard_passcode_entry_help">进入设置前需要输入访问密码。</string>
+</resources>

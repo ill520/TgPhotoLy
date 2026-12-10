@@ -74,25 +74,25 @@
 
             <Button
                 android:id="@+id/navOverview"
-                style="@style/Widget.TgPhotoLy.DrawerItem"
+                style="@style/Widget.TGuard.DrawerItem"
                 android:drawableStart="@drawable/ic_overview"
                 android:text="@string/nav_overview" />
 
             <Button
                 android:id="@+id/navRecordings"
-                style="@style/Widget.TgPhotoLy.DrawerItem"
+                style="@style/Widget.TGuard.DrawerItem"
                 android:drawableStart="@drawable/ic_recording_wave"
                 android:text="@string/recording_title" />
 
             <Button
                 android:id="@+id/navRecords"
-                style="@style/Widget.TgPhotoLy.DrawerItem"
+                style="@style/Widget.TGuard.DrawerItem"
                 android:drawableStart="@drawable/ic_records"
                 android:text="@string/drawer_records" />
 
             <Button
                 android:id="@+id/navSettings"
-                style="@style/Widget.TgPhotoLy.DrawerItem"
+                style="@style/Widget.TGuard.DrawerItem"
                 android:drawableStart="@drawable/ic_settings"
                 android:text="@string/nav_settings" />
 
@@ -105,19 +105,19 @@
 
             <Button
                 android:id="@+id/navHelp"
-                style="@style/Widget.TgPhotoLy.DrawerItem"
+                style="@style/Widget.TGuard.DrawerItem"
                 android:drawableStart="@drawable/ic_drawer_help"
                 android:text="@string/drawer_help" />
 
             <Button
                 android:id="@+id/navDisclaimer"
-                style="@style/Widget.TgPhotoLy.DrawerItem"
+                style="@style/Widget.TGuard.DrawerItem"
                 android:drawableStart="@drawable/ic_drawer_help"
                 android:text="@string/disclaimer_page_title" />
 
             <Button
                 android:id="@+id/btnContact"
-                style="@style/Widget.TgPhotoLy.DrawerItem"
+                style="@style/Widget.TGuard.DrawerItem"
                 android:drawableEnd="@drawable/ic_drawer_disclosure"
                 android:drawableStart="@drawable/ic_drawer_contact"
                 android:text="@string/drawer_contact" />
@@ -132,14 +132,14 @@
 
                 <Button
                     android:id="@+id/btnContactTelegram"
-                    style="@style/Widget.TgPhotoLy.DrawerItem"
+                    style="@style/Widget.TGuard.DrawerItem"
                     android:drawableStart="@drawable/ic_contact_telegram"
                     android:drawableTint="@color/app_accent"
                     android:text="@string/contact_telegram" />
 
                 <Button
                     android:id="@+id/btnContactX"
-                    style="@style/Widget.TgPhotoLy.DrawerItem"
+                    style="@style/Widget.TGuard.DrawerItem"
                     android:drawableStart="@drawable/ic_contact_x"
                     android:drawableTint="@color/app_ink"
                     android:text="@string/contact_x" />

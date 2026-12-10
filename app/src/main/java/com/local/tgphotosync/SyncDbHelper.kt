@@ -24,7 +24,7 @@ internal enum class LogMediaScope(val storedValue: String) {
 
 internal class SyncDbHelper(context: Context) : SQLiteOpenHelper(context, "tg_sync.db", null, 18) {
 
-    // 日志、统计和同步各自持有 helper。序列化打开过程，避免并发实例重复迁移。
+    // 日志、统计和守护各自持有 helper。序列化打开过程，避免并发实例重复迁移。
     override fun getReadableDatabase(): SQLiteDatabase = synchronized(openLock) { super.getReadableDatabase() }
 
     override fun getWritableDatabase(): SQLiteDatabase = synchronized(openLock) { super.getWritableDatabase() }
@@ -294,7 +294,7 @@ internal class SyncDbHelper(context: Context) : SQLiteOpenHelper(context, "tg_sy
     }
 
     private fun addLogScopes(db: SQLiteDatabase) {
-        // 旧版本未记录同步归属，所有原始记录及发送核对进度统一标记为旧版。
+        // 旧版本未记录守护归属，所有原始记录及发送核对进度统一标记为旧版。
         for (table in listOf("media_records", "sync_log", "pending_delivery")) {
             db.execSQL(
                 "ALTER TABLE $table ADD COLUMN log_scope TEXT NOT NULL DEFAULT 'legacy' " +
@@ -724,7 +724,7 @@ internal class SyncDbHelper(context: Context) : SQLiteOpenHelper(context, "tg_sy
     /** 仅在新服务会话启动、尚未创建任何发送线程时调用。上次进程退出前可能来不及保存原因。 */
     fun describeInterruptedDeliveries() {
         val values = ContentValues().apply {
-            put("diagnostic", "[SEND-UNKNOWN] 上次相册同步中断，未保存 Telegram 回执。此项保留待核对，其余文件继续发送。")
+            put("diagnostic", "[SEND-UNKNOWN] 上次相册守护中断，未保存 Telegram 回执。此项保留待核对，其余文件继续发送。")
         }
         writableDatabase.update("pending_delivery", values, "diagnostic IS NULL", null)
     }
@@ -841,7 +841,7 @@ internal class SyncDbHelper(context: Context) : SQLiteOpenHelper(context, "tg_sy
             put("log_scope", scope.storedValue)
         }
         val rowId = db.replaceOrThrow("media_records", null, values)
-        if (rowId == -1L) throw SQLiteException("无法保存媒体同步记录")
+        if (rowId == -1L) throw SQLiteException("无法保存媒体守护记录")
         if (appendLog) db.insertOrThrow("sync_log", null, values)
     }
 

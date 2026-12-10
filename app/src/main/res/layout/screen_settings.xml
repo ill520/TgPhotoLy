@@ -75,28 +75,28 @@
 
             <Button
                 android:id="@+id/btnSettingsBotToken"
-                style="@style/Widget.TgPhotoLy.DrawerItem"
+                style="@style/Widget.TGuard.DrawerItem"
                 android:drawableEnd="@drawable/ic_home_warning_chevron"
                 android:drawableStart="@drawable/ic_contact_telegram"
                 android:text="@string/nav_bot_token" />
 
             <Button
                 android:id="@+id/btnSettingsCustomize"
-                style="@style/Widget.TgPhotoLy.DrawerItem"
+                style="@style/Widget.TGuard.DrawerItem"
                 android:drawableEnd="@drawable/ic_home_warning_chevron"
                 android:drawableStart="@drawable/ic_brand"
                 android:text="@string/nav_customize" />
 
             <Button
-                android:id="@+id/btnSettingsAppIcon"
-                style="@style/Widget.TgPhotoLy.DrawerItem"
+                android:id="@+id/btnSettingsPasscode"
+                style="@style/Widget.TGuard.DrawerItem"
                 android:drawableEnd="@drawable/ic_home_warning_chevron"
-                android:drawableStart="@drawable/ic_brand"
-                android:text="@string/nav_app_icon" />
+                android:drawableStart="@drawable/ic_settings"
+                android:text="@string/guard_passcode_entry" />
 
             <Button
                 android:id="@+id/btnSettingsAdvanced"
-                style="@style/Widget.TgPhotoLy.DrawerItem"
+                style="@style/Widget.TGuard.DrawerItem"
                 android:drawableEnd="@drawable/ic_home_warning_chevron"
                 android:drawableStart="@drawable/ic_settings"
                 android:text="@string/nav_advanced_settings" />

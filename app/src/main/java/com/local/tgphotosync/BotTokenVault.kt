@@ -17,11 +17,11 @@ import javax.crypto.spec.GCMParameterSpec
  */
 internal object BotTokenVault {
     private const val PREFIX = "tgv1:"
-    private const val ALIAS = "tgphotoly_bot_token_v1"
+    private const val ALIAS = "tguard_bot_token_v1"
     private const val KEY_STORE = "AndroidKeyStore"
     private const val CIPHER = "AES/GCM/NoPadding"
     private const val IV_BYTES = 12
-    private val associatedData = "tgphotoly:telegram-bot-token".toByteArray(Charsets.UTF_8)
+    private val associatedData = "tguard:telegram-bot-token".toByteArray(Charsets.UTF_8)
 
     class VaultUnavailable : Exception("无法使用 Android 安全存储，请在手机解锁后重试。")
 

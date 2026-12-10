@@ -295,7 +295,7 @@ internal fun checkHomeRecordingLive(test: Instrumentation, output: Bundle) {
         pendingGate.getAndSet(null)?.release?.countDown()
         HomeRecordingSync.stop(context)
         if (SyncService.snapshot.running) SyncService.pause(context)
-        await("清理主页同步") { stopped() && SyncService.awaitStoppedForRules(0) }
+        await("清理主页守护") { stopped() && SyncService.awaitStoppedForRules(0) }
         test.runOnMainSync { home?.finish() }
         rows.forEach { resolver.delete(it, null, null) }
         RealtimePhotoSources.save(context, previousPhotoSources)

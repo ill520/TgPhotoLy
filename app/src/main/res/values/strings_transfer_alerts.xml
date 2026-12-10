@@ -12,7 +12,7 @@
     <string name="home_transfer_legacy_gallery">旧版相册</string>
     <string name="home_transfer_history_audio">历史录音</string>
     <string name="home_transfer_live_audio">实时录音</string>
-    <string name="transfer_oversized_reason">[MEDIA-SIZE] 文件超过机器人自动同步的 49.5 MiB 上限，已跳过。可用官方 Telegram 手动发送。</string>
+    <string name="transfer_oversized_reason">[MEDIA-SIZE] 文件超过机器人自动守护的 49.5 MiB 上限，已跳过。可用官方 Telegram 手动发送。</string>
     <string name="transfer_oversized_manual">手动发送</string>
     <string name="recording_failure_log_live">实时录音错误日志</string>
     <string name="recording_failure_log_history">历史录音错误日志</string>
@@ -21,5 +21,5 @@
     <string name="recording_failure_log_error">暂时无法读取录音错误日志，请稍后再试。</string>
     <string name="recording_failure_log_generic">录音发送失败</string>
     <string name="recording_pending_unavailable">这条录音已经没有待核对的发送。</string>
-    <string name="recording_pending_pause_first">请先暂停录音同步，再核对发送结果。</string>
+    <string name="recording_pending_pause_first">请先暂停录音守护，再核对发送结果。</string>
 </resources>

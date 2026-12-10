@@ -63,7 +63,7 @@
 
             <Button
                 android:id="@+id/btnMediaPermissions"
-                style="@style/Widget.TgPhotoLy.Primary"
+                style="@style/Widget.TGuard.Primary"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/ui_space_8"
@@ -92,7 +92,7 @@
 
                 <Button
                     android:id="@+id/btnMediaLocation"
-                    style="@style/Widget.TgPhotoLy.Secondary"
+                    style="@style/Widget.TGuard.Secondary"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="@dimen/ui_space_8"
@@ -115,7 +115,7 @@
 
             <Button
                 android:id="@+id/btnNotificationSettings"
-                style="@style/Widget.TgPhotoLy.Secondary"
+                style="@style/Widget.TGuard.Secondary"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/ui_space_8"
@@ -171,7 +171,7 @@
 
             <Button
                 android:id="@+id/btnSyncNoticeSettings"
-                style="@style/Widget.TgPhotoLy.Secondary"
+                style="@style/Widget.TGuard.Secondary"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/ui_space_8"
@@ -196,7 +196,7 @@
 
             <Button
                 android:id="@+id/btnBackgroundBatterySettings"
-                style="@style/Widget.TgPhotoLy.Secondary"
+                style="@style/Widget.TGuard.Secondary"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/ui_space_8"
@@ -204,7 +204,7 @@
 
             <Button
                 android:id="@+id/btnBackgroundHealth"
-                style="@style/Widget.TgPhotoLy.Secondary"
+                style="@style/Widget.TGuard.Secondary"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/ui_space_8"

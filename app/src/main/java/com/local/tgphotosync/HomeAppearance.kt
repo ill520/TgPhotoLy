@@ -13,7 +13,7 @@ internal object HomeAppearance {
 
     val icons = listOf(R.drawable.custom_icon_flag, R.drawable.custom_icon_blue, R.drawable.custom_icon_pink)
     private const val SHORTCUT = "customized_home"
-    private const val BRAND = "TgPhotoLy"
+    private const val BRAND = "TGuard"
     private val allowedName = Regex("[\\p{L}\\p{M}\\p{Nd} _-]*")
 
     fun nameError(context: Context, nickname: String): String? {

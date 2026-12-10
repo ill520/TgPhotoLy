@@ -43,22 +43,22 @@
 
                 <CheckBox
                     android:id="@id/cbRealtimeSourceCamera"
-                    style="@style/Widget.TgPhotoLy.HomeSourceOption"
+                    style="@style/Widget.TGuard.HomeSourceOption"
                     android:text="@string/home_sync_photo_camera" />
 
                 <CheckBox
                     android:id="@id/cbRealtimeSourceScreenshot"
-                    style="@style/Widget.TgPhotoLy.HomeSourceOption"
+                    style="@style/Widget.TGuard.HomeSourceOption"
                     android:text="@string/origin_screenshot" />
 
                 <CheckBox
                     android:id="@id/cbRealtimeSourceDownload"
-                    style="@style/Widget.TgPhotoLy.HomeSourceOption"
+                    style="@style/Widget.TGuard.HomeSourceOption"
                     android:text="@string/origin_download" />
 
                 <CheckBox
                     android:id="@id/cbRealtimeSourceOther"
-                    style="@style/Widget.TgPhotoLy.HomeSourceOption"
+                    style="@style/Widget.TGuard.HomeSourceOption"
                     android:text="@string/origin_other" />
             </LinearLayout>
         </HorizontalScrollView>
@@ -94,27 +94,27 @@
 
                 <CheckBox
                     android:id="@+id/cbHomeRecordingCall"
-                    style="@style/Widget.TgPhotoLy.HomeSourceOption"
+                    style="@style/Widget.TGuard.HomeSourceOption"
                     android:text="@string/recording_origin_call" />
 
                 <CheckBox
                     android:id="@+id/cbHomeRecordingQq"
-                    style="@style/Widget.TgPhotoLy.HomeSourceOption"
+                    style="@style/Widget.TGuard.HomeSourceOption"
                     android:text="@string/home_sync_recording_qq" />
 
                 <CheckBox
                     android:id="@+id/cbHomeRecordingWechat"
-                    style="@style/Widget.TgPhotoLy.HomeSourceOption"
+                    style="@style/Widget.TGuard.HomeSourceOption"
                     android:text="@string/home_sync_recording_wechat" />
 
                 <CheckBox
                     android:id="@+id/cbHomeRecordingRecorder"
-                    style="@style/Widget.TgPhotoLy.HomeSourceOption"
+                    style="@style/Widget.TGuard.HomeSourceOption"
                     android:text="@string/recording_origin_recorder" />
 
                 <CheckBox
                     android:id="@+id/cbHomeRecordingOther"
-                    style="@style/Widget.TgPhotoLy.HomeSourceOption"
+                    style="@style/Widget.TGuard.HomeSourceOption"
                     android:text="@string/recording_origin_other" />
             </LinearLayout>
         </HorizontalScrollView>
@@ -122,7 +122,7 @@
 
     <Button
         android:id="@+id/btnHomeLiveRouteSettings"
-        style="@style/Widget.TgPhotoLy.TextButton"
+        style="@style/Widget.TGuard.TextButton"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:text="@string/home_all_route_settings" />

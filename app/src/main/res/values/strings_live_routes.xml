@@ -17,13 +17,13 @@
     <string name="live_route_photo_sources">照片和视频</string>
     <string name="live_route_photo_hint">录屏归入截屏。微信和 QQ 保存到相册的内容归入下载。</string>
     <string name="live_route_recording_sources">录音</string>
-    <string name="live_route_audio_requires_target">本窗口的录音需要单独核验接收目标。只沿用历史方向时可同步照片和视频。</string>
+    <string name="live_route_audio_requires_target">本窗口的录音需要单独核验接收目标。只沿用历史方向时可守护照片和视频。</string>
     <string name="live_route_clear">清除目标</string>
     <string name="live_route_clear_title">清除%1$s的接收目标</string>
     <string name="live_route_clear_message">这个窗口将暂停接收，已勾选的来源会保留。另一个窗口可以继续使用。</string>
     <string name="live_route_review_title">确认%1$s的接收目标</string>
     <string name="live_route_review_match">两个窗口指向同一个数字会话。同一份媒体只发送一次。</string>
-    <string name="live_route_edit_while_running">请先在主页暂停实时同步，再修改这里的设置。</string>
+    <string name="live_route_edit_while_running">请先在主页暂停实时守护，再修改这里的设置。</string>
     <string name="live_route_edit_pending">%1$s有未保存的接收目标。请先核验并保存，或撤销这次编辑。</string>
     <string name="live_route_discard_draft">撤销编辑</string>
     <string name="home_first_route_sources">窗口 1 来源</string>

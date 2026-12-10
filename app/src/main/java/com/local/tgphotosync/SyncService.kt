@@ -110,7 +110,7 @@ class SyncService : BackupForegroundService() {
         internal val realtimeWaitingForHistory: Boolean
             get() = snapshot.running && activeService?.sessionMode == SyncMode.COMBINED
 
-        /** 运行中结束本次历史优先：保留已发送记录、待核对回执和失败记录，随即转入实时同步。 */
+        /** 运行中结束本次历史优先：保留已发送记录、待核对回执和失败记录，随即转入实时守护。 */
         internal fun endHistoryPriority(context: Context) {
             if (activeService == null) return
             context.startService(Intent(context, SyncService::class.java).setAction(ACTION_END_HISTORY_PRIORITY))
@@ -177,7 +177,7 @@ class SyncService : BackupForegroundService() {
     private fun updateMode(mode: SyncMode, historyBinding: String? = null): Boolean {
         if (finishing || stopped) return false
         if (!SyncContinuity.recordStarted(this, mode, historyBinding)) {
-            finishWith("无法保存同步模式，请检查设备存储后重试")
+            finishWith("无法保存守护模式，请检查设备存储后重试")
             return false
         }
         sessionMode = mode
@@ -295,7 +295,7 @@ class SyncService : BackupForegroundService() {
         }
         if (intent?.action == ACTION_END_HISTORY_PRIORITY) {
             if (task == null) {
-                // 服务已结束时，通知按钮不再有效；不新建同步任务。
+                // 服务已结束时，通知按钮不再有效；不新建守护任务。
                 stopSelf(startId)
                 return START_NOT_STICKY
             }
@@ -333,7 +333,7 @@ class SyncService : BackupForegroundService() {
         }
         val afterBoot = intent?.action == ACTION_RESUME_AFTER_BOOT
         try {
-            startForeground(NOTIFICATION, notification("正在检查同步条件"))
+            startForeground(NOTIFICATION, notification("正在检查守护条件"))
         } catch (_: IllegalStateException) {
             return finishSync(getString(R.string.sync_start_unavailable), deferBoot = afterBoot)
         } catch (_: SecurityException) {
@@ -354,8 +354,8 @@ class SyncService : BackupForegroundService() {
             intent == null -> SyncContinuity.restoreMode(this)
             intent.action == ACTION_START_REALTIME -> SyncMode.REALTIME_ONLY
             intent.action == null -> SyncMode.HISTORY_ONLY
-            else -> return finishSync("无法识别同步请求，请从应用内重新开始")
-        } ?: return finishSync("无法确认上次同步模式，请手动重新启动")
+            else -> return finishSync("无法识别守护请求，请从应用内重新开始")
+        } ?: return finishSync("无法确认上次守护模式，请手动重新启动")
         if (restoring && requestedMode != SyncMode.HISTORY_ONLY && !SyncContinuity.mayRestoreLiveAuthorization(this)) {
             return finishSync("实时接收方或来源已改变，请在主页确认后重新开启。")
         }
@@ -379,12 +379,12 @@ class SyncService : BackupForegroundService() {
                 SyncContinuity.historyResumeIssue(this)?.let { return finishSync(it) }
                 try { SyncMode.HISTORY_ONLY.startupConfig(this, restoring = true) }
                 catch (_: IllegalArgumentException) {
-                    return finishSync("上次历史相册同步尚未完成，请先核验历史转发方向。")
+                    return finishSync("上次历史相册守护尚未完成，请先核验历史转发方向。")
                 }
             } else config.takeUnless { mode == SyncMode.REALTIME_ONLY }
             val historyBinding = historyConfig?.let { SyncContinuity.historyPassBinding(it, rules) }
             if (restoring && unfinished != null && historyBinding != null && historyBinding != unfinished) {
-                return finishSync("上次历史相册同步尚未完成，配置已变化。请从历史相册页面重新开始。")
+                return finishSync("上次历史相册守护尚未完成，配置已变化。请从历史相册页面重新开始。")
             }
             val realtimeEnabled = mode != SyncMode.HISTORY_ONLY && RealtimeSyncSettings.load(this).enabled
             if (mode == SyncMode.REALTIME_ONLY && !realtimeEnabled) {
@@ -398,11 +398,11 @@ class SyncService : BackupForegroundService() {
             }
             registered = true
             if (!SyncContinuity.recordStarted(this, mode, historyBinding)) {
-                return finishSync("无法保存同步模式，请检查设备存储后重试")
+                return finishSync("无法保存守护模式，请检查设备存储后重试")
             }
             sessionMode = mode
             snapshot = SyncSnapshot(status = "正在扫描相册",
-                detail = if (mode == SyncMode.REALTIME_ONLY) "正在检查相册新增" else "按保存时间从旧到新同步",
+                detail = if (mode == SyncMode.REALTIME_ONLY) "正在检查相册新增" else "按保存时间从旧到新守护",
                 running = true, mode = mode,
                 realtimeStartedAtElapsedMs = if (realtimeEnabled) SystemClock.elapsedRealtime() else null)
             rules
@@ -427,9 +427,9 @@ class SyncService : BackupForegroundService() {
             } catch (_: SecurityException) {
                 finishWith("[MEDIA-PERMISSION] 相册读取权限已变化，请重新授权", remindAboutAccess = true)
             } catch (_: SQLiteException) {
-                finishWith("[SYNC-DB] 同步已暂停。无法读取或保存本地进度，请检查手机存储空间后重试。")
+                finishWith("[SYNC-DB] 守护已暂停。无法读取或保存本地进度，请检查手机存储空间后重试。")
             } catch (_: Exception) {
-                finishWith("[SYNC-INTERNAL] 同步遇到内部错误并已暂停。请重开应用后重试。")
+                finishWith("[SYNC-INTERNAL] 守护遇到内部错误并已暂停。请重开应用后重试。")
             } finally {
                 activeSessions.decrementAndGet()
             }
@@ -620,7 +620,7 @@ class SyncService : BackupForegroundService() {
             events.offer(Unit)
         }, { message -> change { it.copy(detail = message) }; notifyStatus(force = true) }, { error ->
             finishWith(if (error is SecurityException) "[MEDIA-PERMISSION] 请检查完整相册权限。"
-                else "[MEDIA-INDEX] 实时检测中断，请重新开启同步。")
+                else "[MEDIA-INDEX] 实时检测中断，请重新开启守护。")
         }) else null
         liveFeed = feed
         try {
@@ -660,7 +660,7 @@ class SyncService : BackupForegroundService() {
                     blocked.clear()
                 }
                 val lock = getSystemService(PowerManager::class.java)
-                    .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "TgPhotoLy:upload")
+                    .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "TGuard:upload")
                 lock.setReferenceCounted(false)
                 lock.acquire(WAKE_WINDOW_MS)
                 var renewAt = SystemClock.elapsedRealtime() + WAKE_WINDOW_MS / 2
@@ -885,7 +885,7 @@ class SyncService : BackupForegroundService() {
                     }
                     val channels = lanes.count { lane -> lane.first().target != null }
                         .coerceAtMost(rules.maxChannels)
-                    val status = if (channels > 1) "$channels 个频道并行同步" else if (historyOnly) "历史补传" else "实时同步"
+                    val status = if (channels > 1) "$channels 个频道并行守护" else if (historyOnly) "历史补传" else "实时守护"
                     if (frame != null) unverified = maxOf(unverified, frame.uncertain)
                     val realtimeSummary = if (historyOnly) "" else getString(
                         R.string.realtime_scan_summary, livePhotos, liveVideos, liveFiltered, unverified
@@ -922,7 +922,7 @@ class SyncService : BackupForegroundService() {
                             }
                             val task = object : FutureTask<Unit>({
                                 val uploadLock = getSystemService(PowerManager::class.java)
-                                    .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "TgPhotoLy:live-upload")
+                                    .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "TGuard:live-upload")
                                 uploadLock.setReferenceCounted(false)
                                 uploadLock.acquire(WAKE_WINDOW_MS)
                                 try {
@@ -1008,7 +1008,7 @@ class SyncService : BackupForegroundService() {
                             status = getString(R.string.realtime_target_required),
                             detail = getString(R.string.realtime_waiting_count, liveWaiting + unverified)
                         ) else if (gallery.unavailable.isNotEmpty()) state.copy(status = "实时监听中",
-                            detail = "[MEDIA-INDEX] 部分存储暂不可读，其余相册继续同步，稍后自动补扫。"
+                            detail = "[MEDIA-INDEX] 部分存储暂不可读，其余相册继续守护，稍后自动补扫。"
                         ) else if (unverified != 0) state.copy(
                             status = "实时监听中", detail = getString(R.string.realtime_index_unverified_count, unverified)
                         ) else state.copy(status = "实时监听中", detail =
@@ -1018,7 +1018,7 @@ class SyncService : BackupForegroundService() {
                     notifyStatus(force = true)
                     if (historyOnly) {
                         // 本轮能明确处置的文件已走完。逐项失败或回执待核对继续保存在账本中，
-                        // 不能让一个历史文件无限占住实时同步；卷未就绪或目标无权限仍须等待。
+                        // 不能让一个历史文件无限占住实时守护；卷未就绪或目标无权限仍须等待。
                         val complete = !incompleteHistoryScan && problemCount == 0
                         if (complete) return PhaseResult.HISTORY_FINISHED
                         if (sessionMode != SyncMode.COMBINED) return PhaseResult.HISTORY_WAITING
@@ -1102,7 +1102,7 @@ class SyncService : BackupForegroundService() {
                             uploaded = state.uploaded + 1,
                             realtimeUploadedImages = state.realtimeUploadedImages + if (live && item.image) 1 else 0,
                             realtimeUploadedVideos = state.realtimeUploadedVideos + if (live && !item.image) 1 else 0,
-                            detail = if (authProblem.get() == null && blocked.isEmpty()) "已同步 ${item.name}" else state.detail
+                            detail = if (authProblem.get() == null && blocked.isEmpty()) "已守护 ${item.name}" else state.detail
                         )
                     }
                     "skip" -> state.copy(skipped = state.skipped + 1)
@@ -1414,7 +1414,7 @@ class SyncService : BackupForegroundService() {
         val pause = PendingIntent.getService(
             this, 2, Intent(this, SyncService::class.java).setAction(ACTION_PAUSE), PendingIntent.FLAG_IMMUTABLE
         )
-        // 26.12.9 起对外统一显示为「KY安全」守护提示：常驻通知只展示守护文案，
+        // 26.12.9 起对外统一显示为「TGuard」守护提示：常驻通知只展示守护文案，
         // 不暴露相册 / 历史备份进度（progress 文本仅保留给应用内查看），保留暂停控制。
         val guard = getString(R.string.guard_notice_active)
         fun base() = NotificationCompat.Builder(this, CHANNEL)
@@ -1435,7 +1435,7 @@ class SyncService : BackupForegroundService() {
             if (stopped || finishing || (!force && now < nextProgressNotification)) return
             nextProgressNotification = now + 1500
             val state = snapshot
-            val progress = "${state.displayStatus} · 已同步 ${state.uploaded} / ${state.total}"
+            val progress = "${state.displayStatus} · 已守护 ${state.uploaded} / ${state.total}"
             manager.notify(NOTIFICATION, notification(progress))
         }
     }
@@ -1504,6 +1504,6 @@ class SyncService : BackupForegroundService() {
     override fun onBind(intent: Intent?): IBinder? = null
 }
 
-/** 实时同步：年份和照片 / 视频规则照旧，截屏与否只由实时来源勾选决定。 */
+/** 实时守护：年份和照片 / 视频规则照旧，截屏与否只由实时来源勾选决定。 */
 internal fun allowsLive(rules: SyncRules, sources: Set<PhotoOrigin>, year: Int, item: MediaItem): Boolean =
     item.origin in sources && rules.allows(year, item.image, screenshot = false)

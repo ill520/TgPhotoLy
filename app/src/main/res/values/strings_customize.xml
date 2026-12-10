@@ -1,7 +1,7 @@
 <resources>
     <string name="customize_title">自定义</string>
     <string name="customize_preview">桌面快捷方式预览</string>
-    <string name="customize_description">用自己的昵称和配色创建桌面入口，点按即可打开 TgPhotoLy。</string>
+    <string name="customize_description">用自己的昵称和配色创建桌面入口，点按即可打开 TGuard。</string>
     <string name="customize_nickname">快捷方式昵称（可留空）</string>
     <string name="customize_icon_label">图标配色</string>
     <string name="customize_icon_default">经典</string>
