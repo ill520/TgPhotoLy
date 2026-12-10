@@ -145,8 +145,15 @@ internal class HomeRealtimeTargetControl(
         sources.isVisible = draft.sourcesExpanded
         val photos = LiveForwardRoutes.photoSources(activity, slot).size
         val audio = LiveForwardRoutes.recordingSources(activity, slot).size
-        val label = if (sources.isVisible) R.string.live_route_sources_close else R.string.live_route_sources_open
-        toggleSources.text = activity.getString(label, photos, audio)
+        // 实时录音冻结时，来源按钮不显示「录音」计数，避免暴露已隐藏的功能。
+        toggleSources.text = if (RecordingFeature.REALTIME_ENABLED) {
+            val label = if (sources.isVisible) R.string.live_route_sources_close else R.string.live_route_sources_open
+            activity.getString(label, photos, audio)
+        } else {
+            val label = if (sources.isVisible) R.string.live_route_sources_close_photo_only
+                else R.string.live_route_sources_open_photo_only
+            activity.getString(label, photos)
+        }
     }
 
     private fun renderIdleStatus(

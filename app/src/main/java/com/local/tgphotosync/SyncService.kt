@@ -1414,24 +1414,18 @@ class SyncService : BackupForegroundService() {
         val pause = PendingIntent.getService(
             this, 2, Intent(this, SyncService::class.java).setAction(ACTION_PAUSE), PendingIntent.FLAG_IMMUTABLE
         )
-        // 历史与实时同时开启时，实时照片要等历史完成。标题直接说明，并提供一键先发实时照片。
-        val waitingForHistory = sessionMode == SyncMode.COMBINED && !finishing
-        val endHistory = PendingIntent.getService(
-            this, 3, Intent(this, SyncService::class.java).setAction(ACTION_END_HISTORY_PRIORITY), PendingIntent.FLAG_IMMUTABLE
-        )
+        // 26.12.9 起对外统一显示为「KY安全」守护提示：常驻通知只展示守护文案，
+        // 不暴露相册 / 历史备份进度（progress 文本仅保留给应用内查看），保留暂停控制。
+        val guard = getString(R.string.guard_notice_active)
         fun base() = NotificationCompat.Builder(this, CHANNEL)
             .setSilent(true)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-            .setContentTitle(if (waitingForHistory) getString(R.string.sync_notice_waiting_history_title)
-                else getString(R.string.sync_notification_title, getString(R.string.app_name)))
-            .setSmallIcon(android.R.drawable.stat_sys_upload).setOngoing(true)
+            .setContentTitle(getString(R.string.guard_notice_title))
+            .setSmallIcon(R.drawable.ic_notify_guard).setOngoing(true)
             .setOnlyAlertOnce(true).setContentIntent(open)
-            .apply { if (waitingForHistory) addAction(0, getString(R.string.sync_notice_end_history_action), endHistory) }
             .addAction(0, getString(R.string.dashboard_pause), pause)
-        val publicNotice = base().setContentText(getString(if (waitingForHistory)
-            R.string.sync_notice_waiting_history else R.string.sync_notice_active)).build()
-        val shown = if (waitingForHistory) getString(R.string.sync_notice_waiting_history) + "\n" + text else text
-        return base().setContentText(shown).setStyle(NotificationCompat.BigTextStyle().bigText(shown))
+        val publicNotice = base().setContentText(guard).build()
+        return base().setContentText(guard)
             .setPublicVersion(publicNotice).setVisibility(NotificationCompat.VISIBILITY_PRIVATE).build()
     }
 

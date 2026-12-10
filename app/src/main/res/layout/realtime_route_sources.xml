@@ -50,7 +50,11 @@
         android:layout_height="wrap_content"
         android:text="@string/origin_other" />
 
+    <!-- 实时同步录音功能已冻结（26.12.9）。下面「录音」分组由 HomeRecordingSourceControls
+         按 RecordingFeature.REALTIME_ENABLED 程序化显隐：正式包关闭时整组隐藏，
+         测试进程打开时照常显示，便于验证保留的底层代码。 -->
     <TextView
+        android:id="@+id/tvRealtimeRecordingHeader"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="@dimen/ui_space_8"

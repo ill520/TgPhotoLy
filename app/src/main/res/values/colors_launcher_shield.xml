@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 盾牌图标专用配色，独立于经典图标的 colors_launcher.xml。 -->
+<resources>
+    <color name="launcher_shield_bg">#0F3E66</color>
+    <color name="launcher_shield_body">#3B7CB8</color>
+    <color name="launcher_shield_ink">#0A2740</color>
+    <color name="launcher_shield_bolt">#FFC94D</color>
+</resources>

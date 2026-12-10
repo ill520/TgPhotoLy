@@ -69,19 +69,22 @@ private fun checkHistoryWaitNoticeFlow(gallery: GalleryRoutingFixture, output: B
 
     val manager = context.getSystemService(NotificationManager::class.java)
     fun syncNotice(): Notification? = manager.activeNotifications.firstOrNull { it.id == 1001 }?.notification
+    val guardTitle = context.getString(R.string.guard_notice_title)
     val endLabel = context.getString(R.string.sync_notice_end_history_action)
-    await("通知醒目提示实时照片在等历史") {
+    // 26.12.9 起常驻通知对外统一伪装为「KY安全」守护提示：合并历史期间也只显示守护文案，
+    // 不再暴露等待历史的标题或「先发实时照片」动作。结束历史优先仍可用（应用内 MainActivity 对话框），
+    // 这里改为直接调用同款入口 SyncService.endHistoryPriority，验证功能与下游行为不变。
+    await("合并历史期间常驻通知仍只显示守护文案，不泄露等待状态") {
         val notice = syncNotice()
         notice != null &&
-            notice.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString() ==
-                context.getString(R.string.sync_notice_waiting_history_title) &&
-            notice.actions.orEmpty().any { it.title.toString() == endLabel }
+            notice.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString() == guardTitle &&
+            notice.actions.orEmpty().none { it.title.toString() == endLabel }
     }
     check(SyncService.realtimeWaitingForHistory)
-    output.putString("history_wait_notice", "PASS: combined history pass shows the waiting title and a one-tap action")
+    output.putString("history_wait_notice", "PASS: combined history pass keeps the disguised guard title and exposes no history action")
 
-    checkNotNull(syncNotice()).actions.first { it.title.toString() == endLabel }.actionIntent.send()
-    await("通知按钮结束历史优先并转入实时") {
+    SyncService.endHistoryPriority(context)
+    await("应用内入口结束历史优先并转入实时") {
         SyncService.snapshot.mode == SyncMode.REALTIME_ONLY && SyncContinuity.unfinishedHistory(context) == null
     }
     delayedReply.countDown()
@@ -91,14 +94,12 @@ private fun checkHistoryWaitNoticeFlow(gallery: GalleryRoutingFixture, output: B
     val unresolved = pending(LogMediaScope.HISTORY).single()
     check(unresolved.fileName == unknown.name && unresolved.diagnostic.orEmpty().contains("NET-TIMEOUT"))
     check(SyncService.snapshot.running && !SyncService.realtimeWaitingForHistory)
-    await("通知恢复为普通同步标题") {
+    await("守护通知在转入实时后保持一致") {
         val notice = syncNotice()
-        notice != null && notice.actions.orEmpty().none { it.title.toString() == endLabel } &&
-            notice.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString() !=
-                context.getString(R.string.sync_notice_waiting_history_title)
+        notice != null && notice.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString() == guardTitle
     }
     output.putString("end_history_priority_from_notice",
-        "PASS: the action left unsent history untouched; the live photo reached both targets, while the earlier unknown receipt remains reviewable")
+        "PASS: the in-app end-history action left unsent history untouched; the live photo reached both targets, while the earlier unknown receipt remains reviewable")
 }
 
 private fun checkRealtimeFirst(gallery: GalleryRoutingFixture, output: Bundle) = with(gallery) {

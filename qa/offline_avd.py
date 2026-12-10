@@ -21,7 +21,8 @@ EXPECT = {
                       "friendly_target_labels_and_private_id_preserved"),
     "appearance": ("appearance", "navigation"),
     "live-forward-routes": ("live_route_legacy_selection", "live_route_numeric_deduplication_and_second_only",
-                            "live_route_stale_credential", "live_route_restore_requires_current_consent"),
+                            "live_route_stale_credential", "live_route_restore_requires_current_consent",
+                            "live_route_recording_frozen"),
     "default": ("queue", "gallery", "boot", "media_trace", "credentials", "history_years", "photo_target_ledger"),
     "developer-upload-log": ("developer_log_retains_previous_versions", "developer_log_pagination_trace_and_redaction"),
     "gallery-review": ("gallery_review",),
@@ -55,6 +56,7 @@ EXPECT = {
     "telegram-routes": ("android_loopback_connect", "media_fallback_before_body_only", "idle_connection_reconnects",
                         "bot_api_message_receipts", "gallery_body_retry_limit"),
     "recording-pipeline": ("recording_rejected_foreground_start", "recording_history_cutoff", "recordings"),
+    "launcher-icon": ("launcher_icon_toggle",),
 }
 
 

@@ -188,7 +188,8 @@ internal object RealtimeSyncSettings {
 
     @Synchronized
     fun recordingSources(context: Context, slot: LiveRouteSlot): Set<HomeRecordingOrigin> =
-        prefs(context).getStringSet(slot.key(KEY_RECORDING_SOURCES), null)?.let { names ->
+        if (!RecordingFeature.REALTIME_ENABLED) emptySet()
+        else prefs(context).getStringSet(slot.key(KEY_RECORDING_SOURCES), null)?.let { names ->
             HomeRecordingOrigin.entries.filterTo(mutableSetOf()) { it.name in names }
         } ?: if (slot == LiveRouteSlot.FIRST) HomeRecordingSync.legacySelected(context) else emptySet()
 

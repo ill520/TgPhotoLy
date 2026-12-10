@@ -10,4 +10,9 @@
     <string name="settings_manage_media">管理相册权限</string>
     <string name="settings_notice_access">允许系统通知，即可在后台收到同步失败原因。</string>
     <string name="settings_manage_notices">管理通知权限</string>
+    <string name="nav_app_icon">应用图标</string>
+    <string name="app_icon_title">选择应用图标</string>
+    <string name="app_icon_classic">经典</string>
+    <string name="app_icon_shield">盾牌</string>
+    <string name="app_icon_switched">已切换为「%1$s」图标。桌面图标可能会先消失一下再出现，属系统正常现象。</string>
 </resources>

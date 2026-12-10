@@ -29,6 +29,10 @@ class SyncRecoveryInstrumentation : Instrumentation() {
         val output = Bundle()
         try {
             check(targetContext.packageName == "com.local.tgphotosync.preview")
+            // 正式安装包默认冻结实时录音（RecordingFeature.REALTIME_ENABLED=false）。
+            // 离线自测进程内打开，以继续验证保留下来的实时录音底层代码；
+            // 「冻结默认」本身由 live-forward-routes 场景单独断言。
+            RecordingFeature.REALTIME_ENABLED = true
             if (scenario == "live-forward-routes") {
                 checkLiveForwardRoutes(targetContext, output)
                 finish(Activity.RESULT_OK, output)
@@ -201,6 +205,11 @@ class SyncRecoveryInstrumentation : Instrumentation() {
             }
             if (scenario == "home-recording-live") {
                 checkHomeRecordingLive(this, output)
+                finish(Activity.RESULT_OK, output)
+                return
+            }
+            if (scenario == "launcher-icon") {
+                checkLauncherIcon(targetContext, output)
                 finish(Activity.RESULT_OK, output)
                 return
             }

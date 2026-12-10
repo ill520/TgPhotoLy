@@ -489,6 +489,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.btnSettingsCustomize).setOnClickListener {
             startActivity(Intent(this, CustomizeActivity::class.java))
         }
+        findViewById<View>(R.id.btnSettingsAppIcon).setOnClickListener { chooseAppIcon() }
         findViewById<View>(R.id.btnSettingsAdvanced).setOnClickListener {
             AdvancedToolsGate.open(this) { showPage(Page.ADVANCED) }
         }
@@ -1823,6 +1824,29 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun toast(message: Int) = Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+
+    // 设置 → 应用图标：在经典与盾牌之间切换桌面启动图标。
+    private fun chooseAppIcon() {
+        val styles = listOf(
+            LauncherIconStyle.CLASSIC to getString(R.string.app_icon_classic),
+            LauncherIconStyle.SHIELD to getString(R.string.app_icon_shield)
+        )
+        val current = LauncherIconStyle.current(this)
+        val checked = styles.indexOfFirst { it.first == current }.coerceAtLeast(0)
+        AlertDialog.Builder(this)
+            .setTitle(R.string.app_icon_title)
+            .setSingleChoiceItems(styles.map { it.second }.toTypedArray(), checked) { dialog, which ->
+                val picked = styles[which].first
+                dialog.dismiss()
+                if (picked != current) {
+                    LauncherIconStyle.apply(this, picked)
+                    Toast.makeText(this, getString(R.string.app_icon_switched, styles[which].second),
+                        Toast.LENGTH_LONG).show()
+                }
+            }
+            .setNegativeButton(R.string.cancel_action, null)
+            .show()
+    }
 
     override fun onResume() {
         super.onResume()

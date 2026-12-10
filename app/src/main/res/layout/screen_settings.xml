@@ -88,6 +88,13 @@
                 android:text="@string/nav_customize" />
 
             <Button
+                android:id="@+id/btnSettingsAppIcon"
+                style="@style/Widget.TgPhotoLy.DrawerItem"
+                android:drawableEnd="@drawable/ic_home_warning_chevron"
+                android:drawableStart="@drawable/ic_brand"
+                android:text="@string/nav_app_icon" />
+
+            <Button
                 android:id="@+id/btnSettingsAdvanced"
                 style="@style/Widget.TgPhotoLy.DrawerItem"
                 android:drawableEnd="@drawable/ic_home_warning_chevron"

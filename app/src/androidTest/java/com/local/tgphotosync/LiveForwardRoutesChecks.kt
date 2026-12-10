@@ -4,6 +4,28 @@ import android.content.Context
 import android.os.Bundle
 
 internal fun checkLiveForwardRoutes(base: Context, output: Bundle) {
+    // 冻结默认：关闭实时录音开关后，即便存有历史标记与已保存的录音来源，
+    // 对外读取到的录音来源与路由也应为空；照片来源不受影响。
+    run {
+        val frozen = RecoveryTestContext(base)
+        try {
+            RecordingFeature.REALTIME_ENABLED = false
+            val token = "731055101:OfflineFrozenFixture"
+            check(ForwardingRoutes.saveBotToken(frozen, token, history = false))
+            check(frozen.getSharedPreferences("tg_realtime_sources", Context.MODE_PRIVATE).edit()
+                .putStringSet("photo_sources", setOf(PhotoOrigin.CAMERA.key)).commit())
+            check(RecordingSettings.prefs(frozen).edit().putString("home_source_CALL", "legacy-marker").commit())
+            check(LiveForwardRoutes.setRecordingSources(frozen, LiveRouteSlot.FIRST, setOf(HomeRecordingOrigin.WECHAT)))
+            check(RealtimeSyncSettings.setTarget(frozen, "-1000000000101", token))
+            check(LiveForwardRoutes.recordingSources(frozen, LiveRouteSlot.FIRST).isEmpty())
+            check(LiveForwardRoutes.recordingRoutes(frozen).isEmpty())
+            check(LiveForwardRoutes.photoSources(frozen, LiveRouteSlot.FIRST) == setOf(PhotoOrigin.CAMERA))
+            output.putString("live_route_recording_frozen", "PASS")
+        } finally {
+            RecordingFeature.REALTIME_ENABLED = true
+            frozen.cleanUp()
+        }
+    }
     val context = RecoveryTestContext(base)
     try {
         val first = LiveRouteSlot.FIRST

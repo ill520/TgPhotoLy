@@ -72,8 +72,16 @@ internal class HomeRecordingSourceControls(
     )
 
     init {
-        boxes.forEach { (origin, box) ->
-            box.setOnClickListener { changeSource(origin, box.isChecked) }
+        if (!RecordingFeature.REALTIME_ENABLED) {
+            // 实时录音已冻结：隐藏主页的「录音」整行与实时设置页的「录音」分组标题，
+            // 两种布局里的录音来源勾选框一并隐藏。
+            root.findViewById<View>(R.id.homeRecordingSourceRow)?.visibility = View.GONE
+            root.findViewById<View>(R.id.tvRealtimeRecordingHeader)?.visibility = View.GONE
+            boxes.values.forEach { it.visibility = View.GONE }
+        } else {
+            boxes.forEach { (origin, box) ->
+                box.setOnClickListener { changeSource(origin, box.isChecked) }
+            }
         }
     }
 
