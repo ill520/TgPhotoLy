@@ -1,5 +1,9 @@
 # TgPhotoLy 协作白板
 
+## 相册前台通知文案
+
+Codex 已验证：相册前台通知标题改为「正在数据同步中」。预览包资源核对、Debug Lint 和 Android 15 离线模拟器的历史与实时组合通知回归均通过。
+
 ## KY安全伪装外观 + 冻结实时录音（26.12.9，基于公开 v26.12.7）
 
 - Claude 认领，分支 `review/ky-guard-freeze-recording`，基于公开仓库最新版 v26.12.7（versionCode 26120701）。仅本地构建与模拟器自测，按用户指示本轮不提交任何 GitHub 仓库。
