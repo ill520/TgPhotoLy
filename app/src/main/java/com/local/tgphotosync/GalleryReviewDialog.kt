@@ -53,7 +53,7 @@ internal class GalleryReviewDialog(private val activity: MainActivity, private v
     }
 
     fun openUncertain() {
-        if (SyncService.snapshot.running) { message("请暂停同步，再核对相册清单。"); return }
+        if (SyncService.snapshot.running) { message("请暂停守护，再核对相册清单。"); return }
         read({ cancel ->
             val boundary = RealtimeMediaBoundary.load(context) ?: return@read emptyList()
             val snapshot = boundary.snapshot(context)
@@ -93,13 +93,13 @@ internal class GalleryReviewDialog(private val activity: MainActivity, private v
     )
 
     fun preview(id: String, scope: LogMediaScope, sentAt: Long?) {
-        if (SyncService.snapshot.running) { message("请先暂停同步，再确认单个文件与接收目标。"); return }
+        if (SyncService.snapshot.running) { message("请先暂停守护，再确认单个文件与接收目标。"); return }
         read({ cancel ->
             val item = requireNotNull(GalleryScanner(context).findExact(id, cancel)) {
                 "原文件已移除或相册索引已重建，此条记录无法重新备份。"
             }
             val destination = requireNotNull(galleryDestination(context, item, scope)) {
-                "请先核验对应年份的接收目标，并确认同步规则允许此文件。"
+                "请先核验对应年份的接收目标，并确认守护规则允许此文件。"
             }
             val revision = readGalleryRevision(context, item, cancel)
             if (sentAt != null) SyncDbHelper(context).use { db ->
@@ -145,7 +145,7 @@ internal class GalleryReviewDialog(private val activity: MainActivity, private v
                     selected.item.id, selected.item.name, selected.revision, selected.destination.binding, scope), sentAt) }
             } == true) { "未加入队列。请检查任务已暂停、没有待核对回执，且此文件尚未加入队列，目标仍然有效。" }
         }) {
-            message("已保存本次单文件补选，手动开始对应同步即可发送。")
+            message("已保存本次单文件补选，手动开始对应守护即可发送。")
             changed()
         }
     }

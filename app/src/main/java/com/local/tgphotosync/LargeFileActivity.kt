@@ -45,6 +45,8 @@ internal class LargeFileActivity : AppCompatActivity() {
             finish()
             return
         }
+        SettingsGate.guardActivity(this)
+        if (isFinishing) return
         setContentView(R.layout.activity_large_file)
         GlassWindowHelper.enableEdgeToEdge(this)
         bindPageNavigation(R.id.btnLargeFileBack, R.id.largeFileScrollContent)
@@ -75,6 +77,11 @@ internal class LargeFileActivity : AppCompatActivity() {
         select(manual)
         methods.setOnCheckedChangeListener { _, id -> select(id == R.id.largeFileAccount) }
         if (manual) savedInstanceState?.getString(SELECTED_URI)?.let { readSelection(Uri.parse(it)) }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        SettingsGate.guardOnResume(this)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

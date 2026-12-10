@@ -136,7 +136,7 @@ private class RealtimeTargetChecker(
     private val transport: TelegramRouteTransport,
     private val token: String,
     private val cancelled: () -> Boolean,
-    // 与同步服务共用 Telegram 的全局 429 冷却，避免核验和上传各自撞限流。
+    // 与守护服务共用 Telegram 的全局 429 冷却，避免核验和上传各自撞限流。
     private val rate: TelegramRateGate
 ) {
     private val deadline = SystemClock.elapsedRealtime() + CHECK_DURATION_MS

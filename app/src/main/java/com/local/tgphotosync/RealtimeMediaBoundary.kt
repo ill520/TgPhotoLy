@@ -140,7 +140,7 @@ internal class RealtimeMediaBoundary private constructor(
 
     private fun save(context: Context) {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        check(prefs.edit().putString(BOUNDARY, encode()).commit()) { "无法保存实时同步的本机相册基准" }
+        check(prefs.edit().putString(BOUNDARY, encode()).commit()) { "无法保存实时守护的本机相册基准" }
     }
 
     private fun encode(): String {
@@ -159,7 +159,7 @@ internal class RealtimeMediaBoundary private constructor(
     companion object {
         private const val PREFS_NAME = "tg_realtime_boundary"
         private const val BOUNDARY = "boundary_v1"
-        private const val READ_ERROR = "无法读取实时同步的本机相册基准"
+        private const val READ_ERROR = "无法读取实时守护的本机相册基准"
         private const val PENDING_RECENT_SECONDS = 15 * 60L
         private const val MAX_PENDING_PER_COLLECTION = 128
 
@@ -184,7 +184,7 @@ internal class RealtimeMediaBoundary private constructor(
             val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             if (!prefs.edit().putString(BOUNDARY, baseline.encode()).commit()) {
                 prefs.edit().remove(BOUNDARY).commit()
-                throw IllegalStateException("无法保存实时同步的本机相册基准")
+                throw IllegalStateException("无法保存实时守护的本机相册基准")
             }
             return baseline
         }

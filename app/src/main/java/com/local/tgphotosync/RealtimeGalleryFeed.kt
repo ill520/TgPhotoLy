@@ -32,8 +32,8 @@ internal class RealtimeGalleryFeed(
     private val inventories = ArrayBlockingQueue<Unit>(1)
     private val cancel = CancellationSignal()
     private val cancelInventory = CancellationSignal()
-    private val detection = Thread({ runLoop(false) }, "TgPhotoLy-media-index")
-    private val inventory = Thread({ runLoop(true) }, "TgPhotoLy-gallery-count")
+    private val detection = Thread({ runLoop(false) }, "TGuard-media-index")
+    private val inventory = Thread({ runLoop(true) }, "TGuard-gallery-count")
     private val scanner = GalleryScanner(context)
     private var recovered = emptyMap<String, String>()
 
@@ -53,7 +53,7 @@ internal class RealtimeGalleryFeed(
         val wake = if (counting) inventories else changes
         if (counting) android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
         val lock = context.getSystemService(PowerManager::class.java)
-            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, if (counting) "TgPhotoLy:inventory" else "TgPhotoLy:media-index")
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, if (counting) "TGuard:inventory" else "TGuard:media-index")
         lock.setReferenceCounted(false)
         try {
             while (!signal.isCanceled) {

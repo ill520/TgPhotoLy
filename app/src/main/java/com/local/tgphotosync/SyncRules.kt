@@ -37,7 +37,7 @@ internal object SyncRulesStore {
     @Synchronized
     fun load(context: Context): SyncRules {
         val raw = readValue(prefs(context), KEY) ?: return SyncRules()
-        return parseSaved(raw) ?: throw IllegalStateException("无法读取本机同步规则")
+        return parseSaved(raw) ?: throw IllegalStateException("无法读取本机守护规则")
     }
 
     @Synchronized
@@ -90,9 +90,9 @@ internal object SyncRulesStore {
         prefs: SharedPreferences, oldCurrent: String?, oldPrevious: String?, next: String, previous: String?
     ) {
         if (!prefs.edit().putString(KEY, next).putString(PREVIOUS, previous).commit()) {
-            // commit 会先修改进程内缓存，写入失败也要同步还原两个快照。
+            // commit 会先修改进程内缓存，写入失败也要守护还原两个快照。
             prefs.edit().putString(KEY, oldCurrent).putString(PREVIOUS, oldPrevious).commit()
-            throw IllegalStateException("同步规则未能保存到手机")
+            throw IllegalStateException("守护规则未能保存到手机")
         }
     }
 
@@ -120,7 +120,7 @@ private val mediaModes = setOf("all", "photos", "videos", "off")
 private val yearKey = Regex("[0-9]{4}")
 // 限制累计保存的覆盖项，让本地持久化的规则始终能通过读取时的大小校验。
 private const val MAX_YEAR_RULES = 64
-private const val INVALID_RULES = "本机同步规则无效"
+private const val INVALID_RULES = "本机守护规则无效"
 // Android JsonReader 即使关闭宽松模式，也会接受 TRUE 等非标准字面量。
 private val jsonToken = Regex(
     """"(?:[^"\\\x00-\x1f]++|\\(?:["\\/bfnrt]|u[0-9a-fA-F]{4}))*+"|true|false|null|-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?|[{}\[\]:, \t\r\n]++"""
@@ -219,9 +219,9 @@ private fun defaultMediaLabel(rules: SyncRules): String = when {
 private fun enabledLabel(enabled: Boolean) = if (enabled) "开启" else "关闭"
 
 private fun mediaLabel(media: String?): String = when (media) {
-    "all" -> "同步照片和视频"
-    "photos" -> "仅同步照片"
-    "videos" -> "仅同步视频"
+    "all" -> "守护照片和视频"
+    "photos" -> "仅守护照片"
+    "videos" -> "仅守护视频"
     "off" -> "暂停照片和视频"
     else -> "跟随默认规则"
 }

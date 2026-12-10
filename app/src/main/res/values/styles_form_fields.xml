@@ -1,22 +1,22 @@
 <resources>
-    <style name="Widget.TgPhotoLy.FieldHeading" parent="">
+    <style name="Widget.TGuard.FieldHeading" parent="">
         <item name="android:textColor">@color/app_ink</item>
         <item name="android:textSize">@dimen/ui_section_title</item>
         <item name="android:textStyle">bold</item>
     </style>
 
-    <style name="Widget.TgPhotoLy.FieldLabel" parent="">
+    <style name="Widget.TGuard.FieldLabel" parent="">
         <item name="android:textColor">@color/app_ink</item>
         <item name="android:textSize">@dimen/ui_control_text</item>
         <item name="android:textStyle">bold</item>
     </style>
 
-    <style name="Widget.TgPhotoLy.FieldHelp" parent="">
+    <style name="Widget.TGuard.FieldHelp" parent="">
         <item name="android:textColor">@color/app_muted</item>
         <item name="android:textSize">@dimen/ui_body_text</item>
     </style>
 
-    <style name="Widget.TgPhotoLy.FieldInput" parent="">
+    <style name="Widget.TGuard.FieldInput" parent="">
         <item name="android:background">@drawable/settings_input_background</item>
         <item name="android:importantForAutofill">no</item>
         <item name="android:imeOptions">flagNoPersonalizedLearning</item>

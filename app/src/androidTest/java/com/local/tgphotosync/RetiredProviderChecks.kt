@@ -10,7 +10,7 @@ import javax.crypto.KeyGenerator
 
 internal fun checkRetiredProviderCleanup(context: Context, output: Bundle, seed: Boolean) {
     val names = listOf("tg_ai_provider", "tg_ai_provider_gemini", "tg_ai_plugin")
-    val aliases = listOf("tgphotosync_ai_provider_v1", "tgphotoly_ai_gemini_v1")
+    val aliases = listOf("tgphotosync_ai_provider_v1", "tguard_ai_gemini_v1")
     val migrations = context.getSharedPreferences("app_migrations", Context.MODE_PRIVATE)
     val keystore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
     val token = "local-upgrade-fixture"

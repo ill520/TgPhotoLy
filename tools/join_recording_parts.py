@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Restore a TgPhotoLy recording from its downloaded binary parts."""
+"""Restore a TGuard recording from its downloaded binary parts."""
 
 import argparse
 import errno
@@ -111,7 +111,7 @@ def restore(part, destination):
         raise JoinError("输出目录不存在。请先建立目录或改用已有目录。")
 
     parts = list(ordered_parts(part.parent, original_name, checksum, count_text, count, width))
-    with tempfile.TemporaryDirectory(prefix=".tgphotoly-join-", dir=destination.parent) as work:
+    with tempfile.TemporaryDirectory(prefix=".tguard-join-", dir=destination.parent) as work:
         staged = Path(work) / "recording"
         with staged.open("xb") as stream:
             copy_and_verify(parts, stream, count, checksum)
@@ -125,7 +125,7 @@ class ChineseParser(argparse.ArgumentParser):
 
 
 def main():
-    parser = ChineseParser(description="按编号还原 TgPhotoLy 录音分片，并核对文件名中的 SHA-256 前 12 位。")
+    parser = ChineseParser(description="按编号还原 TGuard 录音分片，并核对文件名中的 SHA-256 前 12 位。")
     parser.add_argument("part", metavar="分片路径", type=Path, help="从 Telegram 下载的任意一片")
     parser.add_argument("--output", metavar="输出文件", type=Path, help="默认在分片目录还原为原名")
     args = parser.parse_args()

@@ -16,7 +16,7 @@
 
         <Button
             android:id="@+id/btnFilterAll"
-            style="@style/Widget.TgPhotoLy.RecordFilter"
+            style="@style/Widget.TGuard.RecordFilter"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
@@ -24,7 +24,7 @@
 
         <Button
             android:id="@+id/btnFilterSuccess"
-            style="@style/Widget.TgPhotoLy.RecordFilter"
+            style="@style/Widget.TGuard.RecordFilter"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginStart="@dimen/ui_space_4"
@@ -33,7 +33,7 @@
 
         <Button
             android:id="@+id/btnFilterFailure"
-            style="@style/Widget.TgPhotoLy.RecordFilter"
+            style="@style/Widget.TGuard.RecordFilter"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginStart="@dimen/ui_space_4"
@@ -42,7 +42,7 @@
 
         <Button
             android:id="@+id/btnFilterSkip"
-            style="@style/Widget.TgPhotoLy.RecordFilter"
+            style="@style/Widget.TGuard.RecordFilter"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginStart="@dimen/ui_space_4"
@@ -72,7 +72,7 @@
 
     <Button
         android:id="@+id/btnUncertainGallery"
-        style="@style/Widget.TgPhotoLy.Secondary"
+        style="@style/Widget.TGuard.Secondary"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="@string/gallery_review_uncertain"
@@ -80,7 +80,7 @@
 
     <Button
         android:id="@+id/btnRetryLocalReads"
-        style="@style/Widget.TgPhotoLy.Secondary"
+        style="@style/Widget.TGuard.Secondary"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="@string/gallery_retry_reads"
@@ -88,7 +88,7 @@
 
     <Button
         android:id="@+id/btnRetryAllFailures"
-        style="@style/Widget.TgPhotoLy.Secondary"
+        style="@style/Widget.TGuard.Secondary"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="@dimen/ui_space_8"

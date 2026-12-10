@@ -28,7 +28,7 @@
     </queries>
 
     <application
-        android:name=".TgPhotoLyApplication"
+        android:name=".TGuardApplication"
         android:allowBackup="false"
         android:fullBackupContent="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
@@ -38,7 +38,7 @@
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:theme="@style/Theme.TgPhotoLy">
+        android:theme="@style/Theme.TGuard">
 
         <!-- 使用系统内置表情字体，不自动请求可下载字体。 -->
         <provider
@@ -53,9 +53,8 @@
             android:name=".MainActivity"
             android:exported="true" />
 
-        <!-- 桌面图标可在「设置 → 应用图标」切换：经典 / 盾牌。
-             两个别名指向同一个 MainActivity，任意时刻只启用其中一个。
-             默认启用经典；切换由 LauncherIconStyle 通过 PackageManager 完成。 -->
+        <!-- 桌面图标固定为盾牌。保留两个指向同一 MainActivity 的别名，仅用于兼容
+             从旧版本升级时已经启用的桌面入口；两者使用同一套盾牌图形。 -->
         <activity-alias
             android:name=".ClassicLauncher"
             android:targetActivity=".MainActivity"

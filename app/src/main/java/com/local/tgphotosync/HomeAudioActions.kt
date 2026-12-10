@@ -154,7 +154,7 @@ internal class HomeAudioActions(
                 if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
                 if (saved) {
                     receipt = null
-                    notice(if (received) "已标记为收到。" else "已允许重试。再次开启实时同步后将继续发送。")
+                    notice(if (received) "已标记为收到。" else "已允许重试。再次开启实时守护后将继续发送。")
                 } else notice("暂时无法保存核对结果，请重新核对后再试。")
                 nextReceiptLookup = 0L
                 refreshPending()
@@ -184,7 +184,7 @@ internal class HomeAudioActions(
             return
         }
         if (expectedRoute != null && expectedRoute != route.key) {
-            notice("录音方向或来源已变化，请重新确认后开启实时同步。")
+            notice("录音方向或来源已变化，请重新确认后开启实时守护。")
             return
         }
         val missing = buildList {

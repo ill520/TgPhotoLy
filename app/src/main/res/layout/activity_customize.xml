@@ -18,7 +18,7 @@
 
         <Button
             android:id="@+id/customizeHome"
-            style="@style/Widget.TgPhotoLy.TextButton"
+            style="@style/Widget.TGuard.TextButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/nav_return_up" />
@@ -33,7 +33,7 @@
             android:textSize="@dimen/ui_page_title" />
 
         <TextView
-            style="@style/Widget.TgPhotoLy.FieldHelp"
+            style="@style/Widget.TGuard.FieldHelp"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/ui_space_4"
@@ -61,13 +61,13 @@
                 android:layout_weight="1"
                 android:orientation="vertical">
                 <TextView
-                    style="@style/Widget.TgPhotoLy.FieldHelp"
+                    style="@style/Widget.TGuard.FieldHelp"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="@string/customize_preview" />
                 <TextView
                     android:id="@+id/customizePreviewName"
-                    style="@style/Widget.TgPhotoLy.FieldHeading"
+                    style="@style/Widget.TGuard.FieldHeading"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="@dimen/ui_space_4"
@@ -85,7 +85,7 @@
             app:glassVariant="card">
 
             <TextView
-                style="@style/Widget.TgPhotoLy.FieldLabel"
+                style="@style/Widget.TGuard.FieldLabel"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:labelFor="@+id/customizeNickname"
@@ -93,7 +93,7 @@
 
             <EditText
                 android:id="@id/customizeNickname"
-                style="@style/Widget.TgPhotoLy.FieldInput"
+                style="@style/Widget.TGuard.FieldInput"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/ui_space_8"
@@ -105,7 +105,7 @@
 
             <TextView
                 android:id="@+id/customizeNameError"
-                style="@style/Widget.TgPhotoLy.FieldHelp"
+                style="@style/Widget.TGuard.FieldHelp"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/ui_space_4"
@@ -113,7 +113,7 @@
                 android:visibility="gone" />
 
             <TextView
-                style="@style/Widget.TgPhotoLy.FieldLabel"
+                style="@style/Widget.TGuard.FieldLabel"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/ui_space_16"
@@ -129,7 +129,7 @@
 
                 <RadioButton
                     android:id="@+id/customizeIconDefault"
-                    style="@style/Widget.TgPhotoLy.RecordMode"
+                    style="@style/Widget.TGuard.RecordMode"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
@@ -140,7 +140,7 @@
 
                 <RadioButton
                     android:id="@+id/customizeIconBlue"
-                    style="@style/Widget.TgPhotoLy.RecordMode"
+                    style="@style/Widget.TGuard.RecordMode"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
@@ -151,7 +151,7 @@
 
                 <RadioButton
                     android:id="@+id/customizeIconPink"
-                    style="@style/Widget.TgPhotoLy.RecordMode"
+                    style="@style/Widget.TGuard.RecordMode"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
@@ -163,7 +163,7 @@
 
             <Button
                 android:id="@+id/customizeApply"
-                style="@style/Widget.TgPhotoLy.Primary"
+                style="@style/Widget.TGuard.Primary"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/ui_space_16"
@@ -171,7 +171,7 @@
 
             <Button
                 android:id="@+id/customizePinHere"
-                style="@style/Widget.TgPhotoLy.Secondary"
+                style="@style/Widget.TGuard.Secondary"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/ui_space_8"
@@ -180,7 +180,7 @@
 
             <Button
                 android:id="@+id/customizeReset"
-                style="@style/Widget.TgPhotoLy.TextButton"
+                style="@style/Widget.TGuard.TextButton"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/ui_space_4"
@@ -188,7 +188,7 @@
 
             <TextView
                 android:id="@+id/customizeStatus"
-                style="@style/Widget.TgPhotoLy.FieldHelp"
+                style="@style/Widget.TGuard.FieldHelp"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/ui_space_8"

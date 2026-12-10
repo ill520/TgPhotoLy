@@ -33,25 +33,25 @@
 
             <Button
                 android:id="@+id/btnAdvancedTelegramNetwork"
-                style="@style/Widget.TgPhotoLy.DrawerItem"
+                style="@style/Widget.TGuard.DrawerItem"
                 android:drawableEnd="@drawable/ic_home_warning_chevron"
                 android:drawableStart="@drawable/ic_contact_telegram"
                 android:text="@string/network_title" />
 
             <Button
                 android:id="@+id/btnAdvancedPermissions"
-                style="@style/Widget.TgPhotoLy.DrawerItem"
+                style="@style/Widget.TGuard.DrawerItem"
                 android:drawableEnd="@drawable/ic_home_warning_chevron"
                 android:drawableStart="@drawable/ic_settings"
                 android:text="@string/nav_permissions" />
 
             <Button
                 android:id="@+id/btnAdvancedLargeFile"
-                style="@style/Widget.TgPhotoLy.DrawerItem"
+                style="@style/Widget.TGuard.DrawerItem"
                 android:text="@string/dev_gate_large" />
             <Button
                 android:id="@+id/btnLockAdvanced"
-                style="@style/Widget.TgPhotoLy.DrawerItem"
+                style="@style/Widget.TGuard.DrawerItem"
                 android:text="@string/dev_gate_lock" />
         </com.local.tgphotosync.FrostedGlassLayout>
     </LinearLayout>

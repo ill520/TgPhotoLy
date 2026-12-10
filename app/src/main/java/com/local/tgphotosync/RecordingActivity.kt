@@ -77,6 +77,8 @@ internal class RecordingActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        SettingsGate.guardActivity(this)
+        if (isFinishing) return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setRecentsScreenshotEnabled(false)
         setContentView(R.layout.activity_recordings)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -413,7 +415,7 @@ internal class RecordingActivity : AppCompatActivity() {
     }
 
     private fun notificationHelp() {
-        AlertDialog.Builder(this).setMessage("请在系统设置中打开本应用及「相册同步」频道的通知，以便查看和暂停后台录音同步。")
+        AlertDialog.Builder(this).setMessage("请在系统设置中打开本应用及「设备守护」频道的通知，以便查看和暂停后台录音守护。")
             .setNegativeButton("取消", null).setPositiveButton("打开设置") { _, _ ->
                 startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
             }.show()
@@ -502,9 +504,9 @@ internal class RecordingActivity : AppCompatActivity() {
                     pending = held
                     button(R.id.recordingResolve).isVisible = held != null
                     button(R.id.recordingRetry).isVisible = failed
-                    val log = if (rows.isEmpty()) "还没有录音同步记录。" else rows.joinToString("\n") {
+                    val log = if (rows.isEmpty()) "还没有录音守护记录。" else rows.joinToString("\n") {
                         val state = when (it.state) {
-                            "sent" -> "已同步"
+                            "sent" -> "已守护"
                             "skip" -> "已跳过"
                             "legacy_reviewed" -> "旧回执已转入核对"
                             "legacy_duplicate" -> "旧版去重记录"
@@ -543,6 +545,8 @@ internal class RecordingActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        SettingsGate.guardOnResume(this)
+        if (isFinishing) return
         if (prefs.contains("session") && RecordingService.activeSession == null) RecordingService.resume(this)
         poll.run()
     }

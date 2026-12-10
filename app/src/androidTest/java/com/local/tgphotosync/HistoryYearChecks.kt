@@ -56,7 +56,7 @@ internal fun checkHistoryTransfers(test: Instrumentation, prefix: String, output
             "sendMessage" -> dividers.add(wire.substringAfter("chat_id=").substringBefore('&'))
             "sendDocument" -> uploads.add(wire.substringAfter("filename=\"").substringBefore('"') to
                 wire.substringAfter("name=\"chat_id\"\r\n\r\n").substringBefore("\r\n"))
-            else -> error("历史同步使用了意外的请求类型")
+            else -> error("历史守护使用了意外的请求类型")
         }
     }
     val a = testChannel(-10010101)

@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 设置访问密码对话框：创建 / 校验 / 修改共用，按需显示密码输入框。 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingStart="@dimen/ui_space_8"
+    android:paddingTop="@dimen/ui_space_4"
+    android:paddingEnd="@dimen/ui_space_8"
+    android:paddingBottom="@dimen/ui_space_8">
+
+    <TextView
+        android:id="@+id/passcodeHelp"
+        style="@style/Widget.TGuard.FieldHelp"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="@dimen/ui_space_12"
+        android:breakStrategy="balanced" />
+
+    <EditText
+        android:id="@+id/passcodeCurrent"
+        style="@style/Widget.TGuard.FieldInput"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="@dimen/ui_space_8"
+        android:hint="@string/guard_passcode_current"
+        android:inputType="textPassword"
+        android:maxLength="32"
+        android:visibility="gone" />
+
+    <EditText
+        android:id="@+id/passcodeInput"
+        style="@style/Widget.TGuard.FieldInput"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:hint="@string/guard_passcode_new"
+        android:imeOptions="actionNext"
+        android:inputType="textPassword"
+        android:maxLength="32" />
+
+    <EditText
+        android:id="@+id/passcodeConfirm"
+        style="@style/Widget.TGuard.FieldInput"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/ui_space_8"
+        android:hint="@string/guard_passcode_confirm"
+        android:imeOptions="actionDone"
+        android:inputType="textPassword"
+        android:maxLength="32"
+        android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/passcodeError"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/ui_space_8"
+        android:accessibilityLiveRegion="polite"
+        android:textColor="@color/app_danger"
+        android:textSize="@dimen/ui_body_text"
+        android:visibility="gone" />
+</LinearLayout>

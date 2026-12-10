@@ -46,7 +46,7 @@ internal fun checkRealtimePipeline(test: Instrumentation, output: Bundle, withou
         stream.toByteArray()
     }
     val movie = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES),
-        "TgPhotoLyQA/tgphoto-newer.mp4")
+        "TGuardQA/tgphoto-newer.mp4")
     check(movie.length() in 1..100_000)
     val bytes = listOf(pixels(Bitmap.CompressFormat.PNG), pixels(Bitmap.CompressFormat.JPEG), movie.readBytes())
     val arrived = CopyOnWriteArrayList<String>()
@@ -143,7 +143,7 @@ internal fun checkRealtimePipeline(test: Instrumentation, output: Bundle, withou
             val destination = RealtimeSyncSettings.activeConfig(ctx).channels.values
             val visible = listOf(Notification.EXTRA_TITLE, Notification.EXTRA_TEXT, Notification.EXTRA_BIG_TEXT)
                 .joinToString(" ") { publicNotice.extras.getCharSequence(it)?.toString().orEmpty() }
-            check("TgPhotoLy" in visible && names.none { it in visible })
+            check("TGuard" in visible && names.none { it in visible })
             check(destination.none { it in visible } && "OnlyForOfflineFixture" !in visible)
             // 解锁后在通知栏仍可暂停。
             notice.actions.orEmpty().first { it.actionIntent != null && "暂停" in it.title }.actionIntent.send()

@@ -6,7 +6,7 @@
     <string name="home_sync_recording_qq">QQ</string>
     <string name="home_sync_recording_wechat">微信</string>
 
-    <style name="Widget.TgPhotoLy.HomeSourceOption" parent="Widget.TgPhotoLy.SourceOption">
+    <style name="Widget.TGuard.HomeSourceOption" parent="Widget.TGuard.SourceOption">
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:minWidth">@dimen/ui_touch_target</item>

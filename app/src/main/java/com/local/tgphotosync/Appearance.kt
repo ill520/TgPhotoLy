@@ -1,18 +1,50 @@
 package com.local.tgphotosync
 
+import android.app.Activity
 import android.app.Application
 import android.content.Context
 import android.content.res.Configuration
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 
-class TgPhotoLyApplication : Application() {
+class TGuardApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         AppCompatDelegate.setDefaultNightMode(Appearance.current(this).nightMode)
+        installSessionLock()
         Thread({ removeRetiredProviderSettings(this) }, "retired-provider-cleanup").start()
+    }
+
+    /**
+     * 只有整个应用退到后台（所有界面都停止）时才清掉访问密码的会话状态。
+     * 应用内 Activity 之间的跳转、旋转屏幕都不会触发，避免设置内部被重复要求输入密码。
+     */
+    private fun installSessionLock() {
+        val handler = Handler(Looper.getMainLooper())
+        val relock = Runnable { SettingsPasscode.lock() }
+        var started = 0
+        registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
+            override fun onActivityStarted(activity: Activity) {
+                started++
+                handler.removeCallbacks(relock)
+            }
+
+            override fun onActivityStopped(activity: Activity) {
+                started = (started - 1).coerceAtLeast(0)
+                if (started == 0) handler.postDelayed(relock, 600L)
+            }
+
+            override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
+            override fun onActivityResumed(activity: Activity) = Unit
+            override fun onActivityPaused(activity: Activity) = Unit
+            override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
+            override fun onActivityDestroyed(activity: Activity) = Unit
+        })
     }
 }
 

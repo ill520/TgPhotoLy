@@ -191,7 +191,7 @@ internal class GalleryScanner(private val context: Context) {
     }
 
     private fun queryCollection(collection: Uri, image: Boolean, cancellation: CancellationSignal, selection: MediaSelection?): Cursor? {
-        // 视频也需要目录和保存应用，供实时同步按来源筛选。
+        // 视频也需要目录和保存应用，供实时守护按来源筛选。
         val candidates = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             listOf(sourceProjection, pathProjection, projection)
         } else {

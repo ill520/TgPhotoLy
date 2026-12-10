@@ -43,7 +43,7 @@ internal enum class TelegramNetworkIssue(val code: String, private val reason: S
     }
 }
 
-// 同一个同步任务共享连接冷却。等待结束后，由一个发送通道先尝试恢复连接。
+// 同一个守护任务共享连接冷却。等待结束后，由一个发送通道先尝试恢复连接。
 internal class TelegramConnectionRetry(
     private val onWaitChanged: (String?) -> Unit,
     private val hasNetwork: () -> Boolean = { true },

@@ -51,7 +51,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import java.text.NumberFormat
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.concurrent.Executors
 import kotlin.math.abs
 
@@ -72,7 +74,10 @@ class MainActivity : AppCompatActivity() {
         GUIDES(R.id.guidesLandingScreen, R.id.navHelp),
         HELP(R.id.helpScreen, parent = GUIDES),
         DEV_GUIDE(R.id.developerGuideScreen, parent = GUIDES),
-        DISCLAIMER(R.id.disclaimerScreen, R.id.navDisclaimer)
+        DISCLAIMER(R.id.disclaimerScreen, R.id.navDisclaimer);
+
+        /** 设置区（含子页面）受访问密码保护。 */
+        fun isGuarded(): Boolean = generateSequence(this) { it.parent }.any { it == SETTINGS }
     }
 
     private data class PageVisit(
@@ -124,6 +129,8 @@ class MainActivity : AppCompatActivity() {
     private var countingHomeSession = false
     private var nextCountRead = 0L
     private lateinit var sessionCounts: TextView
+    private lateinit var guardStatus: TextView
+    private lateinit var guardStartTime: TextView
     private lateinit var btnRealtime: Button
     private lateinit var homeSyncContent: RealtimePhotoSourceControls
     private lateinit var homeRecordingContent: HomeRecordingSourceControls
@@ -294,8 +301,10 @@ class MainActivity : AppCompatActivity() {
                 history.getBundle(index.toString())?.let(PageVisit::restore)?.let(previousPages::addLast)
             }
         }
-        val visit = savedInstanceState?.getBundle("currentVisit")?.let(PageVisit::restore)
+        val savedVisit = savedInstanceState?.getBundle("currentVisit")?.let(PageVisit::restore)
             ?: savedInstanceState?.let(PageVisit::restore) ?: PageVisit(Page.HOME)
+        // 冷启动一律回到主界面；设置区需要重新输入访问密码。
+        val visit = if (savedVisit.page.isGuarded()) PageVisit(Page.HOME) else savedVisit
         renderPage(visit, scanOverview = false)
         handleNavigationIntent(intent)
     }
@@ -313,6 +322,8 @@ class MainActivity : AppCompatActivity() {
         btnStop = findViewById(R.id.btnStop)
         btnRealtime = findViewById(R.id.btnOverviewRealtime)
         sessionCounts = findViewById(R.id.tvHomeSessionCounts)
+        guardStatus = findViewById(R.id.tvGuardStatus)
+        guardStartTime = findViewById(R.id.tvGuardStartTime)
         val content = findViewById<View>(R.id.homeSyncContent)
         homeSyncContent = RealtimePhotoSourceControls(content, onChange = ::refreshUi)
         homeRecordingContent = HomeRecordingSourceControls(content, onChange = ::refreshUi)
@@ -363,7 +374,7 @@ class MainActivity : AppCompatActivity() {
         }
         findViewById<View>(R.id.btnEndHistoryPriority).setOnClickListener {
             if (SyncService.realtimeWaitingForHistory) {
-                // 运行中由同步服务自行切换，正在发送的请求照常收取回执。
+                // 运行中由守护服务自行切换，正在发送的请求照常收取回执。
                 AlertDialog.Builder(this).setTitle(R.string.end_history_priority)
                     .setMessage(R.string.end_history_priority_running)
                     .setNegativeButton(R.string.cancel_action, null)
@@ -489,7 +500,9 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.btnSettingsCustomize).setOnClickListener {
             startActivity(Intent(this, CustomizeActivity::class.java))
         }
-        findViewById<View>(R.id.btnSettingsAppIcon).setOnClickListener { chooseAppIcon() }
+        findViewById<View>(R.id.btnSettingsPasscode).setOnClickListener {
+            SettingsGate.change(this) { toast(R.string.guard_passcode_changed) }
+        }
         findViewById<View>(R.id.btnSettingsAdvanced).setOnClickListener {
             AdvancedToolsGate.open(this) { showPage(Page.ADVANCED) }
         }
@@ -565,6 +578,15 @@ class MainActivity : AppCompatActivity() {
             menuButton.translationY = fabSlideShiftPx
         }
 
+        fun openNavDrawer() {
+            // 侧栏平时锁闭（不能边缘滑出），只有通过访问密码后才临时解锁并打开。
+            drawer.setDrawerLockMode(DrawerLayout.LOCK_MODE_UNLOCKED, GravityCompat.START)
+            openingDrawer = true
+            hideMenuButtonImmediately()
+            drawerGlass.invalidateLiveBackdrop()
+            drawer.openDrawer(GravityCompat.START)
+        }
+
         menuButton.setOnClickListener {
             GlassWindowHelper.tapFeedback(it)
             if (currentPage != Page.HOME) {
@@ -573,10 +595,8 @@ class MainActivity : AppCompatActivity() {
             }
             hideKeyboard()
             showToken(false)
-            openingDrawer = true
-            hideMenuButtonImmediately()
-            drawerGlass.invalidateLiveBackdrop()
-            drawer.openDrawer(GravityCompat.START)
+            // 侧栏会暴露全部入口，点按钮时先校验访问密码，通过后才打开。
+            SettingsGate.require(this, onUnlocked = { openNavDrawer() })
         }
         findViewById<View>(R.id.btnCloseDrawer).setOnClickListener {
             openingDrawer = false
@@ -634,6 +654,9 @@ class MainActivity : AppCompatActivity() {
                 lastSlideOffset = 0f
                 showMenuButtonImmediately()
                 backNavigation.isEnabled = currentPage != Page.HOME
+                // 侧栏仍保持锁闭（不能边缘滑出），但本次会话的密码状态保留：
+                // 输过一次密码后，再次打开侧栏或进入设置内部都不再重复询问。
+                drawer.setDrawerLockMode(DrawerLayout.LOCK_MODE_LOCKED_CLOSED, GravityCompat.START)
             }
         })
     }
@@ -765,12 +788,26 @@ class MainActivity : AppCompatActivity() {
         page: Page, failures: Boolean = false, scanOverview: Boolean = true,
         pending: Boolean = false, logScope: LogMediaScope = LogMediaScope.REALTIME, guideOrigin: Page? = null
     ) {
+        if (page.isGuarded() && !SettingsPasscode.unlocked && !SettingsPasscode.bypassForTests) {
+            SettingsGate.require(this, onUnlocked = {
+                showPage(page, failures, scanOverview, pending, logScope, guideOrigin)
+            })
+            return
+        }
         if (page != currentPage) previousPages.addLast(currentVisit)
         renderPage(PageVisit(page, failures, pending, logScope, guideOrigin), scanOverview)
     }
 
     private fun renderPage(visit: PageVisit, scanOverview: Boolean) {
         val page = visit.page
+        if (page.isGuarded() && !SettingsPasscode.unlocked && !SettingsPasscode.bypassForTests) {
+            SettingsGate.require(
+                this,
+                onUnlocked = { renderPage(visit, scanOverview) },
+                onDenied = { if (currentPage.isGuarded()) goHome() }
+            )
+            return
+        }
         if ((page == Page.ADVANCED || page == Page.PERMISSIONS) && !AdvancedToolsGate.enabled) {
             previousPages.removeAll { it.page == Page.ADVANCED || it.page == Page.PERMISSIONS }
             if (previousPages.lastOrNull()?.page == Page.SETTINGS) previousPages.removeLast()
@@ -820,10 +857,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.btnOpenDrawer).contentDescription =
             getString(if (page == Page.HOME) R.string.drawer_open_menu else R.string.nav_return_home)
         drawer.closeDrawer(GravityCompat.START)
-        drawer.setDrawerLockMode(
-            if (page == Page.HOME) DrawerLayout.LOCK_MODE_UNLOCKED else DrawerLayout.LOCK_MODE_LOCKED_CLOSED,
-            GravityCompat.START
-        )
+        drawer.setDrawerLockMode(DrawerLayout.LOCK_MODE_LOCKED_CLOSED, GravityCompat.START)
         backNavigation.isEnabled = page != Page.HOME || drawer.isDrawerVisible(GravityCompat.START)
         if (page == Page.HOME) {
             homeSyncContent.reload()
@@ -1537,7 +1571,9 @@ class MainActivity : AppCompatActivity() {
         btnRealtime.isEnabled = !preparingHomeSession && !waitingForPermission && !homeAudio.awaitingPermission()
         btnRealtime.isActivated = startedAt != null || audio
         homeSyncIndicator.setRunning(startedAt != null || audio)
+        homeSyncIndicator.isVisible = startedAt != null || audio
         val running = startedAt != null || audio
+        renderGuardStatus(running, guardStartedAtWallClock(state))
         val elapsed = if (running) homeRunningSeconds(startedAt, audio) else null
         if (elapsed == null) {
             btnRealtime.updateText(getString(if (running) R.string.overview_realtime_pause else R.string.overview_realtime_start))
@@ -1567,6 +1603,31 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    /** 主界面只展示防护状态、开始按钮与开始时间。 */
+    private fun renderGuardStatus(running: Boolean, startedAtWallMs: Long?) {
+        guardStatus.updateText(getString(if (running) R.string.guard_home_running else R.string.guard_home_idle))
+        guardStartTime.updateText(
+            startedAtWallMs?.let { getString(R.string.guard_home_started_at, guardTimeLabel(it)) }
+                ?: getString(R.string.guard_home_not_started)
+        )
+    }
+
+    /** 相册按开机时钟记录开启时刻，换算成实际时间；录音直接使用开启时的系统时间。 */
+    private fun guardStartedAtWallClock(state: SyncSnapshot): Long? {
+        val photo = state.realtimeStartedAtElapsedMs?.let {
+            System.currentTimeMillis() - (SystemClock.elapsedRealtime() - it)
+        }
+        val recording = HomeRecordingSync.progress(this)?.startedAtMs?.takeIf { it > 0 }
+        return listOfNotNull(photo, recording).minOrNull()
+    }
+
+    private fun guardTimeLabel(epochMs: Long): String {
+        val zone = ZoneId.systemDefault()
+        val time = Instant.ofEpochMilli(epochMs).atZone(zone)
+        val pattern = if (time.toLocalDate() == LocalDate.now(zone)) "HH:mm:ss" else "MM-dd HH:mm:ss"
+        return time.format(DateTimeFormatter.ofPattern(pattern))
     }
 
     /** 相册按开机时钟记录开启时刻，录音按开启时的系统时间记录；两者都开着时取较早的一个。 */
@@ -1825,31 +1886,13 @@ class MainActivity : AppCompatActivity() {
 
     private fun toast(message: Int) = Toast.makeText(this, message, Toast.LENGTH_LONG).show()
 
-    // 设置 → 应用图标：在经典与盾牌之间切换桌面启动图标。
-    private fun chooseAppIcon() {
-        val styles = listOf(
-            LauncherIconStyle.CLASSIC to getString(R.string.app_icon_classic),
-            LauncherIconStyle.SHIELD to getString(R.string.app_icon_shield)
-        )
-        val current = LauncherIconStyle.current(this)
-        val checked = styles.indexOfFirst { it.first == current }.coerceAtLeast(0)
-        AlertDialog.Builder(this)
-            .setTitle(R.string.app_icon_title)
-            .setSingleChoiceItems(styles.map { it.second }.toTypedArray(), checked) { dialog, which ->
-                val picked = styles[which].first
-                dialog.dismiss()
-                if (picked != current) {
-                    LauncherIconStyle.apply(this, picked)
-                    Toast.makeText(this, getString(R.string.app_icon_switched, styles[which].second),
-                        Toast.LENGTH_LONG).show()
-                }
-            }
-            .setNegativeButton(R.string.cancel_action, null)
-            .show()
-    }
-
     override fun onResume() {
         super.onResume()
+        // 从后台回来时若已重新上锁，收起侧栏并离开设置区，避免受保护内容继续显示。
+        if (!SettingsPasscode.unlocked && !SettingsPasscode.bypassForTests) {
+            if (drawer.isDrawerVisible(GravityCompat.START)) drawer.closeDrawer(GravityCompat.START)
+            if (currentPage.isGuarded()) goHome()
+        }
         BackupResumeReminder.dismiss(this)
         homeAlertsResumed = true
         nextCountRead = 0

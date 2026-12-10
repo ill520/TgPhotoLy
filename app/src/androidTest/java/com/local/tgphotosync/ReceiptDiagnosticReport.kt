@@ -45,11 +45,11 @@ internal object ReceiptDiagnosticReport {
         val state = SyncService.snapshot
         val task = when {
             !state.running -> "已停止"
-            state.mode == SyncMode.HISTORY_ONLY -> "历史同步中"
-            state.mode == SyncMode.REALTIME_ONLY -> "实时同步中"
-            else -> "同步中"
+            state.mode == SyncMode.HISTORY_ONLY -> "历史守护中"
+            state.mode == SyncMode.REALTIME_ONLY -> "实时守护中"
+            else -> "守护中"
         }
-        val text = StringBuilder("TgPhotoLy 回执诊断 v1 · 应用版本 ${packageInfo.versionName} · 版本码 $version · Android API ${Build.VERSION.SDK_INT}\n")
+        val text = StringBuilder("TGuard 回执诊断 v1 · 应用版本 ${packageInfo.versionName} · 版本码 $version · Android API ${Build.VERSION.SDK_INT}\n")
         text.append("生成时刻 ${at(now)} · $task")
         if (state.running) {
             text.append(if (state.connectionWait == null) " · 未记录网络等待" else " · 正在等待网络")
@@ -93,7 +93,7 @@ internal object ReceiptDiagnosticReport {
             if (attempts.isEmpty()) text.append("\n没有待核对的发送记录。")
             else {
                 if (state.running) text.append("\n运行中可能包含正在等待回执的请求。")
-                text.append("\n若暂停后仍有记录，可从本报告打开「查看待核对发送」，到原会话核对文件。已收到就确认收到，确认未收到才允许重试，随后重新开启原同步任务。")
+                text.append("\n若暂停后仍有记录，可从本报告打开「查看待核对发送」，到原会话核对文件。已收到就确认收到，确认未收到才允许重试，随后重新开启原守护任务。")
                 text.append("\n最近待核对发送（最多 5 条）\n").append(attempts.joinToString("\n"))
             }
             text.append("\n\n最近实时媒体时间线（可跨会话）\n")
@@ -156,7 +156,7 @@ internal object ReceiptDiagnosticReport {
         val cause = when {
             network != null -> network.detail
             raw.isNullOrBlank() -> "未保存具体原因"
-            raw.contains("同步停止") -> "等待回执期间同步停止"
+            raw.contains("守护停止") -> "等待回执期间守护停止"
             http != null && http >= 500 -> "服务或网关异常"
             http != null -> "响应未能确认送达"
             raw.contains("未收到有效的 HTTP") -> "没有有效的 HTTP 状态或回执"

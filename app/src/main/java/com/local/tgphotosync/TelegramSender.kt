@@ -401,7 +401,7 @@ internal class TelegramSender(
     private fun stoppedDuringSend(
         stopped: Exception, bodyIncomplete: Boolean, definitelyNotDelivered: () -> Unit
     ): Exception {
-        if (!bodyIncomplete) return DeliveryUnconfirmed("发送过程中同步停止，无法确认是否已发送")
+        if (!bodyIncomplete) return DeliveryUnconfirmed("发送过程中守护停止，无法确认是否已发送")
         // 暂停时请求体尚未写完，Telegram 不会收到这条消息，不必留下待核对记录。
         definitelyNotDelivered()
         return stopped
@@ -436,7 +436,7 @@ internal class TelegramSender(
             code == 400 && "chat not found" in text -> "找不到频道，请检查频道 ID 或用户名及机器人权限"
             code == 400 && "group chat was upgraded" in text -> "群已升级为超级群，请重新核验并保存转发方向"
             code == 400 && isChannelError(text) -> "机器人权限不足，请开启频道发布消息权限"
-            code == 400 && "parse entities" in text -> "Telegram 无法解析消息的文字格式，请检查同步说明后重试"
+            code == 400 && "parse entities" in text -> "Telegram 无法解析消息的文字格式，请检查守护说明后重试"
             code == 400 && ("file must be non-empty" in text || "file is empty" in text) -> "Telegram 拒绝了空文件，请检查相册原文件是否可打开"
             code == 400 -> "Telegram 不接受此请求，请检查频道配置或文件，修正后再重试"
             code == 404 -> "Telegram 未找到该请求，请检查接口可用性后重试"

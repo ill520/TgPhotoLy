@@ -56,7 +56,6 @@ EXPECT = {
     "telegram-routes": ("android_loopback_connect", "media_fallback_before_body_only", "idle_connection_reconnects",
                         "bot_api_message_receipts", "gallery_body_retry_limit"),
     "recording-pipeline": ("recording_rejected_foreground_start", "recording_history_cutoff", "recordings"),
-    "launcher-icon": ("launcher_icon_toggle",),
 }
 
 
@@ -198,8 +197,8 @@ def main():
             adb("shell", "am", "force-stop", APP)
         if case == "home-sync-counts":
             # 主页计数场景读取共享影片目录中的合成视频；使用仓库自带的 2 KB 合成素材，不涉及真实媒体。
-            movie = "/sdcard/Movies/TgPhotoLyQA/tgphoto-newer.mp4"
-            adb("shell", "mkdir", "-p", "/sdcard/Movies/TgPhotoLyQA")
+            movie = "/sdcard/Movies/TGuardQA/tgphoto-newer.mp4"
+            adb("shell", "mkdir", "-p", "/sdcard/Movies/TGuardQA")
             adb("push", ROOT / "app/src/androidTest/assets/motion-photo-avc-fixture.mp4", movie, timeout=60)
             adb("shell", "content", "call", "--uri", "content://media", "--method", "scan_file", "--arg", movie)
         for location in ((False, True) if case == "photo-attachment-privacy" else (None,)):

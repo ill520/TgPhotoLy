@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Widget.TgPhotoLy.RecordMode" parent="Widget.AppCompat.Button.Borderless">
+    <style name="Widget.TGuard.RecordMode" parent="Widget.AppCompat.Button.Borderless">
         <item name="android:background">@drawable/record_control_background</item>
         <item name="android:minWidth">@dimen/ui_touch_target</item>
         <item name="android:minHeight">@dimen/ui_touch_target</item>
@@ -15,7 +15,7 @@
         <item name="android:textStyle">bold</item>
     </style>
 
-    <style name="Widget.TgPhotoLy.RecordFilter" parent="Widget.TgPhotoLy.RecordMode">
+    <style name="Widget.TGuard.RecordFilter" parent="Widget.TGuard.RecordMode">
         <item name="android:textStyle">normal</item>
     </style>
 </resources>

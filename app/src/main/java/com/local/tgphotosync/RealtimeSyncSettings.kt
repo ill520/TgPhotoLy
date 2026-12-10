@@ -230,7 +230,7 @@ internal object RealtimeSyncSettings {
         require(liveToken == historical.token) {
             context.getString(R.string.realtime_history_bot_mismatch)
         }
-        // 沿用方向时只借用路由，实时任务仍使用自己的令牌并逐个同步新增原文件。
+        // 沿用方向时只借用路由，实时任务仍使用自己的令牌并逐个守护新增原文件。
         return historical.copy(token = liveToken)
     }
 

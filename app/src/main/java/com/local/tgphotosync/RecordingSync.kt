@@ -56,7 +56,7 @@ internal class RecordingPump(
 
     fun requireNoPending() {
         if (journal.pending(target.takeIf { live }) != null)
-            throw RecordingTargetBlocked("有一条录音待核对。请到 Telegram 查看是否已收到，再回到这次同步的页面确认。")
+            throw RecordingTargetBlocked("有一条录音待核对。请到 Telegram 查看是否已收到，再回到这次守护的页面确认。")
     }
 
     fun pass(files: List<RecordingFile>, metadata: (RecordingFile) -> RecordingFile?,

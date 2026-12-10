@@ -33,6 +33,8 @@ class SyncRecoveryInstrumentation : Instrumentation() {
             // 离线自测进程内打开，以继续验证保留下来的实时录音底层代码；
             // 「冻结默认」本身由 live-forward-routes 场景单独断言。
             RecordingFeature.REALTIME_ENABLED = true
+            // 设置访问密码只在真实使用中生效；离线场景直接跳过校验，避免每个用例都弹密码框。
+            SettingsPasscode.bypassForTests = true
             if (scenario == "live-forward-routes") {
                 checkLiveForwardRoutes(targetContext, output)
                 finish(Activity.RESULT_OK, output)
@@ -205,11 +207,6 @@ class SyncRecoveryInstrumentation : Instrumentation() {
             }
             if (scenario == "home-recording-live") {
                 checkHomeRecordingLive(this, output)
-                finish(Activity.RESULT_OK, output)
-                return
-            }
-            if (scenario == "launcher-icon") {
-                checkLauncherIcon(targetContext, output)
                 finish(Activity.RESULT_OK, output)
                 return
             }

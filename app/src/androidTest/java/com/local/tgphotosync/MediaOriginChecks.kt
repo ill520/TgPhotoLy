@@ -4,7 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.os.Bundle
 
-/** 来源识别、实时来源筛选、录音来源默认值和「允许关闭同步通知」开关。只使用隔离偏好和合成名称。 */
+/** 来源识别、实时来源筛选、录音来源默认值和「允许关闭守护通知」开关。只使用隔离偏好和合成名称。 */
 internal fun checkMediaOrigins(context: Context, output: Bundle) {
     // 1. 照片和视频来源。
     listOf(

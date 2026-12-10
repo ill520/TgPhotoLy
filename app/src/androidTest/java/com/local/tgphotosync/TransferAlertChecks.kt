@@ -91,8 +91,10 @@ internal fun checkTransferAlerts(test: Instrumentation, output: Bundle) {
     }
     fun click(id: Int) = onMain {
         val view = requireNotNull(activity.findViewById<View>(id))
-        check(view.isShown && view.isEnabled && view.performClick())
+        check(view.visibility == View.VISIBLE && view.isEnabled && view.performClick())
     }
+    // 提醒卡片随主页一起隐藏，但仍按可见性状态验证「提示已生成 / 已关闭」。
+    fun shown(id: Int) = activity.findViewById<View>(id).visibility == View.VISIBLE
     val alertId = R.id.homeTransferAlert
     val titleId = R.id.homeTransferAlertTitle
     val closeId = R.id.homeTransferAlertDismiss
@@ -105,16 +107,16 @@ internal fun checkTransferAlerts(test: Instrumentation, output: Bundle) {
             check(gallery.getSyncLog(LogMediaScope.HISTORY, "ok").isEmpty())
             check(gallery.getPendingDeliveryKeys().isEmpty())
         }
-        await("历史超限提醒") { activity.findViewById<View>(alertId).isShown && title().contains("超限") }
+        await("历史超限提醒") { shown(alertId) && title().contains("超限") }
         click(detailsId)
         await("历史跳过日志") {
             val log = activity.findViewById<View>(R.id.historyRecordsHost)
             log.isShown && log.containsTransferText("[MEDIA-SIZE]") && log.containsTransferText("oversized-fixture.mp4")
         }
         click(R.id.btnNavigateUp)
-        await("返回主页") { activity.findViewById<View>(alertId).isShown }
+        await("返回主页") { shown(alertId) }
         click(closeId)
-        await("历史提醒关闭") { !activity.findViewById<View>(alertId).isShown }
+        await("历史提醒关闭") { !shown(alertId) }
         check(TransferAlertStore(app).latest() == null)
         output.putString("historical_oversized_skip", "PASS: size guard skips before transmission; old-size record has explicit reason in history log")
 
@@ -124,7 +126,7 @@ internal fun checkTransferAlerts(test: Instrumentation, output: Bundle) {
                 gallery.savePendingDiagnostic(it, "[SEND-UNKNOWN] [NET-TIMEOUT] 等待 Telegram 回执超时")
             }
         }
-        await("历史待核对警告") { activity.findViewById<View>(alertId).isShown && title().contains("待核对") }
+        await("历史待核对警告") { shown(alertId) && title().contains("待核对") }
         click(detailsId)
         await("历史待核对页面") {
             val log = activity.findViewById<View>(R.id.historyRecordsHost)
@@ -132,11 +134,11 @@ internal fun checkTransferAlerts(test: Instrumentation, output: Bundle) {
         }
         SyncDbHelper(app).use { check(it.resolvePendingDelivery(pendingPhoto, false, LogMediaScope.HISTORY)) }
         click(R.id.btnNavigateUp)
-        await("已处理的相册待核对消失") { !activity.findViewById<View>(alertId).isShown }
+        await("已处理的相册待核对消失") { !shown(alertId) }
 
         val recording = RecordingFile("aud_fixture", Uri.EMPTY, "transfer-fixture.m4a", 1024, 0)
         RecordingJournal(app, live = true).use { it.put(recording, "-10000001", "fail", "[TG-403] 离线拒绝") }
-        await("实时录音提醒") { activity.findViewById<View>(alertId).isShown && title().startsWith("实时录音") }
+        await("实时录音提醒") { shown(alertId) && title().startsWith("实时录音") }
         click(detailsId)
         await("实时录音错误日志") {
             WindowInspector.getGlobalWindowViews().any {
@@ -145,12 +147,12 @@ internal fun checkTransferAlerts(test: Instrumentation, output: Bundle) {
         }
         test.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
         click(closeId)
-        await("录音提醒关闭") { !activity.findViewById<View>(alertId).isShown }
+        await("录音提醒关闭") { !shown(alertId) }
         RecordingJournal(app, live = true).use {
             it.put(recording, "-10000001", "pending", "请核对")
             it.noteUnconfirmed(recording.id, "-10000001", UploadIssue.fromLegacyDetail("[SEND-UNKNOWN] [NET-TIMEOUT] 等待回执超时"))
         }
-        await("实时录音待核对") { activity.findViewById<View>(alertId).isShown && title().contains("待核对") }
+        await("实时录音待核对") { shown(alertId) && title().contains("待核对") }
         click(detailsId)
         await("精确录音回执") {
             WindowInspector.getGlobalWindowViews().any {
@@ -159,7 +161,7 @@ internal fun checkTransferAlerts(test: Instrumentation, output: Bundle) {
         }
         test.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
         RecordingJournal(app, live = true).use { it.resolve(recording.id, "-10000001", received = true) }
-        await("已收录音待核对消失") { !activity.findViewById<View>(alertId).isShown }
+        await("已收录音待核对消失") { !shown(alertId) }
         output.putString("transfer_alert_navigation", "PASS: home opens scoped history skips, gallery holds, and real-time recording errors and receipt review")
     } finally {
         test.finishPreviewTask(activity)
