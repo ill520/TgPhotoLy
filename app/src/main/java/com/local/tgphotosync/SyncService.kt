@@ -118,7 +118,23 @@ class SyncService : BackupForegroundService() {
             context.startService(Intent(context, SyncService::class.java).setAction(ACTION_END_HISTORY_PRIORITY))
         }
 
-        internal fun pauseRealtime(context: Context) = pauseMode(context, SyncMode.REALTIME_ONLY)
+        internal fun pauseRealtime(context: Context) {
+            // 第二转发方向独立开启时，主页暂停只停窗口 1：服务继续为窗口 2 转发，通知栏照常显示。
+            if (activeService != null && RealtimeSyncSettings.secondActive(context)) {
+                requestRescan()
+                return
+            }
+            pauseMode(context, SyncMode.REALTIME_ONLY)
+        }
+
+        /** 是否有正在运行的实时会话（仅实时或历史+实时）。 */
+        internal val realtimeSessionActive: Boolean
+            get() = activeService?.let { !it.finishing && it.sessionMode != null && it.sessionMode != SyncMode.HISTORY_ONLY } == true
+
+        /** 运行中的实时会话里，用户改了方向开关或转发设置：刷新开机续传的授权指纹。 */
+        internal fun onLiveRoutesEdited(context: Context) {
+            if (realtimeSessionActive) SyncContinuity.refreshLiveAuthorization(context)
+        }
 
         private fun pauseMode(context: Context, mode: SyncMode) {
             val service = activeService ?: return
@@ -166,6 +182,8 @@ class SyncService : BackupForegroundService() {
                     realtimeUploadedImages = 0, realtimeUploadedVideos = 0
                 )
             }
+            // 会话仅为第二转发方向运行时，主页重新开启窗口 1 需立即生效。
+            requestRescan()
         }
 
         fun requestRescan() {
@@ -303,49 +321,8 @@ class SyncService : BackupForegroundService() {
     }
     private val mediaReader by lazy { StableMediaReader(applicationContext) }
 
-    // 超限视频压缩期间让路：只登记在这里，不占用发送通道。键为队列编号。
-    @Volatile private var compressAttached = false
     // 实时录音发送，与相册队列分开运行。
     @Volatile private var recordingRelay: RecordingRelay? = null
-    private val compressingEntries = ConcurrentHashMap<String, RoutedItem>()
-    private val compressDeferredMarked = ConcurrentHashMap.newKeySet<String>()
-
-    private fun compressionStatus(entry: RoutedItem): CompressStatus? =
-        if (compressAttached && entry.liveSlot != null && VideoCompressPolicy.applies(entry.item))
-            VideoCompressWorkshop.status(this, entry.item) else null
-
-    /** 压缩未完成时返回 true：本件暂离发送队列，同一接收方的后续照片照常发送。 */
-    private fun yieldsForCompression(db: SyncDbHelper, entry: RoutedItem): Boolean {
-        val status = compressionStatus(entry) ?: return false
-        if (status.stage == CompressStage.READY || status.stage == CompressStage.UNAVAILABLE) {
-            compressingEntries.remove(entry.queueId)
-            return false
-        }
-        if (compressDeferredMarked.add(entry.queueId)) {
-            try {
-                db.markCompressDeferred(entry.item.id, checkNotNull(entry.channelKey))
-            } catch (_: SQLiteException) {
-                // 无法登记让路时保持原顺序，避免压好后被判为发现过晚。
-                compressDeferredMarked.remove(entry.queueId)
-                return false
-            }
-        }
-        compressingEntries[entry.queueId] = entry
-        stage(entry, status.describe())
-        return true
-    }
-
-    /** 压缩车间进度变化：只更新说明；完成或放弃压缩时唤醒调度，让该视频重新排队。 */
-    private fun onCompressionChanged() {
-        if (stopped) return
-        var wake = false
-        for (entry in compressingEntries.values) {
-            val status = VideoCompressWorkshop.status(this, entry.item)
-            if (status.stage == CompressStage.READY || status.stage == CompressStage.UNAVAILABLE) wake = true
-            else stage(entry, status.describe())
-        }
-        if (wake) events.offer(Unit)
-    }
     private val mediaAnnotations by lazy { MediaAnnotations(applicationContext) }
 
     override fun onCreate() {
@@ -451,7 +428,9 @@ class SyncService : BackupForegroundService() {
             if (restoring && unfinished != null && historyBinding != null && historyBinding != unfinished) {
                 return finishSync("上次历史相册同步尚未完成，配置已变化。请从历史相册页面重新开始。")
             }
-            val realtimeEnabled = mode != SyncMode.HISTORY_ONLY && RealtimeSyncSettings.load(this).enabled
+            // 窗口 1 开启，或窗口 2 已独立开启并配置好，实时会话都应运行。
+            val realtimeEnabled = mode != SyncMode.HISTORY_ONLY &&
+                (RealtimeSyncSettings.load(this).enabled || RealtimeSyncSettings.secondActive(this))
             if (mode == SyncMode.REALTIME_ONLY && !realtimeEnabled) {
                 return finishSync(getString(R.string.realtime_sync_paused))
             }
@@ -469,7 +448,9 @@ class SyncService : BackupForegroundService() {
             snapshot = SyncSnapshot(status = "正在扫描相册",
                 detail = if (mode == SyncMode.REALTIME_ONLY) "正在检查相册新增" else "按保存时间从旧到新同步",
                 running = true, mode = mode,
-                realtimeStartedAtElapsedMs = if (realtimeEnabled) SystemClock.elapsedRealtime() else null)
+                // 主页计时只代表窗口 1；会话仅为第二转发方向运行时主页仍显示未开启。
+                realtimeStartedAtElapsedMs = if (realtimeEnabled && RealtimeSyncSettings.load(this).enabled)
+                    SystemClock.elapsedRealtime() else null)
             rules
         }
         try {
@@ -480,12 +461,10 @@ class SyncService : BackupForegroundService() {
             // 系统回调不可用时保留发送队列自身的重试。
         }
         activeService = this
-        VideoCompressWorkshop.attach(this, ::onCompressionChanged)
         if (recordingRelay == null) recordingRelay = RecordingRelay(this, { connectionRetry }) {
             !stopped && !finishing && snapshot.running && sessionMode != SyncMode.HISTORY_ONLY &&
                 RealtimeSyncSettings.load(this).enabled
         }.also { it.start() }
-        compressAttached = true
         manager.notify(NOTIFICATION, notification(snapshot.status))
         lastNoticeRealtime = sessionMode == SyncMode.REALTIME_ONLY
         main.post(checkBackgroundAccess)
@@ -542,7 +521,9 @@ class SyncService : BackupForegroundService() {
         val realtimeRevision: Long?,
         val logScope: LogMediaScope, val historyObservation: Long?, val review: GalleryReviewRequest? = null,
         val targetScoped: Boolean = false, val queuedAtResume: Boolean = false,
-        val liveSlot: LiveQueueSlot? = null
+        val liveSlot: LiveQueueSlot? = null,
+        // 该目标发送时使用的独立令牌：窗口 2 专属目标为其独立令牌，其余为 null（用主令牌）。
+        val routeToken: String? = null
     ) {
         val queueId: String get() = if (targetScoped) "${item.id}:$channelKey" else item.id
     }
@@ -662,11 +643,19 @@ class SyncService : BackupForegroundService() {
 
         companion object {
             private val delaysMs = longArrayOf(2_000L, 6_000L, 18_000L)
+            /** 仍在写入的新文件：先密后疏地重读，合计约 45 秒；写完的那一次读取立即发送。 */
+            private val arrivalDelaysMs = longArrayOf(1_000L, 2_000L, 3_000L, 5_000L, 8_000L, 12_000L, 14_000L)
 
             fun canWaitForChange(failureCode: String) =
                 failureCode == "MEDIA-CHANGED" || failureCode == "MEDIA-EMPTY" || failureCode == "MEDIA-READ"
 
-            fun next(previous: ChangingFile?, failureCode: String, now: Long): ChangingFile? {
+            fun next(previous: ChangingFile?, failureCode: String, now: Long, arriving: Boolean = false): ChangingFile? {
+                if (failureCode == "MEDIA-INCOMPLETE" && arriving) {
+                    // 刚发现的文件内容不完整：多半还在下载或保存，等它写完，而不是重读一次就放弃。
+                    val attempts = previous?.attempts ?: 0
+                    val delay = arrivalDelaysMs.getOrNull(attempts) ?: return null
+                    return ChangingFile(attempts + 1, now + delay)
+                }
                 if (failureCode == "MEDIA-CORRUPT" || failureCode == "MEDIA-INCOMPLETE") {
                     // 只重新读取一次，尚未发送到网络，不消耗上传次数。
                     return if (previous == null) ChangingFile(1, now + 2_000L) else null
@@ -749,8 +738,9 @@ class SyncService : BackupForegroundService() {
             val firstSeen = entry.liveSlot?.discovered ?: return 0
             val now = SystemClock.elapsedRealtime()
             val deadline = settleDeadlines.getOrPut(entry.item.id) {
-                val age = (System.currentTimeMillis() - firstSeen).coerceIn(0L, LIVE_IMAGE_SETTLE_MS)
-                now + LIVE_IMAGE_SETTLE_MS - age
+                val window = liveImageQuietMs(entry.item)
+                val age = (System.currentTimeMillis() - firstSeen).coerceIn(0L, window)
+                now + window - age
             }
             return (deadline - now).coerceAtLeast(0L)
         }
@@ -847,6 +837,8 @@ class SyncService : BackupForegroundService() {
                 try {
                     if (!MainActivity.hasFullMediaAccess(this)) throw SecurityException()
                     val realtime = RealtimeSyncSettings.load(this)
+                    val firstOnSince = RealtimeSyncSettings.windowOnSince(this, LiveRouteSlot.FIRST)
+                    val secondOnSince = RealtimeSyncSettings.windowOnSince(this, LiveRouteSlot.SECOND)
                     val liveRoutes = if (realtimeOnly && config.token == ForwardingRoutes.botToken(this))
                         LiveForwardRoutes.photoRoutes(this, restoring) else null
                     val liveTargets = liveRoutes?.targets.orEmpty()
@@ -981,11 +973,28 @@ class SyncService : BackupForegroundService() {
                             }
                             else -> {
                                 if (scope == RealtimeMediaScope.LIVE) {
-                                    if (!realtime.enabled || liveBlockedNoRoute) {
+                                    // 两个窗口分别门控：窗口 1 用主开关，窗口 2 用独立开关。两者都关才整体等待。
+                                    val window1On = realtime.enabled
+                                    val window2On = liveRoutes?.secondEnabled == true
+                                    if ((!window1On && !window2On) || liveBlockedNoRoute) {
                                         liveWaiting++
                                         continue
                                     }
-                                    val targets = liveRoutes?.targetsFor(item.origin, local.year).orEmpty().distinct()
+                                    // 逐个方向判断：开关已开；且照片保存于该方向本次打开之后，或此前已为它登记过待发。
+                                    // 两个方向同一频道时只发一次，优先用主方向的机器人。
+                                    val chosen = LinkedHashMap<String, String?>()
+                                    liveRoutes?.let { routesNow ->
+                                        routesNow.windowTargetsFor(item.origin, local.year).forEach { (target, slot) ->
+                                            val first = slot == LiveRouteSlot.FIRST
+                                            val since = if (first) firstOnSince else secondOnSince
+                                            val plannedBefore = liveKeys[target]?.let { plan?.get(it) } == false
+                                            if ((if (first) window1On else window2On) && target !in chosen &&
+                                                (savedTime >= since || plannedBefore)) {
+                                                chosen[target] = routesNow.tokenFor(slot)
+                                            }
+                                        }
+                                    }
+                                    val targets = chosen.keys.toList()
                                     if (targets.isEmpty() || !rules.allows(local.year, item.image, screenshot = false)) {
                                         filtered++
                                         liveFiltered++
@@ -1010,7 +1019,8 @@ class SyncService : BackupForegroundService() {
                                         pending.add(RoutedItem(item, local, target, liveKeys.getValue(target),
                                             liveRoutes?.revision, logScope, null, targetScoped = scoped,
                                             queuedAtResume = resumeBacklog?.contains(item.id) == true ||
-                                                (item.id to liveKeys.getValue(target)) in oldNetworkFailures))
+                                                (item.id to liveKeys.getValue(target)) in oldNetworkFailures,
+                                            routeToken = chosen[target]))
                                     }
                                     continue
                                 }
@@ -1105,7 +1115,8 @@ class SyncService : BackupForegroundService() {
                         ahead[entry.channelKey] = prior + 1
                         val reason = when {
                             entry.target != null && blocked.containsKey(entry.target) -> blocked[entry.target].orEmpty()
-                            settleRemaining(entry) > 0L -> "新图片已发现，等待满 10 秒"
+                            settleRemaining(entry) > 0L -> if (liveImageQuietMs(item) < LIVE_IMAGE_SETTLE_MS)
+                                "新图片刚保存，确认写入完成后发送" else "此格式无法核对文件结尾，等待满 10 秒确认写完"
                             (changing[entry.queueId]?.retryAt ?: 0) > now -> "本机文件尚未稳定可读，等待重新读取"
                             (networkRetries[entry.queueId]?.retryAt ?: 0) > now -> "等待自动补发，此接收方后续文件按序排队"
                             prior > 0 -> "已排队，同一接收方前面还有 ${prior} 项"
@@ -1152,8 +1163,7 @@ class SyncService : BackupForegroundService() {
                             if (activeUploads.any { it.exclusive || exclusive || it.target == target }) continue
                             if (target in missingHeads) continue
                             val ready = lane.asSequence()
-                                .filter { !holds.blocks(it.item.id, it.channelKey) && (it.target == null || it.target !in blocked.keys) &&
-                                    !yieldsForCompression(db, it) }
+                                .filter { !holds.blocks(it.item.id, it.channelKey) && (it.target == null || it.target !in blocked.keys) }
                                 .takeWhile { entry ->
                                     val retry = maxOf(changing[entry.queueId]?.retryAt ?: 0L,
                                         networkRetries[entry.queueId]?.retryAt ?: 0L, now + settleRemaining(entry))
@@ -1243,6 +1253,9 @@ class SyncService : BackupForegroundService() {
                                 state.uploaded, state.skipped, state.failed)
                             else getString(R.string.history_unverified_count, unverified)) +
                                 if (waiting == 0) "" else "\n有 $waiting 个文件等待写入完成，下次历史补传会检查变化。"
+                        ) else if (!realtime.enabled && liveRoutes?.secondEnabled == true) state.copy(
+                            status = getString(R.string.second_route_only_status),
+                            detail = getString(R.string.realtime_waiting_count, liveWaiting + unverified)
                         ) else if (!realtime.enabled) state.copy(
                             status = getString(R.string.realtime_sync_paused),
                             detail = getString(R.string.realtime_waiting_count, liveWaiting + unverified)
@@ -1325,7 +1338,9 @@ class SyncService : BackupForegroundService() {
             }
             checkRealtimeRevision()
         }
-        val transport = TelegramSender(this, config.token, {
+        // 一条通道只对应一个接收目标：窗口 2 的专属目标用它的独立令牌发送，其余用主令牌。
+        val laneToken = lane.first().routeToken ?: config.token
+        val transport = TelegramSender(this, laneToken, {
             checkTransferActive()
             val now = SystemClock.elapsedRealtime()
             if (!transmitting || now >= nextConsentCheck) {
@@ -1417,7 +1432,6 @@ class SyncService : BackupForegroundService() {
                 val target = entry.target
                 if (holds.blocks(item.id, entry.channelKey)) continue
                 if (target != null && blocked.containsKey(target)) continue
-                if (yieldsForCompression(db, entry)) continue
                 val previousChange = changing[entry.queueId]
                 val deferredUntil = maxOf(previousChange?.retryAt ?: 0L, networkRetries[entry.queueId]?.retryAt ?: 0L)
                 if (SystemClock.elapsedRealtime() < deferredUntil) {
@@ -1504,13 +1518,27 @@ class SyncService : BackupForegroundService() {
                     val affected = if (target != null && failure.scope != FailureScope.ITEM) {
                         "${failure.diagnostic}（${entry.local.year} 年）"
                     } else if (oversized) getString(R.string.transfer_oversized_reason) else failure.diagnostic
+                    if (failure.scope == FailureScope.BOT_AUTH && target != null && laneToken != config.token) {
+                        // 第二转发方向的独立令牌被拒：只停用第二方向（记下拒绝后它自动退出路由），主方向照常发送。
+                        val reason = getString(R.string.second_route_token_rejected)
+                        val issue = UploadIssue.fromLegacyDetail(failure.diagnostic)
+                        db.noteUploadEvent(item.id, entry.logScope, "fail", issue.failureStage(failure.diagnostic), issue)
+                        db.noteGalleryTransferFailure(item, entry.logScope, reason, entry.channelKey)
+                        ForwardingRoutes.recordRejectedCredential(this, laneToken)
+                        changing.remove(entry.queueId)
+                        blockTarget(target, reason)
+                        leaveQueue(entry.queueId, completed = false)
+                        notifyFailure(reason, entry.logScope)
+                        requestRescan()
+                        return
+                    }
                     if (failure.scope == FailureScope.BOT_AUTH) {
                         val issue = UploadIssue.fromLegacyDetail(failure.diagnostic)
                         db.noteUploadEvent(item.id, entry.logScope, "fail", issue.failureStage(failure.diagnostic), issue)
                         stage(entry, "机器人令牌已被 Telegram 拒绝")
                         if (authProblem.compareAndSet(null, affected)) {
                             db.noteGalleryTransferFailure(item, entry.logScope, affected, entry.channelKey)
-                            if (!ForwardingRoutes.recordRejectedCredential(this, config.token)) {
+                            if (!ForwardingRoutes.recordRejectedCredential(this, laneToken)) {
                                 authProblem.set("$affected；无法保存令牌状态，请检查手机剩余空间。")
                             }
                             senders.forEach { if (it !== transport) it.cancel() }
@@ -1542,12 +1570,13 @@ class SyncService : BackupForegroundService() {
                         leaveQueue(entry.queueId, completed = false)
                         return
                     }
-                    val retry = ChangingFile.next(previousChange, failure.code, now)
+                    val retry = ChangingFile.next(previousChange, failure.code, now, arriving = stillArriving(entry.liveSlot))
                     if (retry != null) {
                         db.noteUploadEvent(item.id, entry.logScope, "retry", UploadLogStage.READ_RETRY,
                             UploadIssue.of(failure.code))
                         changing[entry.queueId] = retry.copy(target = target)
-                        stage(entry, "本机文件尚未稳定可读，等待重新读取")
+                        stage(entry, if (failure.code == "MEDIA-INCOMPLETE") "文件还在写入，写完后自动发送"
+                            else "本机文件尚未稳定可读，等待重新读取")
                         liveFeed?.refresh()
                         nextRetry.accumulateAndGet(retry.retryAt, ::minOf)
                         change { it.copy(detail = "${item.name} 暂不可读，稍后按序重试。") }
@@ -1629,27 +1658,45 @@ class SyncService : BackupForegroundService() {
         fun captionTime() = entry.liveSlot?.originalModified?.let {
             Instant.ofEpochSecond(it).atZone(ZoneId.systemDefault()).toLocalDateTime()
         } ?: local
-        // 原件与 720p 压缩版共用同一套检查点、去重与发送流程，校验值始终来自原件。
-        fun deliver(staged: File, sendName: String, compressed: Boolean) {
-            val revision = digest.galleryHex()
-            // 压缩版是否曾让路：让路的视频压好时后续照片已发出，配文标「（补）」，且不补插旧日期分割线。
-            val late = compressed && db.isCompressDeferred(item.id, targetKey)
-            val contentDigest = bytesHash?.galleryHex()
+        // 发送前复核：仍轮到本件、补选未变、此接收方没有收到过相同原件。
+        fun checkStillWanted(revision: String, contentDigest: String?) {
             if (entry.liveSlot != null) db.checkLiveTurn(item.id, targetKey, revision = revision)
             if (entry.review != null && revision != entry.review.revision) throw GalleryReviewChanged()
             if (contentDigest != null && db.alreadyDeliveredCopy(item, targetKey, contentDigest))
                 throw LiveQueueSkip("MEDIA-DUPLICATE", "此接收方已确认收到相同原件，未重复发送。")
-            val motion = inspectMotionPhoto(staged, item)
-            checkGalleryIntegrity(staged, if (compressed) item.copy(name = sendName) else item) { checkActive() }
+        }
+        // 实时队列：调度后若出现更早的新件，让它先发。
+        fun checkLiveOrder() {
+            if (entry.liveSlot != null) synchronized(liveOrderLock) {
+                val latest = checkNotNull(liveOrderSnapshot)
+                if (latest.liveVersion != liveFeed?.latest?.liveVersion) throw EarlierLiveItemQueued()
+                if (latest !== dispatchedOrder && (!latest.stillIncludes(entry) ||
+                        latest.hasNewPredecessor(entry, checkNotNull(dispatchedOrder), liveOrder)))
+                    throw EarlierLiveItemQueued()
+            }
+        }
+        // 原件与分卷的最后一卷共用同一套检查点、去重与发送流程，校验值始终来自原件。
+        fun deliver(staged: File, sendName: String, volume: SplitVolume? = null) {
+            val revision = digest.galleryHex()
+            val contentDigest = bytesHash?.galleryHex()
+            checkStillWanted(revision, contentDigest)
+            // 分卷是 ZIP 片段：原件的完整性由 ZIP 校验值和两遍读取的一致性核对保证。
+            val motion = if (volume == null) inspectMotionPhoto(staged, item) else null
+            val tailVerified = volume != null || checkGalleryIntegrity(staged, item) { checkActive() }
+            // 按扩展名走了快速通道、实际格式却无法核对结尾（如扩展名写错）：仍等满 10 秒再发。
+            if (!tailVerified && item.image && entry.liveSlot != null &&
+                System.currentTimeMillis() - entry.liveSlot.discovered < LIVE_IMAGE_SETTLE_MS) {
+                throw MediaFailure("无法核对此图片是否写完，等保存满 10 秒后再发送。", code = "MEDIA-CHANGED")
+            }
             checkRoute()
             // MIME 只作回执核对的附加证据，提供方缺少类型时仍可以按文档发送原件。
-            val videoMime = if (compressed) "video/mp4" else if (item.image) null else try {
+            val videoMime = if (volume != null || item.image) null else try {
                 contentResolver.getType(item.uri)?.lowercase(java.util.Locale.ROOT)?.takeIf { it.startsWith("video/") }
             } catch (_: RuntimeException) { null }
             recordObservedStage(db, entry, MediaTraceStage.READABLE)
             stage(entry, "准备按频道顺序投递", connecting = true)
             // 分割线回执丢失时直接续发该日原件，避免重复发送装饰消息。
-            if (retryId == null) sendDividerIfNeeded(db, entry, transport, checkApprovedRoute, onTransmit, skipOlder = late)
+            if (retryId == null) sendDividerIfNeeded(db, entry, transport, checkApprovedRoute, onTransmit)
             stage(entry, "正在准备媒体请求", connecting = true)
             var replaceAttempt = retryId
             withDeliveryCheckpoint(db, checkApprovedRoute, onTransmit, {
@@ -1673,17 +1720,13 @@ class SyncService : BackupForegroundService() {
                     checkRoute()
                     checkAttachmentAccess()
                     if (entry.liveSlot != null) synchronized(liveOrderLock) {
-                        val latest = checkNotNull(liveOrderSnapshot)
-                        if (latest.liveVersion != liveFeed?.latest?.liveVersion) throw EarlierLiveItemQueued()
-                        if (latest !== dispatchedOrder && (!latest.stillIncludes(entry) ||
-                                latest.hasNewPredecessor(entry, checkNotNull(dispatchedOrder), liveOrder)))
-                            throw EarlierLiveItemQueued()
+                        checkLiveOrder()
                         db.checkLiveTurn(item.id, targetKey, reserve = true, revision = revision, contentDigest = contentDigest)
                     }
                     reserved = true
                 }
                 try {
-                    sendStagedPhotoOrDocument(transport, target, sendName, annotation.telegramCaption(resend || late, compressed), staged,
+                    sendStagedPhotoOrDocument(transport, target, sendName, annotation.telegramCaption(resend, volume), staged,
                         motion, MotionPhotoDelivery.nativeEnabled(this), arm, clear, onStart = {
                             reserveMediaAttempt()
                             recordObservedStage(db, entry, MediaTraceStage.REQUEST)
@@ -1694,7 +1737,7 @@ class SyncService : BackupForegroundService() {
                             if (entry.liveSlot != null && phase == UploadLogStage.RESPONSE && issue.code == "TG-429")
                                 throw RetryGalleryConnection(issue, phase)
                             db.noteUploadEvent(item.id, entry.logScope, "retry", phase, issue)
-                        }, videoMime = videoMime, fallbackCaption = annotation.telegramCaption(true, compressed).takeIf { entry.liveSlot != null })
+                        }, videoMime = videoMime, fallbackCaption = annotation.telegramCaption(true, volume).takeIf { entry.liveSlot != null })
                 } catch (failure: MediaFailure) {
                     // An established connection can repeatedly fail while opening its output stream.
                     // Count that failed media operation once; an offline, cancelled or rerouted wait is free.
@@ -1704,9 +1747,10 @@ class SyncService : BackupForegroundService() {
                 }
             }
         }
-        val compressedFile = compressionStatus(entry)?.takeIf { it.stage == CompressStage.READY }?.file
-        if (compressedFile != null) {
-            // 超限视频发送压缩版。原件仍完整读一遍，得到与原件发送时相同的校验值，用于检查点、去重和改动核对。
+        if (SplitArchive.needed(item.size)) {
+            // 超限文件分卷发送原件。第一遍完整读取：得到与原件发送时相同的校验值（检查点、去重、改动核对）和 ZIP 所需的 CRC。
+            val crc = java.util.zip.CRC32()
+            var length = 0L
             mediaReader.read(item, access) { input ->
                 val original = java.security.DigestInputStream(input, digest)
                 val counted = if (bytesHash == null) original else java.security.DigestInputStream(original, bytesHash)
@@ -1718,18 +1762,72 @@ class SyncService : BackupForegroundService() {
                         throw MediaFailure("无法读取媒体内容。")
                     }
                     if (count < 0) break
+                    crc.update(buffer, 0, count)
+                    length += count
+                    if (SplitArchive.tooLarge(length)) throw MediaFailure("文件超过 3.5 GiB", "skip", code = "MEDIA-SIZE")
                 }
                 annotation = mediaAnnotations.describe(item, captionTime(), rules)
             }
-            if (!compressedFile.isFile) throw MediaFailure("压缩文件已被清理，稍后重新压缩。", code = "MEDIA-READ")
-            deliver(compressedFile, VideoCompressPolicy.outputName(item.name), compressed = true)
-            compressingEntries.remove(entry.queueId)
-            // 其他接收方都已确认或已结束时，删除压缩文件；原件始终留在相册。
+            val layout = SplitArchiveLayout(item.name, length, crc.value, captionTime())
+            val revision = digest.galleryHex()
+            val contentDigest = bytesHash?.galleryHex()
+            val progress = SplitArchiveProgress(this)
+            val progressKey = SplitArchive.progressKey("gallery:${item.id}", length, crc.value, targetKey)
+            val confirmed = progress.sent(progressKey).coerceAtMost(layout.count - 1)
+            var last: File? = null
             try {
-                if (!db.hasOtherLiveRecipients(item.id, targetKey)) VideoCompressWorkshop.release(this, item)
-            } catch (_: SQLiteException) {
-                // 保留文件，三天后由车间自动清理。
+                // 第二遍：逐卷暂存（每次只占一卷的空间）。前面的卷直接发送并记下进度；最后一卷读完后走送达检查点，确认后整件才算送达。
+                mediaReader.read(item, access) { input ->
+                    val writer = SplitArchiveWriter(layout, input) { checkActive(); checkRoute() }
+                    for (index in 1..layout.count) {
+                        if (index <= confirmed) {
+                            writer.write(index, DiscardingOutput)
+                            continue
+                        }
+                        val staged = try { File.createTempFile("split-", ".part", cacheDir) } catch (_: IOException) {
+                            throw MediaFailure("无法暂存分卷，请检查手机剩余空间。", code = "MEDIA-STAGE")
+                        }
+                        if (index == layout.count) last = staged
+                        try {
+                            try {
+                                staged.outputStream().buffered().use { writer.write(index, it) }
+                            } catch (_: IOException) {
+                                throw MediaFailure("无法暂存分卷，请检查手机剩余空间。", code = "MEDIA-STAGE")
+                            }
+                            if (index == layout.count) break
+                            val volume = SplitVolume(index, layout.count)
+                            checkStillWanted(revision, contentDigest)
+                            checkLiveOrder()
+                            if (entry.liveSlot != null) awaitLiveOrder()
+                            if (index == 1 && retryId == null) sendDividerIfNeeded(db, entry, transport, checkApprovedRoute, onTransmit)
+                            stage(entry, "正在上传分卷 ${volume.index}/${volume.count}")
+                            try {
+                                sendStagedPhotoOrDocument(transport, target, layout.volumeName(index),
+                                    annotation.telegramCaption(resend, volume), staged, null, false, {}, {}, onStart = {
+                                        checkActive()
+                                        checkApprovedRoute()
+                                    }, onRetry = { phase, issue ->
+                                        if (phase == UploadLogStage.CONNECT && (entry.liveSlot != null || !resend))
+                                            throw RetryGalleryConnection(issue)
+                                        if (entry.liveSlot != null && phase == UploadLogStage.RESPONSE && issue.code == "TG-429")
+                                            throw RetryGalleryConnection(issue, phase)
+                                        db.noteUploadEvent(item.id, entry.logScope, "retry", phase, issue)
+                                    }, fallbackCaption = annotation.telegramCaption(true, volume))
+                            } catch (unconfirmed: DeliveryUnconfirmed) {
+                                // 前面的卷没有单独的送达检查点：回执不明时按网络问题稍后重发本卷，最多多出一份同名分卷。
+                                throw MediaFailure(unconfirmed.reason, code = "NET-BODY")
+                            }
+                            progress.mark(progressKey, index)
+                        } finally {
+                            if (staged !== last) staged.delete()
+                        }
+                    }
+                }
+                deliver(checkNotNull(last), layout.volumeName(layout.count), SplitVolume(layout.count, layout.count))
+            } finally {
+                last?.delete()
             }
+            progress.clear(progressKey)
             return
         }
         OriginalMediaStage.withStaged(cacheDir, {
@@ -1741,7 +1839,7 @@ class SyncService : BackupForegroundService() {
                 copy(if (bytesHash == null) original else java.security.DigestInputStream(original, bytesHash))
                 annotation = mediaAnnotations.describe(item, captionTime(), rules)
             }
-        }) { staged, _ -> deliver(staged, item.name, compressed = false) }
+        }) { staged, _ -> deliver(staged, item.name) }
     }
 
     private fun recordObservedStage(db: SyncDbHelper, entry: RoutedItem, mark: MediaTraceStage) {
@@ -1958,7 +2056,6 @@ class SyncService : BackupForegroundService() {
             )
         }
         main.removeCallbacks(checkBackgroundAccess)
-        if (compressAttached) VideoCompressWorkshop.detach()
         recordingRelay?.stop()
         // 同步结束后关闭内置代理核心，下次连接时按需启动。等待核心退出可能要一两秒，不占用主线程。
         Thread(ClashCore::stop, "TgPhotoLy-clash-stop").start()
@@ -1978,3 +2075,9 @@ class SyncService : BackupForegroundService() {
 /** 实时同步：年份和照片 / 视频规则照旧，截屏与否只由实时来源勾选决定。 */
 internal fun allowsLive(rules: SyncRules, sources: Set<PhotoOrigin>, year: Int, item: MediaItem): Boolean =
     item.origin in sources && rules.allows(year, item.image, screenshot = false)
+
+/** 已确认送达的分卷只需重新读一遍做校验，写入这里直接丢弃。 */
+private object DiscardingOutput : java.io.OutputStream() {
+    override fun write(b: Int) = Unit
+    override fun write(b: ByteArray, off: Int, len: Int) = Unit
+}

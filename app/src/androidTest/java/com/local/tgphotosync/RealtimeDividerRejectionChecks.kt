@@ -16,8 +16,6 @@ import android.provider.Settings
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
-import androidx.core.view.GravityCompat
-import androidx.drawerlayout.widget.DrawerLayout
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.net.Proxy
@@ -222,12 +220,6 @@ internal fun checkRealtimeDividerRejected(test: Instrumentation, output: Bundle)
         test.runOnMainSync {
             check(main.findViewById<View>(R.id.homeScreen).isShown)
             check(!main.findViewById<EditText>(R.id.etHomeRealtimeTarget).isShown)
-            check(main.findViewById<View>(R.id.btnOpenDrawer).performClick())
-        }
-        await("侧栏已打开") {
-            var opened = false
-            test.runOnMainSync { opened = main.findViewById<DrawerLayout>(R.id.mainDrawer).isDrawerOpen(GravityCompat.START) }
-            opened
         }
         test.runOnMainSync { check(main.findViewById<View>(R.id.navSettings).performClick()) }
         test.runOnMainSync {

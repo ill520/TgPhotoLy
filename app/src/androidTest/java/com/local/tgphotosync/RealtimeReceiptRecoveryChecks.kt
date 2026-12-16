@@ -174,7 +174,8 @@ internal fun checkRealtimeReceiptRecovery(test: Instrumentation, output: Bundle,
                 publish(photo)
                 await("发现第 ${index + 1} 张新照片") { SyncService.snapshot.total == alreadySent + index + 1 }
                 if (index == 0) {
-                    if (exhaustRetry) awaitQueueLabel(photo, "10 秒")
+                    // 防抖只有 1.5 秒，等待文字可能一闪而过：只要求日志里列出这张照片。
+                    if (exhaustRetry) awaitQueueLabel(photo)
                     await("首份原文件已提交") { fixture.requests.size == 1 }
                     if (exhaustRetry) awaitQueueLabel(photo, "回执")
                 }

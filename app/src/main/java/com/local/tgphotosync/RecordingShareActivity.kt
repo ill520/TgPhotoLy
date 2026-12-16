@@ -15,6 +15,7 @@ internal class RecordingShareActivity : AppCompatActivity() {
     private var dialog: AlertDialog? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        Appearance.applyTheme(this)
         super.onCreate(savedInstanceState)
         if (savedInstanceState != null) return finish()
         val uris = sharedUris(intent)

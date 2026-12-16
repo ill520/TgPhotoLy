@@ -33,7 +33,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/ui_space_16"
             android:layout_marginBottom="@dimen/ui_space_12"
-            android:shadowColor="@color/title_shadow_color"
+            android:shadowColor="?attr/c_title_shadow_color"
             android:shadowDx="0"
             android:shadowDy="1"
             android:shadowRadius="8"

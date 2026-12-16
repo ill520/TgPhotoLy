@@ -35,6 +35,7 @@ internal class TdlibActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        Appearance.applyTheme(this)
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_tdlib)
         GlassWindowHelper.enableEdgeToEdge(this)

@@ -12,11 +12,10 @@ internal fun bindLiveRouteSettings(
     hasUnsavedTokenDraft: () -> Boolean = { false },
     onSaved: () -> Unit
 ): Map<LiveRouteSlot, HomeRealtimeTargetControl> {
+    // 窗口 2（第二转发方向）已移入高级功能页，常规页面只绑定窗口 1。
     return mapOf(
         LiveRouteSlot.FIRST to HomeRealtimeTargetControl(activity, root.findViewById(R.id.realtimeTargetCard),
-            LiveRouteSlot.FIRST, hasUnsavedTokenDraft, onSaved),
-        LiveRouteSlot.SECOND to HomeRealtimeTargetControl(activity, root.findViewById(R.id.secondRealtimeTargetCard),
-            LiveRouteSlot.SECOND, hasUnsavedTokenDraft, onSaved)
+            LiveRouteSlot.FIRST, hasUnsavedTokenDraft, onSaved)
     )
 }
 
@@ -24,6 +23,7 @@ internal class RealtimeSettingsActivity : AppCompatActivity() {
     private lateinit var routes: Map<LiveRouteSlot, HomeRealtimeTargetControl>
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        Appearance.applyTheme(this)
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setRecentsScreenshotEnabled(false)
         setContentView(R.layout.activity_realtime_settings)

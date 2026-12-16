@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 页面边缘渐变（深色）：边缘是暗一些的蓝和粉，中间压暗。 -->
+<resources>
+    <color name="pal_edge_center_calm">#590B1322</color>
+    <color name="pal_edge_center_clear">#000B1322</color>
+    <color name="pal_edge_glow_top">#6B245F88</color>
+    <color name="pal_edge_glow_top_clear">#00245F88</color>
+    <color name="pal_edge_glow_bottom">#616B3654</color>
+    <color name="pal_edge_glow_bottom_clear">#006B3654</color>
+    <color name="pal_edge_glow_side_cool">#40306E96</color>
+    <color name="pal_edge_glow_side_warm">#406B3A58</color>
+</resources>

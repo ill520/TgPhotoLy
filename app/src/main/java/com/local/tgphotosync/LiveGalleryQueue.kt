@@ -11,7 +11,25 @@ internal data class LiveQueueSlot(
 
 private data class PriorLiveRequest(val at: Long, val revision: String?)
 
+/**
+ * 实时新图片的等待规则：不再一律等满 10 秒，而是「确认写完就发」。
+ * - 能核对文件结尾的格式（JPEG、PNG、WebP、HEIC、AVIF）：发现后只留 1.5 秒防抖（合并保存后紧接着的补写），
+ *   随后暂存原件并做完整性检查（JPEG 结束标记、PNG IEND 与逐块校验、WebP 长度、HEIF 容器），通过才发送；
+ * - 其他格式（GIF、BMP、RAW 等）无法可靠判断是否写完，仍按发现后等满 10 秒处理；
+ * - 发现后 45 秒内读到不完整的文件视为仍在写入，按递增间隔多次重读，写完立即发送，不会把半截文件发出去。
+ */
+internal const val LIVE_IMAGE_QUIET_MS = 1_500L
 internal const val LIVE_IMAGE_SETTLE_MS = 10_000L
+internal const val LIVE_ARRIVAL_WINDOW_MS = 45_000L
+private val tailCheckedImages = setOf("jpg", "jpeg", "jpe", "png", "webp", "heic", "heif", "avif")
+
+/** 按扩展名判断能否在发送前核对文件结尾；不能核对的图片沿用满 10 秒的等待。 */
+internal fun liveImageQuietMs(item: MediaItem): Long =
+    if (item.name.substringAfterLast('.', "").lowercase() in tailCheckedImages) LIVE_IMAGE_QUIET_MS else LIVE_IMAGE_SETTLE_MS
+
+/** 发现时间在 [LIVE_ARRIVAL_WINDOW_MS] 以内的实时文件：读到不完整时视为仍在写入。 */
+internal fun stillArriving(slot: LiveQueueSlot?, nowWallMs: Long = System.currentTimeMillis()) =
+    slot != null && nowWallMs - slot.discovered in 0 until LIVE_ARRIVAL_WINDOW_MS
 internal class LiveQueueSkip(val issue: String, message: String) : Exception(message)
 
 internal fun createLiveGalleryQueue(db: SQLiteDatabase) {

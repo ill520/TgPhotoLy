@@ -62,7 +62,7 @@ internal class SyntheticPhotoRow(val uri: Uri, private val name: String, private
 
     private companion object {
         val fixtureName = Regex(
-            "tg-(?:motion-qa|gallery|timeout|sources-all|video-compress)-" +
+            "tg-(?:motion-qa|gallery|timeout|sources-all|split-archive)-" +
                 "[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}-[a-z0-9-]+\\.(?:jpg|png|mp4)"
         )
     }

@@ -1,15 +1,27 @@
 package com.local.tgphotosync
 
+import android.content.Context
 import android.view.View
 import android.widget.CheckBox
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.view.isVisible
 
-internal fun liveRouteEditBlocked(): Boolean {
+/**
+ * 只锁住正在转发的那个方向：主页暂停后窗口 1 可以修改；第二转发方向关闭后窗口 2 可以修改。
+ * 两个方向共用一个后台会话，另一方向的运行不再妨碍修改本方向。
+ */
+internal fun liveRouteEditBlocked(context: Context, slot: LiveRouteSlot): Boolean {
     val state = SyncService.snapshot
-    return state.running && state.mode != SyncMode.HISTORY_ONLY
+    if (!state.running || state.mode == SyncMode.HISTORY_ONLY) return false
+    return if (slot == LiveRouteSlot.FIRST) RealtimeSyncSettings.load(context).enabled
+    else RealtimeSyncSettings.secondEnabled(context)
 }
+
+/** 方向被锁住时的提示：窗口 1 指向主页暂停，窗口 2 指向本页开关，互不提及对方。 */
+@androidx.annotation.StringRes
+internal fun liveRouteEditBlockedMessage(slot: LiveRouteSlot): Int =
+    if (slot == LiveRouteSlot.FIRST) R.string.live_route_edit_while_running else R.string.second_route_edit_while_running
 
 private fun sourceFeedback(root: View, message: Int, tone: FieldFeedback) {
     val feedback = root.findViewById<TextView>(R.id.tvRealtimeSourcesStatus)
@@ -35,6 +47,11 @@ internal class RealtimePhotoSourceControls(
     private val recordingStatus: TextView? = root.findViewById(R.id.tvRecordingSourceStatus)
 
     init {
+        // 第二转发方向只转发四类照片和视频，不转录音：隐藏录音选项，免得勾了也不生效。
+        if (slot == LiveRouteSlot.SECOND) {
+            recordingBox?.isVisible = false
+            recordingStatus?.isVisible = false
+        }
         boxes.forEach { (origin, box) -> box.setOnClickListener { changeSource(origin, box.isChecked) } }
         recordingBox?.setOnClickListener { changeRecording(recordingBox.isChecked) }
         recordingStatus?.setOnClickListener {
@@ -46,7 +63,7 @@ internal class RealtimePhotoSourceControls(
         val saved = LiveForwardRoutes.photoSources(context, slot)
         boxes.forEach { (origin, box) -> box.isChecked = origin in saved }
         recordingBox?.isChecked = RecordingAccess.enabled(context, slot)
-        renderRecordingStatus()
+        if (slot != LiveRouteSlot.SECOND) renderRecordingStatus()
     }
 
     private fun openRecordingGuide() {
@@ -93,7 +110,7 @@ internal class RealtimePhotoSourceControls(
         val saved = LiveForwardRoutes.photoSources(context, slot)
         val next = if (checked) saved + origin else saved - origin
         val error = when {
-            liveRouteEditBlocked() -> R.string.live_route_edit_while_running
+            liveRouteEditBlocked(context, slot) -> liveRouteEditBlockedMessage(slot)
             !LiveForwardRoutes.setPhotoSources(context, slot, next) -> R.string.sources_save_failed
             else -> null
         }

@@ -12,8 +12,8 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 internal data class MediaAnnotation(val time: LocalDateTime, val city: String? = null, val source: String? = null) {
-    fun telegramCaption(resend: Boolean = false, compressed: Boolean = false): String =
-        formatMediaCaption(time, city, source, resend, compressed)
+    fun telegramCaption(resend: Boolean = false, volume: SplitVolume? = null): String =
+        formatMediaCaption(time, city, source, resend, volume)
 }
 
 internal class MediaAnnotations(private val context: Context) {

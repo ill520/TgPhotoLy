@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 新手清单每一行：可点，按下有水波纹；「下一步」那一行带淡淡的底色。 -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="@color/app_ripple_secondary">
+    <item>
+        <selector>
+            <item android:state_activated="true">
+                <shape>
+                    <solid android:color="@color/setup_row_next_fill" />
+                    <corners android:radius="@dimen/ui_control_radius" />
+                </shape>
+            </item>
+            <item>
+                <shape>
+                    <solid android:color="@android:color/transparent" />
+                    <corners android:radius="@dimen/ui_control_radius" />
+                </shape>
+            </item>
+        </selector>
+    </item>
+    <item android:id="@android:id/mask">
+        <shape>
+            <solid android:color="@android:color/white" />
+            <corners android:radius="@dimen/ui_control_radius" />
+        </shape>
+    </item>
+</ripple>

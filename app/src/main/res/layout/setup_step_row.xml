@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 新手清单的一行：序号圆点 + 标题 + 一句说明 + 右箭头。文字在代码里按步骤填写。 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/setup_step_row_background"
+    android:clickable="true"
+    android:focusable="true"
+    android:gravity="center_vertical"
+    android:minHeight="64dp"
+    android:orientation="horizontal"
+    android:paddingStart="@dimen/ui_space_12"
+    android:paddingTop="@dimen/ui_space_8"
+    android:paddingEnd="@dimen/ui_space_8"
+    android:paddingBottom="@dimen/ui_space_8">
+
+    <TextView
+        android:id="@+id/setupStepBadge"
+        android:layout_width="28dp"
+        android:layout_height="28dp"
+        android:background="@drawable/setup_badge_todo"
+        android:fontFamily="sans-serif-medium"
+        android:gravity="center"
+        android:importantForAccessibility="no"
+        android:textColor="@color/app_ink"
+        android:textSize="14sp" />
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="@dimen/ui_space_12"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/setupStepTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:fontFamily="sans-serif-medium"
+            android:textColor="@color/app_ink"
+            android:textSize="@dimen/ui_control_text" />
+
+        <TextView
+            android:id="@+id/setupStepHint"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:lineSpacingExtra="1dp"
+            android:textColor="@color/app_muted"
+            android:textSize="@dimen/ui_caption_text" />
+    </LinearLayout>
+
+    <ImageView
+        android:layout_width="20dp"
+        android:layout_height="20dp"
+        android:layout_marginStart="@dimen/ui_space_8"
+        android:importantForAccessibility="no"
+        android:src="@drawable/ic_row_chevron" />
+</LinearLayout>

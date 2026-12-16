@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 底部导航栏（深色）。 -->
+    <color name="pal_bottom_nav_surface">#F2111A2B</color>
+    <color name="pal_bottom_nav_indicator_start">#1F4A66</color>
+    <color name="pal_bottom_nav_indicator_end">#4A2E45</color>
+    <color name="pal_bottom_nav_line_start">#803F98C0</color>
+    <color name="pal_bottom_nav_line_center">#22FFFFFF</color>
+    <color name="pal_bottom_nav_line_end">#80C2829A</color>
+</resources>

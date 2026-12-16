@@ -59,8 +59,8 @@ internal object SharedRecordings {
                 lastProblem = "「${rawName.ifBlank { "未命名" }}」不是录音文件"
                 continue
             }
-            if (size > MAX_MEDIA_BYTES) {
-                lastProblem = "「$name」超过 49.5 MiB，Telegram 机器人无法发送"
+            if (SplitArchive.tooLarge(size)) {
+                lastProblem = "「$name」超过 3.5 GiB，无法自动发送"
                 continue
             }
             val part = File(target, "$name.part")
@@ -82,7 +82,7 @@ internal object SharedRecordings {
                 lastProblem = "「$name」没有读取权限，请重新分享"
             } catch (_: TooLarge) {
                 part.delete()
-                lastProblem = "「$name」超过 49.5 MiB，Telegram 机器人无法发送"
+                lastProblem = "「$name」超过 3.5 GiB，无法自动发送"
             }
         }
         if (count > 0) SyncService.requestRecordingScan()
@@ -100,7 +100,8 @@ internal object SharedRecordings {
             val n = input.read(buffer)
             if (n < 0) return total
             total += n
-            if (total > MAX_MEDIA_BYTES) throw TooLarge()
+            // 超过 49.5 MiB 的录音由发送端自动分卷；这里只挡住分卷也装不下的文件。
+            if (SplitArchive.tooLarge(total)) throw TooLarge()
             output.write(buffer, 0, n)
         }
     }

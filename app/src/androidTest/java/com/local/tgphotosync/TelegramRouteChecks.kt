@@ -598,6 +598,13 @@ internal fun checkTelegramRoutes(context: Context, output: Bundle) {
             check(hint in rejected.reason && writes.size == 1 && armed == 1 && cleared == 1)
         }
 
+        // 发送间隔：私聊（正数 ID）按 Telegram 每秒 1 条留余量；群组、频道和无法识别的目标仍按每分钟 20 条。
+        check(PRIVATE_CHAT_INTERVAL_MS in 1_000L until GROUP_CHAT_INTERVAL_MS && GROUP_CHAT_INTERVAL_MS >= 3_000L)
+        check(telegramSendIntervalMs("123456789") == PRIVATE_CHAT_INTERVAL_MS)
+        check(telegramSendIntervalMs(" 777000 ") == PRIVATE_CHAT_INTERVAL_MS)
+        for (group in listOf("-10005", "-1001234567890", "@channel_name", "", "0", "abc")) {
+            check(telegramSendIntervalMs(group) == GROUP_CHAT_INTERVAL_MS) { "非私聊目标应按群组间隔：$group" }
+        }
         setReceipt(429, TelegramReceiptFixtures.rateLimited)
         val cooldown = TelegramRateGate(isolated)
         val notices = mutableListOf<String>()

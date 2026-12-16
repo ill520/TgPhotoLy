@@ -2,7 +2,7 @@
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item>
         <shape>
-            <gradient android:angle="0" android:startColor="@color/button_halo_warm" android:endColor="@color/button_halo_cool" />
+            <gradient android:angle="0" android:startColor="?attr/c_button_halo_warm" android:endColor="?attr/c_button_halo_cool" />
             <corners android:radius="@dimen/ui_control_radius" />
         </shape>
     </item>
@@ -10,9 +10,9 @@
         <shape>
             <gradient
                 android:angle="0"
-                android:startColor="@color/button_glow_rose"
-                android:centerColor="@color/button_glow_blush"
-                android:endColor="@color/button_glow_orchid" />
+                android:startColor="?attr/c_button_glow_rose"
+                android:centerColor="?attr/c_button_glow_blush"
+                android:endColor="?attr/c_button_glow_orchid" />
             <corners android:radius="@dimen/ui_control_radius" />
         </shape>
     </item>

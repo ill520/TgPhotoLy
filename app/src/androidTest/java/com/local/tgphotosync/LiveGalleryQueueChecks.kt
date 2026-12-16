@@ -87,6 +87,29 @@ private fun verifyRecoveryDelays() {
         val once = checkNotNull(SyncService.ChangingFile.next(null, code, 1000L))
         check(once.retryAt == 3000L && SyncService.ChangingFile.next(once, code, 3000L) == null)
     }
+    // 刚发现、仍在写入的文件：读到不完整时先密后疏地重读约 45 秒，用完后才放弃；损坏的文件仍只复查一次。
+    var arriving: SyncService.ChangingFile? = null
+    var now = 1000L
+    val waits = mutableListOf<Long>()
+    while (true) {
+        val next = SyncService.ChangingFile.next(arriving, "MEDIA-INCOMPLETE", now, arriving = true) ?: break
+        waits.add(next.retryAt - now)
+        now = next.retryAt
+        arriving = next
+    }
+    check(waits == listOf(1_000L, 2_000L, 3_000L, 5_000L, 8_000L, 12_000L, 14_000L) && waits.sum() == LIVE_ARRIVAL_WINDOW_MS) {
+        "仍在写入的文件重读节奏不符：$waits"
+    }
+    val corruptOnce = checkNotNull(SyncService.ChangingFile.next(null, "MEDIA-CORRUPT", 1000L, arriving = true))
+    check(corruptOnce.retryAt == 3000L && SyncService.ChangingFile.next(corruptOnce, "MEDIA-CORRUPT", 3000L, arriving = true) == null)
+    val discovered = 50_000L
+    check(stillArriving(LiveQueueSlot(1L, 1L, discovered, 0, false), discovered + LIVE_ARRIVAL_WINDOW_MS - 1))
+    check(!stillArriving(LiveQueueSlot(1L, 1L, discovered, 0, false), discovered + LIVE_ARRIVAL_WINDOW_MS))
+    check(!stillArriving(null, discovered))
+    // 能核对结尾的图片只做 1.5 秒防抖；其他格式（或没有扩展名）仍等满 10 秒。
+    fun quiet(name: String) = liveImageQuietMs(MediaItem("q", android.net.Uri.EMPTY, name, 1L, 1L, true))
+    check(listOf("a.jpg", "b.JPEG", "c.png", "d.webp", "e.heic", "f.HEIF", "g.avif").all { quiet(it) == LIVE_IMAGE_QUIET_MS })
+    check(listOf("a.gif", "b.bmp", "c.dng", "img_12").all { quiet(it) == LIVE_IMAGE_SETTLE_MS })
     val limited = SyncService.ChangingFile(1, 30_000L)
     val offline = limited.copy(waitingForNetwork = 3L)
     check(offline.onConnectionChange(3L) == offline)

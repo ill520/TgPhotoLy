@@ -3,13 +3,13 @@ package com.local.tgphotosync
 import android.app.Activity
 import android.content.Context
 import android.content.res.Configuration
+import android.content.res.Resources
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.ColorFilter
 import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.Rect
-import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.os.Build
 import android.view.HapticFeedbackConstants
@@ -20,6 +20,8 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.CompoundButton
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.ScrollView
+import androidx.annotation.DimenRes
 import androidx.annotation.DrawableRes
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
@@ -54,10 +56,13 @@ internal object GlassWindowHelper {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             window.isNavigationBarContrastEnforced = false
         }
-        val backdrop = if (Appearance.current(activity) == Appearance.FLAG) {
+        val appearance = Appearance.current(activity)
+        val backdrop = if (appearance == Appearance.STARRY) {
+            StarrySkyDrawable(activity)
+        } else if (appearance == Appearance.FLAG) {
             cachedBackdrop(activity, R.drawable.flag_soft_wallpaper)
         } else if (activity.resources.getBoolean(R.bool.app_flat_surfaces)) {
-            ColorDrawable(ContextCompat.getColor(activity, R.color.app_background))
+            cachedBackdrop(activity, R.drawable.flat_page_background)
         } else {
             cachedBackdrop(activity, R.drawable.main_flag_background)
         }
@@ -65,10 +70,25 @@ internal object GlassWindowHelper {
         val glow = AuroraGlowView(activity)
         glow.lightButton(activity.findViewById(R.id.btnOverviewRealtime))
         glow.lightButton(activity.findViewById(R.id.btnStart))
-        activity.findViewById<FrameLayout>(android.R.id.content).addView(
+        val content = activity.findViewById<FrameLayout>(android.R.id.content)
+        content.addView(
             glow, 0,
             FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         )
+        applyEdgeFades(content)
+    }
+
+    /** 页面边缘渐隐：可滚动的内容在上下边缘慢慢淡出，不再被一刀切断。 */
+    fun applyEdgeFades(root: View) {
+        val length = (32 * root.resources.displayMetrics.density).toInt()
+        fun visit(view: View) {
+            if (view is ScrollView) {
+                view.isVerticalFadingEdgeEnabled = true
+                view.setFadingEdgeLength(length)
+            }
+            if (view is ViewGroup) for (index in 0 until view.childCount) visit(view.getChildAt(index))
+        }
+        visit(root)
     }
 
     fun cachedBackdrop(context: Context, @DrawableRes resource: Int): Drawable =
@@ -157,6 +177,12 @@ internal object GlassWindowHelper {
         return view !is EditText && (view.isClickable || view is CompoundButton)
     }
 
+    /** 平板和横屏时让内容限宽居中：返回左右各需额外留出的宽度，窄屏手机为 0。 */
+    fun readableGutter(resources: Resources, @DimenRes maxWidth: Int, horizontalInsets: Int): Int {
+        val available = (resources.configuration.screenWidthDp * resources.displayMetrics.density).toInt() - horizontalInsets
+        return ((available - resources.getDimensionPixelSize(maxWidth)) / 2).coerceAtLeast(0)
+    }
+
     fun tapFeedback(view: View) {
         view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
     }
@@ -177,10 +203,11 @@ internal object GlassWindowHelper {
             )
             val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
             scroller?.updatePadding(top = bars.top)
+            val gutter = readableGutter(view.resources, R.dimen.ui_content_max_width, bars.left + bars.right)
             view.updatePadding(
-                left = initialLeft + bars.left,
+                left = initialLeft + bars.left + gutter,
                 top = initialTop + if (scroller == null) bars.top else 0,
-                right = initialRight + bars.right,
+                right = initialRight + bars.right + gutter,
                 bottom = initialBottom + maxOf(bars.bottom + floatingClearance, ime.bottom)
             )
             insets
@@ -192,8 +219,7 @@ internal object GlassWindowHelper {
         insetHost: View,
         headerContainer: View,
         pageContainer: View,
-        floatingMenuButton: View,
-        drawerContent: View
+        bottomNav: View
     ) {
         val headerTop = headerContainer.paddingTop
         val headerLeft = headerContainer.paddingLeft
@@ -201,42 +227,47 @@ internal object GlassWindowHelper {
         val pageLeft = pageContainer.paddingLeft
         val pageRight = pageContainer.paddingRight
         val pageBottom = pageContainer.paddingBottom
-        val drawerTop = drawerContent.paddingTop
-        val drawerBottom = drawerContent.paddingBottom
-        val drawerLeft = drawerContent.paddingLeft
-        val drawerRight = drawerContent.paddingRight
-        val fabParams = floatingMenuButton.layoutParams as? ViewGroup.MarginLayoutParams
-        val fabBottomMargin = fabParams?.bottomMargin ?: 0
-        val fabEndMargin = fabParams?.marginEnd ?: 0
-        val menuClearance = (fabParams?.height ?: 0).coerceAtLeast(0) + fabBottomMargin +
-            insetHost.resources.getDimensionPixelSize(R.dimen.ui_space_8)
-        // 底部留白放进每个页面自己的滚动区，并允许内容画进留白：页面一直延伸到屏幕底部，
-        // 滑到最后也能完整露出，不会在悬浮按钮上方被一刀切断。
+        val navLeft = bottomNav.paddingLeft
+        val navRight = bottomNav.paddingRight
+        val navBottom = bottomNav.paddingBottom
+        val resources = insetHost.resources
+        // 页面停在底部导航栏上方，滑到最后留一点呼吸空间即可。
+        val contentBottom = resources.getDimensionPixelSize(R.dimen.ui_space_16)
         val pages = (pageContainer as? ViewGroup)?.let { group -> (0 until group.childCount).map(group::getChildAt) }.orEmpty()
-        val pageBottoms = pages.associateWith { it.paddingBottom }
-        pages.forEach { (it as? ViewGroup)?.clipToPadding = false }
+        // 可滚动的页面把留白加在里面的内容上：滚动框本身铺满，底边渐隐正好落在导航栏上沿。
+        val targets = pages.associateWith { page -> (page as? ScrollView)?.getChildAt(0) ?: page }
+        val targetPadding = targets.values.associateWith { intArrayOf(it.paddingLeft, it.paddingRight, it.paddingBottom) }
+        pages.forEach { page -> if (page !is ScrollView) (page as? ViewGroup)?.clipToPadding = false }
 
         ViewCompat.setOnApplyWindowInsetsListener(insetHost) { _, insets ->
             val bars = insets.getInsets(
                 WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
             )
             val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
-            val extraBottom = maxOf(bars.bottom + menuClearance, ime.bottom)
+            // 键盘弹出时收起导航栏，输入框可以完整滑到键盘上方；收起键盘后恢复（欢迎页显示时保持隐藏）。
+            val typing = insets.isVisible(WindowInsetsCompat.Type.ime())
+            if (typing && bottomNav.visibility == View.VISIBLE) bottomNav.visibility = View.GONE
+            else if (!typing && bottomNav.visibility == View.GONE) bottomNav.visibility = View.VISIBLE
+            val extraBottom = if (typing) maxOf(ime.bottom, bars.bottom) else contentBottom
+            val sides = bars.left + bars.right
+            val headerGutter = readableGutter(resources, R.dimen.ui_content_max_width, sides)
             headerContainer.updatePadding(
-                left = headerLeft + bars.left, top = headerTop + bars.top, right = headerRight + bars.right
+                left = headerLeft + bars.left + headerGutter, top = headerTop + bars.top,
+                right = headerRight + bars.right + headerGutter
             )
             pageContainer.updatePadding(left = pageLeft + bars.left, right = pageRight + bars.right, bottom = pageBottom)
-            pageBottoms.forEach { (page, bottom) -> page.updatePadding(bottom = bottom + extraBottom) }
-            drawerContent.updatePadding(
-                left = drawerLeft + bars.left,
-                top = drawerTop + bars.top,
-                right = drawerRight + bars.right,
-                bottom = drawerBottom + bars.bottom
-            )
-            floatingMenuButton.updateLayoutParams<ViewGroup.MarginLayoutParams> {
-                bottomMargin = fabBottomMargin + bars.bottom
-                marginEnd = fabEndMargin + bars.right
+            targets.forEach { (page, target) ->
+                val base = targetPadding.getValue(target)
+                val maxWidth = if (page.id == R.id.homeScreen) R.dimen.ui_home_max_width else R.dimen.ui_content_max_width
+                val gutter = readableGutter(resources, maxWidth, sides)
+                target.updatePadding(left = base[0] + gutter, right = base[1] + gutter, bottom = base[2] + extraBottom)
             }
+            val navGutter = readableGutter(resources, R.dimen.ui_content_max_width, sides)
+            bottomNav.updatePadding(
+                left = navLeft + bars.left + navGutter,
+                right = navRight + bars.right + navGutter,
+                bottom = navBottom + bars.bottom
+            )
             insets
         }
         ViewCompat.requestApplyInsets(insetHost)

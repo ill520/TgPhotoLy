@@ -62,12 +62,12 @@ private val captionTimestamp = DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm:ss"
 
 internal fun formatMediaCaption(
     time: LocalDateTime, city: String? = null, source: String? = null, resend: Boolean = false,
-    compressed: Boolean = false
+    volume: SplitVolume? = null
 ): String = buildString {
     append(time.format(captionTimestamp))
     if (resend) append("（补）")
-    // 超限视频发送的是 720p 压缩版，注明以免误当原件。
-    if (compressed) append("（压缩版）")
+    // 超限文件按分卷发送，每卷注明第几卷，避免接收方漏下。
+    if (volume != null) append("（分卷 ${volume.index}/${volume.count}）")
     if (!city.isNullOrBlank()) {
         append(' ')
         append(escapeCaptionText(city))
@@ -77,7 +77,15 @@ internal fun formatMediaCaption(
         append(escapeCaptionText(source))
         append("</u>")
     }
+    // 只在第 1 卷说明怎么还原，后面的卷保持简短。
+    if (volume != null && volume.index == 1) {
+        append('\n')
+        append("原件超过 49.5 MiB，已分成 ${volume.count} 卷。下载全部分卷后，用 7-Zip 或 ZArchiver 打开 .001 解压即可得到原件。")
+    }
 }
+
+/** 分卷序号，从 1 开始。 */
+internal data class SplitVolume(val index: Int, val count: Int)
 
 private fun escapeCaptionText(value: String): String =
     value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")

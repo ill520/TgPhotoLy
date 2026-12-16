@@ -33,7 +33,7 @@
             android:maxLines="2"
             android:textColor="@color/app_ink"
             android:textSize="@dimen/ui_control_text"
-            android:textStyle="bold" />
+            android:fontFamily="sans-serif-medium" />
 
         <TextView
             android:id="@+id/failureDescription"
@@ -54,6 +54,6 @@
             android:text="@string/record_view_details"
             android:textColor="@color/app_ink"
             android:textSize="@dimen/ui_body_text"
-            android:textStyle="bold" />
+            android:fontFamily="sans-serif-medium" />
     </LinearLayout>
 </LinearLayout>

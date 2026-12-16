@@ -15,16 +15,16 @@ import offline_avd as runner
 
 
 GROUPS = {
-    "settings": ("advanced-tools-handoff", "live-route-ui", "live-forward-routes",
+    "settings": ("advanced-tools-handoff", "live-route-ui", "live-forward-routes", "second-route",
                  "launcher-icon", "retired-provider-cleanup"),
-    "appearance": ("appearance",),
+    "appearance": ("appearance", "onboarding"),
     "navigation": ("home-transfer-alerts", "home-sync-counts", "history-wait-notice"),
     "media": ("gallery-integrity", "gallery-integrity-flow", "motion-photo",
-              "motion-photo-realtime", "photo-attachment-privacy", "media-sources", "video-compress",
+              "motion-photo-realtime", "photo-attachment-privacy", "media-sources", "split-archive",
               "recording-sync", "recording-locked"),
     "permissions": ("notice-denied", "source-revocation", "gallery-locked", "security-boundaries",
                     "realtime-sources-all", "budget-timeout"),
-    "queue": ("default", "dual-gallery-history", "gallery-item-retry", "bounded-live-retry"),
+    "queue": ("default", "dual-gallery-history", "second-route-pause", "gallery-item-retry", "bounded-live-retry"),
     "network": ("telegram-routes", "clash-proxy", "tdlib-engine", "network-health", "realtime-receipt-recovery",
                 "realtime-divider-rejected", "receipt-diagnostics"),
     "records": ("gallery-history-resume", "gallery-review", "developer-upload-log", "gallery-changed-after-timeout",

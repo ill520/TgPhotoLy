@@ -171,6 +171,7 @@ internal fun checkRealtimePipeline(test: Instrumentation, output: Bundle, withou
 internal fun interceptOfflineTelegram(connectAttempt: () -> Unit = {},
     receipt: (URL, String) -> String? = { _, _ -> null },
     beforeDocumentHeader: ((String) -> Unit)? = null,
+    status: (URL) -> Int = { 200 },
     receive: (URL, Long, ByteArrayOutputStream) -> Unit) {
     URL.setURLStreamHandlerFactory { protocol -> if (protocol != "https") null else object : URLStreamHandler() {
         override fun openConnection(url: URL): URLConnection = error("应显式指定直连")
@@ -198,8 +199,10 @@ internal fun interceptOfflineTelegram(connectAttempt: () -> Unit = {},
                 }
                 override fun getResponseCode(): Int {
                     receive(url, begin, body)
-                    return 200
+                    return status(url)
                 }
+                // 非 2xx 时发送器读取错误流，内容与正常回执同源。
+                override fun getErrorStream(): java.io.InputStream = inputStream
                 override fun getInputStream(): java.io.InputStream {
                     val wire = body.toString("ISO-8859-1")
                     val response = receipt(url, wire) ?: when (url.path.substringAfterLast('/')) {

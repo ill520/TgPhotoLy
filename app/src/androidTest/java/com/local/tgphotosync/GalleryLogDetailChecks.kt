@@ -16,7 +16,7 @@ internal fun checkGalleryLogDetails(context: Context) {
     val reasons = mapOf(
         "MEDIA-CORRUPT" to "损坏", "MEDIA-INCOMPLETE" to "不完整", "MEDIA-REINDEX" to "重新登记",
         "MEDIA-DUPLICATE" to "相同原件", "MEDIA-LATE" to "保持顺序", "SEND-LIMIT" to "机会已用完",
-        "MEDIA-SIZE" to "49.5 MiB"
+        "MEDIA-SIZE" to "3.5 GiB"
     )
     for ((code, hint) in reasons) {
         val reason = context.galleryLogReason("skip", "[$code] $raw")

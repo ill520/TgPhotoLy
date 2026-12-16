@@ -29,6 +29,7 @@ internal class CustomizeActivity : AppCompatActivity() {
     private var pinned: Pair<String, Int>? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        Appearance.applyTheme(this)
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_customize)
         GlassWindowHelper.enableEdgeToEdge(this)

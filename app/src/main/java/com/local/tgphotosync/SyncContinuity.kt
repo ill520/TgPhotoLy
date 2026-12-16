@@ -29,7 +29,10 @@ internal enum class SyncMode(val storedValue: String) {
             }
             return config
         }
-        require(RealtimeSyncSettings.load(context).enabled) { context.getString(R.string.realtime_sync_paused) }
+        // 窗口 1 开启，或窗口 2（第二转发方向）已独立开启并配置好时，实时会话都应运行。
+        require(RealtimeSyncSettings.load(context).enabled || RealtimeSyncSettings.secondActive(context)) {
+            context.getString(R.string.realtime_sync_paused)
+        }
         return RealtimeSyncSettings.activeConfig(context, restoring)
     }
 }
@@ -100,6 +103,16 @@ internal object SyncContinuity {
         else null
         return mediaIndexEpoch(listOf(first.revision,
             ForwardingRoutes.credentialRevision(context, history = false), inherited).joinToString("\n"))
+    }
+
+    /**
+     * 实时会话运行中，用户在界面上切换方向开关或修改转发设置后调用：更新开机续传核对的授权指纹，
+     * 使重启后沿用用户当前的选择。只在已有授权记录（会话已登记）时更新。
+     */
+    fun refreshLiveAuthorization(context: Context) {
+        val settings = prefs(context)
+        if (settings.getString(KEY_LIVE_AUTHORIZATION, null) == null) return
+        settings.edit().putString(KEY_LIVE_AUTHORIZATION, liveAuthorization(context)).commit()
     }
 
     fun mayRestoreLiveAuthorization(context: Context): Boolean {

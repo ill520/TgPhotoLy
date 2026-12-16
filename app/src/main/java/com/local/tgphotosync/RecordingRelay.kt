@@ -3,11 +3,16 @@ package com.local.tgphotosync
 import android.content.Context
 import android.database.sqlite.SQLiteException
 import android.os.SystemClock
+import java.io.File
 import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
 import java.time.Instant
+import java.time.LocalDateTime
 import java.time.ZoneId
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.TimeUnit
+import java.util.zip.CRC32
 
 /**
  * 实时录音发送。与相册队列完全分开，独立线程定时检查已授权的录音文件夹：
@@ -225,23 +230,20 @@ internal class RecordingRelay(
         // 同一编号、同样大小视为同一条录音；修改时间可能被系统重写，不作为新版本依据。
         if (!pending(db, file, key)) return
         val attempt = db.beginRecordingDelivery(file, key)
-        if (file.size > MAX_MEDIA_BYTES) {
-            db.finishRecordingDelivery(file.documentId, key, "skipped", "超过 49.5 MiB，请在录音机里手动分享", refundAttempt = true)
+        if (SplitArchive.tooLarge(file.size)) {
+            db.finishRecordingDelivery(file.documentId, key, "skipped", "超过 3.5 GiB，请在录音机里手动分享", refundAttempt = true)
             return
         }
         val time = Instant.ofEpochMilli(file.recordedAt).atZone(ZoneId.systemDefault()).toLocalDateTime()
-        val caption = formatMediaCaption(time, source = if (history) "${file.kind.label}（历史补传）" else file.kind.label,
-            resend = attempt > 1)
+        val source = if (history) "${file.kind.label}（历史补传）" else file.kind.label
+        val caption = formatMediaCaption(time, source = source, resend = attempt > 1)
         var notDelivered = false
         try {
-            transport.sendDocument(target, file.name, caption, file.size,
-                definitelyNotDelivered = { notDelivered = true }, galleryOriginal = true) {
-                try {
-                    if (file.uri.scheme == LockedRecordings.SCHEME) LockedRecordings.open(context, file.uri)
-                    else context.contentResolver.openInputStream(file.uri) ?: throw IOException()
-                } catch (_: IOException) {
-                    throw MediaFailure("无法读取录音", code = "MEDIA-READ")
-                }
+            if (SplitArchive.needed(file.size)) {
+                sendVolumes(transport, file, target, key, time, source, attempt > 1) { notDelivered = it }
+            } else {
+                transport.sendDocument(target, file.name, caption, file.size,
+                    definitelyNotDelivered = { notDelivered = true }, galleryOriginal = true) { open(file) }
             }
             db.finishRecordingDelivery(file.documentId, key, "sent")
         } catch (failure: MediaFailure) {
@@ -261,5 +263,78 @@ internal class RecordingRelay(
                 refundAttempt = notDelivered)
             status = "网络不可用，录音稍后自动发送"
         }
+    }
+
+    private fun open(file: RecordingDocument): InputStream = try {
+        if (file.uri.scheme == LockedRecordings.SCHEME) LockedRecordings.open(context, file.uri)
+        else context.contentResolver.openInputStream(file.uri) ?: throw IOException()
+    } catch (_: IOException) {
+        throw MediaFailure("无法读取录音", code = "MEDIA-READ")
+    }
+
+    /**
+     * 超过 49.5 MiB 的录音按标准 ZIP 分卷发送原件：第一遍算 CRC，第二遍逐卷暂存并发送。
+     * 每卷确认后记下进度，中断后从下一卷继续，不重复发送前面的卷。
+     */
+    private fun sendVolumes(
+        transport: TelegramSender, file: RecordingDocument, target: String, key: String,
+        time: LocalDateTime, source: String, resend: Boolean, notDelivered: (Boolean) -> Unit
+    ) {
+        val crc = CRC32()
+        var length = 0L
+        val buffer = ByteArray(64 * 1024)
+        open(file).use { input ->
+            while (true) {
+                checkActive()
+                val count = try { input.read(buffer) } catch (_: IOException) { throw MediaFailure("无法读取录音", code = "MEDIA-READ") }
+                if (count < 0) break
+                crc.update(buffer, 0, count)
+                length += count
+                if (SplitArchive.tooLarge(length)) throw MediaFailure("超过 3.5 GiB，请在录音机里手动分享", "skip", code = "MEDIA-SIZE")
+            }
+        }
+        if (length != file.size) throw MediaFailure("录音仍在写入，稍后自动重试", code = "MEDIA-CHANGED")
+        val layout = SplitArchiveLayout(file.name, length, crc.value, time)
+        val progress = SplitArchiveProgress(context)
+        val progressKey = SplitArchive.progressKey("recording:${file.documentId}", length, crc.value, key)
+        val confirmed = progress.sent(progressKey)
+        open(file).use { input ->
+            val writer = SplitArchiveWriter(layout, input, ::checkActive)
+            for (index in 1..layout.count) {
+                if (index <= confirmed) {
+                    writer.write(index, Discard)
+                    continue
+                }
+                val staged = try { File.createTempFile("split-", ".part", context.cacheDir) } catch (_: IOException) {
+                    throw MediaFailure("无法暂存分卷，请检查手机剩余空间。", code = "MEDIA-STAGE")
+                }
+                try {
+                    try {
+                        staged.outputStream().buffered().use { writer.write(index, it) }
+                    } catch (_: IOException) {
+                        throw MediaFailure("无法暂存分卷，请检查手机剩余空间。", code = "MEDIA-STAGE")
+                    }
+                    trace = "正在发送录音分卷 $index/${layout.count}"
+                    notDelivered(false)
+                    val caption = formatMediaCaption(time, source = source, resend = resend, volume = SplitVolume(index, layout.count))
+                    transport.sendDocument(target, layout.volumeName(index), caption, staged.length(),
+                        definitelyNotDelivered = { notDelivered(true) }, galleryOriginal = true) {
+                        try { staged.inputStream() } catch (_: IOException) {
+                            throw MediaFailure("无法打开分卷暂存文件，请检查存储空间后重试。", code = "MEDIA-STAGE")
+                        }
+                    }
+                    progress.mark(progressKey, index)
+                } finally {
+                    staged.delete()
+                }
+            }
+        }
+        progress.clear(progressKey)
+    }
+
+    /** 已确认送达的分卷只重新读一遍做校验，写入这里直接丢弃。 */
+    private object Discard : OutputStream() {
+        override fun write(b: Int) = Unit
+        override fun write(b: ByteArray, off: Int, len: Int) = Unit
     }
 }

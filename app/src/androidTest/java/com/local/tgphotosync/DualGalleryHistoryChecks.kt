@@ -94,6 +94,74 @@ private fun checkHistoryWaitNoticeFlow(gallery: GalleryRoutingFixture, output: B
         "PASS: live photo reached both targets, earlier history checkpoint retained until history resumes")
 }
 
+internal fun checkSecondRoutePause(test: Instrumentation, output: Bundle) {
+    GalleryRoutingFixture(test).use { gallery -> checkSecondRoutePauseFlow(gallery, output) }
+}
+
+/**
+ * 第二转发方向与主页暂停：主页暂停只停窗口 1，后台会话继续为窗口 2 转发；
+ * 恢复后暂停期间保存的照片不补发给窗口 1；两边都关才结束会话；只开窗口 2 不会带起窗口 1。
+ */
+private fun checkSecondRoutePauseFlow(gallery: GalleryRoutingFixture, output: Bundle) = with(gallery) {
+    start(realtime = true)
+    await("首次实时扫描") { SyncService.snapshot.scanComplete }
+    check(SyncService.snapshot.mode == SyncMode.REALTIME_ONLY && requests.isEmpty())
+    val both = publish("pause-both", PhotoOrigin.CAMERA)
+    await("两个方向都收到") { receiptsConfirmed(listOf(both)) }
+    check(recipients(both) == mapOf(CHAT_A to true, CHAT_B to true))
+
+    // 主页暂停（与 MainActivity 的暂停步骤一致）：会话保留，主页计时消失，只有窗口 2 继续。
+    check(RealtimeSyncSettings.setEnabled(context, false))
+    SyncService.pauseRealtime(context)
+    check(SyncService.snapshot.running && SyncService.snapshot.mode == SyncMode.REALTIME_ONLY)
+    check(SyncService.snapshot.realtimeStartedAtElapsedMs == null)
+    val during = publish("pause-during", PhotoOrigin.CAMERA)
+    val onlyFirst = publish("pause-download", PhotoOrigin.DOWNLOAD)
+    await("暂停期间只发窗口 2") { receiptsConfirmed(listOf(during)) }
+    check(recipients(during) == mapOf(CHAT_B to true))
+    Thread.sleep(1_500)
+
+    // 主页恢复：窗口 1 重新开始，但暂停期间保存的照片不补发给它。
+    check(RealtimeSyncSettings.setEnabled(context, true))
+    check(SyncService.snapshot.realtimeStartedAtElapsedMs != null)
+    val after = publish("pause-after", PhotoOrigin.CAMERA)
+    await("恢复后两个方向都收到") { receiptsConfirmed(listOf(after)) }
+    check(recipients(after) == mapOf(CHAT_A to true, CHAT_B to true))
+    check(recipients(during) == mapOf(CHAT_B to true))
+    check(requests.none { it.name == onlyFirst.name })
+    output.putString("second_route_survives_home_pause", "PASS")
+
+    // 两个方向都关：后台会话结束。
+    check(RealtimeSyncSettings.setSecondEnabled(context, false))
+    check(RealtimeSyncSettings.setEnabled(context, false))
+    SyncService.pauseRealtime(context)
+    check(SyncService.awaitStoppedForRules(30_000))
+    output.putString("second_route_session_ends_when_both_off", "PASS")
+
+    // 只为窗口 2 启动：窗口 1 保持未开启，主页计时不出现，照片只发窗口 2。
+    check(RealtimeSyncSettings.setSecondEnabled(context, true))
+    start(realtime = true)
+    await("仅窗口 2 的实时扫描") { SyncService.snapshot.running && SyncService.snapshot.scanComplete }
+    check(SyncService.snapshot.realtimeStartedAtElapsedMs == null)
+    val alone = publish("second-alone", PhotoOrigin.CAMERA)
+    await("仅窗口 2 收到") { receiptsConfirmed(listOf(alone)) }
+    check(recipients(alone) == mapOf(CHAT_B to true))
+    check(requests.none { it.name == alone.name && it.chat == CHAT_A })
+    output.putString("second_route_starts_alone", "PASS")
+
+    // 窗口 2 的令牌被 Telegram 拒绝：只停用窗口 2，会话和窗口 1 照常，主令牌不被记为拒绝。
+    check(RealtimeSyncSettings.setEnabled(context, true))
+    rejectSecond = true
+    val rejected = publish("second-rejected", PhotoOrigin.CAMERA)
+    await("窗口 2 被拒后窗口 1 照常") { secondRejected() && recipients(rejected)[CHAT_A] == true }
+    check(SyncService.snapshot.running && !RealtimeSyncSettings.secondActive(context))
+    check(ForwardingRoutes.credentialRejection(context, ForwardingRoutes.botToken(context)) == null)
+    val afterReject = publish("after-rejected", PhotoOrigin.CAMERA)
+    await("拒绝后只发窗口 1") { receiptsConfirmed(listOf(afterReject)) }
+    check(recipients(afterReject) == mapOf(CHAT_A to true))
+    output.putString("second_token_rejection_isolated", "PASS")
+}
+
 private fun checkRealtimeFirst(gallery: GalleryRoutingFixture, output: Bundle) = with(gallery) {
     val oldest = publish("history-first", PhotoOrigin.CAMERA, historical = true)
     val next = publish("history-second", PhotoOrigin.CAMERA, historical = true)
@@ -276,12 +344,17 @@ internal class GalleryRoutingFixture(private val test: Instrumentation, beforeDo
     private val id = UUID.randomUUID().toString()
     private val historyToken = "130000411:OnlyForOfflineHistory${id.replace("-", "")}"
     private val realtimeToken = "130000412:OnlyForOfflineRealtime${id.replace("-", "")}"
+    // 窗口 2（第二转发方向）用独立机器人令牌，且需单独打开开关。
+    private val secondToken = "130000414:OnlyForOfflineSecond${id.replace("-", "")}"
     private val photos = ConcurrentHashMap<String, Photo>()
     private val replyGates = ConcurrentHashMap<Request, ReplyGate>()
     private val nextConnect = AtomicReference<(() -> Unit)?>()
     private val failure = AtomicReference<Exception?>()
     private val rows = mutableListOf<SyntheticPhotoRow>()
     val requests = CopyOnWriteArrayList<Request>()
+    /** 置为 true 后，窗口 2 独立机器人的请求一律收到 Telegram 的 401。 */
+    @Volatile var rejectSecond = false
+    fun secondRejected(): Boolean = ForwardingRoutes.credentialRejection(context, secondToken) != null
 
     init {
         check(Build.HARDWARE == "ranchu" && context.packageName == "com.local.tgphotosync.preview")
@@ -291,6 +364,8 @@ internal class GalleryRoutingFixture(private val test: Instrumentation, beforeDo
         check(SyncContinuity.unfinishedHistory(context) == null)
         check(ForwardingRoutes.saveBotToken(context, historyToken, history = true))
         check(ForwardingRoutes.saveBotToken(context, realtimeToken, history = false))
+        check(ForwardingRoutes.saveSecondBotToken(context, secondToken))
+        check(RealtimeSyncSettings.setSecondEnabled(context, true))
         val target = RealtimeTarget(CHAT_A.toLong(), RealtimeTargetKind.CHANNEL, "合成相册", null)
         val historyRoute = ForwardingOptions(ForwardingMode.BY_YEAR, mapOf(HISTORY_YEAR.toString() to target), null)
         check(ForwardingRoutes.save(context, historyRoute, historyToken))
@@ -303,14 +378,22 @@ internal class GalleryRoutingFixture(private val test: Instrumentation, beforeDo
             setOf(PhotoOrigin.CAMERA, PhotoOrigin.SCREENSHOT)))
         val rules = SyncRules(includeVideos = false, includeLocation = false, includeSource = false)
         check(SyncRulesStore.saveIfUnchanged(context, SyncRulesStore.load(context), rules))
+        fun botOf(url: java.net.URL) = url.path.substringBeforeLast('/').removePrefix("/bot")
         interceptOfflineTelegram(connectAttempt = { nextConnect.getAndSet(null)?.invoke() },
-            beforeDocumentHeader = beforeDocumentHeader) { url, _, body ->
+            beforeDocumentHeader = beforeDocumentHeader,
+            status = { url -> if (rejectSecond && botOf(url) == secondToken) 401 else 200 },
+            receipt = { url, _ ->
+                if (rejectSecond && botOf(url) == secondToken) """{"ok":false,"error_code":401,"description":"Unauthorized"}"""
+                else null
+            }) { url, _, body ->
             val wire = body.toString(Charsets.ISO_8859_1.name())
             val bot = url.path.substringBeforeLast('/').removePrefix("/bot")
             try {
                 val destinations = when (bot) {
                     historyToken -> setOf(CHAT_A)
-                    realtimeToken -> setOf(CHAT_A, CHAT_B, CHAT_C)
+                    // 窗口 1 只发 CHAT_A；窗口 2 的专属频道必须走它自己的独立机器人。
+                    realtimeToken -> setOf(CHAT_A)
+                    secondToken -> setOf(CHAT_B, CHAT_C)
                     else -> error("收到没有配置的机器人请求")
                 }
                 when (url.path.substringAfterLast('/')) {
@@ -347,7 +430,7 @@ internal class GalleryRoutingFixture(private val test: Instrumentation, beforeDo
     fun realtime(photo: Photo, chat: String) = Request(photo.name, chat, "realtime")
 
     fun setSecondTarget(chat: String, address: String? = null) {
-        check(RealtimeSyncSettings.setTarget(context, chat, realtimeToken, address, slot = LiveRouteSlot.SECOND))
+        check(RealtimeSyncSettings.setTarget(context, chat, secondToken, address, slot = LiveRouteSlot.SECOND))
     }
 
     fun hold(request: Request, timeout: Boolean = false): CountDownLatch =

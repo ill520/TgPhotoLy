@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 横屏主页：左栏放新手清单 / 后台状态，右栏放主按钮、来源卡片、补传入口和传输提醒，一屏看全。 -->
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:clipToPadding="false"
+    android:fillViewport="true"
+    android:overScrollMode="ifContentScrolls"
+    android:scrollbars="none">
+
+    <LinearLayout
+        android:id="@+id/homeLandscapeColumns"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:baselineAligned="false"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:orientation="horizontal"
+        android:paddingStart="@dimen/ui_space_16"
+        android:paddingEnd="@dimen/ui_space_16"
+        android:paddingTop="@dimen/ui_space_4"
+        android:paddingBottom="@dimen/ui_space_16">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <include layout="@layout/home_setup_checklist" />
+
+            <include layout="@layout/home_background_warning" />
+
+                <com.local.tgphotosync.FrostedGlassLayout
+                    android:id="@+id/homeBackgroundAccessCard"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="@dimen/ui_space_16"
+                    app:glassBackdrop="@drawable/home_glass_wallpaper"
+                    app:glassVariant="card"
+                    app:surfaceColor="@color/app_primary_container">
+
+                    <TextView
+                        android:id="@+id/tvOverviewBackgroundStatus"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:accessibilityLiveRegion="polite"
+                        android:breakStrategy="balanced"
+                        android:fontFamily="sans-serif-medium"
+                        android:text="@string/overview_background_checking"
+                        android:textColor="@color/app_ink"
+                        android:textSize="@dimen/ui_section_title"
+                        android:ellipsize="end"
+                        android:maxLines="2" />
+
+                    <TextView
+                        android:id="@+id/tvOverviewBackgroundDetails"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/ui_space_4"
+                        android:textColor="@color/app_ink"
+                        android:textSize="@dimen/ui_body_text"
+                        android:visibility="gone" />
+
+                    <Button
+                        android:id="@+id/btnOverviewBackgroundHealth"
+                        style="@style/Widget.TgPhotoLy.Secondary"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/ui_space_8"
+                        android:text="@string/overview_background_settings" />
+                </com.local.tgphotosync.FrostedGlassLayout>
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/homeScrollContent"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/ui_space_16"
+            android:layout_weight="1"
+            android:clipChildren="false"
+            android:clipToPadding="false"
+            android:orientation="vertical">
+
+            <include layout="@layout/home_sync_controls" />
+
+            <include layout="@layout/home_sync_content" />
+
+            <include layout="@layout/home_history_entry" />
+
+            <include layout="@layout/home_transfer_alert" />
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>

@@ -1,7 +1,7 @@
 <resources>
-    <color name="home_warning_fill">#351820</color>
-    <color name="home_warning_fill_pressed">#220D13</color>
-    <color name="home_warning_border">#FF727E</color>
-    <color name="home_warning_ink">#FFB9C0</color>
-    <color name="home_warning_icon_ink">#541722</color>
+    <color name="pal_home_warning_fill">#2A1820</color>
+    <color name="pal_home_warning_fill_pressed">#1E1117</color>
+    <color name="pal_home_warning_border">#B85A6E</color>
+    <color name="pal_home_warning_ink">#F5BAC5</color>
+    <color name="pal_home_warning_icon_ink">#3A1220</color>
 </resources>

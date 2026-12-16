@@ -7,6 +7,17 @@ import android.provider.Settings
 import java.security.MessageDigest
 import java.util.Locale
 
+/**
+ * 同一接收方两次请求的最小间隔，依据 Telegram 机器人 FAQ：同一会话尽量每秒不超过 1 条；群组每分钟最多 20 条。
+ * 正数 ID 是与个人的私聊，按 1.1 秒；负数 ID（群组、超级群、频道）及无法识别的目标按 3.05 秒。
+ * 遇到 429 时仍由 deferAll 按服务器给出的秒数全局让路。
+ */
+internal fun telegramSendIntervalMs(target: String): Long =
+    if ((target.trim().toLongOrNull() ?: 0L) > 0L) PRIVATE_CHAT_INTERVAL_MS else GROUP_CHAT_INTERVAL_MS
+
+internal const val PRIVATE_CHAT_INTERVAL_MS = 1_100L
+internal const val GROUP_CHAT_INTERVAL_MS = 3_050L
+
 internal class TelegramRateGate(context: Context) {
     private val state by lazy {
         synchronized(sharedLock) {
@@ -37,6 +48,7 @@ internal class TelegramRateGate(context: Context) {
         checkActive: () -> Unit
     ) {
         val key = "channel_" + hashTarget(target)
+        val interval = telegramSendIntervalMs(target)
         val gate = state
         while (true) {
             awaitAvailability(gate, key, checkActive)
@@ -47,8 +59,8 @@ internal class TelegramRateGate(context: Context) {
                 synchronized(gate) {
                     checkActive()
                     if (gate.remaining(key) <= 0L) {
-                        gate.save(key, SystemClock.elapsedRealtime() + MIN_INTERVAL_MS)
-                        gate.channels[key] = SystemClock.elapsedRealtime() + MIN_INTERVAL_MS
+                        gate.save(key, SystemClock.elapsedRealtime() + interval)
+                        gate.channels[key] = SystemClock.elapsedRealtime() + interval
                         reserved = true
                     }
                 }
@@ -123,7 +135,8 @@ internal class TelegramRateGate(context: Context) {
     }
 
     private companion object {
-        const val MIN_INTERVAL_MS = 3050L
+        /** 进程重启或旧版接续时的保守等待：不知道上一条发往哪类会话，按群组间隔。 */
+        const val MIN_INTERVAL_MS = GROUP_CHAT_INTERVAL_MS
         const val GLOBAL_KEY = "global_"
         val sharedLock = Any()
         var sharedState: RateState? = null

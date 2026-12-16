@@ -147,7 +147,8 @@ internal object RecordingAccess {
     fun setEnabled(context: Context, slot: LiveRouteSlot, enabled: Boolean): Boolean =
         prefs(context).edit().putBoolean(KEY_SLOT + slot.name, enabled).commit().also { if (it) SyncService.requestRecordingScan() }
 
-    fun anyEnabled(context: Context): Boolean = LiveRouteSlot.entries.any { enabled(context, it) }
+    // 第二转发方向不转发录音：旧版本留下的窗口 2 录音勾选不再触发录音同步。
+    fun anyEnabled(context: Context): Boolean = enabled(context, LiveRouteSlot.FIRST)
 
     /** 当前授权文件夹里的全部录音，跳过回收站等隐藏文件夹。 */
     fun files(context: Context): List<RecordingDocument> {

@@ -1,12 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 对话框：白底（深色为深蓝底），外圈一道蓝到粉的细边，与卡片风格一致。 -->
 <inset xmlns:android="http://schemas.android.com/apk/res/android"
     android:insetLeft="@dimen/ui_space_16"
     android:insetTop="@dimen/ui_space_16"
     android:insetRight="@dimen/ui_space_16"
     android:insetBottom="@dimen/ui_space_16">
-    <shape>
-        <solid android:color="@color/glass_dialog_bg" />
-        <stroke android:width="@dimen/ui_stroke" android:color="@color/app_line" />
-        <corners android:radius="@dimen/ui_card_radius" />
-    </shape>
+    <layer-list>
+        <item>
+            <shape>
+                <gradient
+                    android:angle="315"
+                    android:centerColor="?attr/c_surface_edge_light"
+                    android:endColor="?attr/c_surface_edge_warm"
+                    android:startColor="?attr/c_surface_edge_cool" />
+                <corners android:radius="20dp" />
+            </shape>
+        </item>
+        <item android:bottom="1dp" android:left="1dp" android:right="1dp" android:top="1dp">
+            <shape>
+                <solid android:color="@color/glass_dialog_bg" />
+                <corners android:radius="19dp" />
+            </shape>
+        </item>
+    </layer-list>
 </inset>

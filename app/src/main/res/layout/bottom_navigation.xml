@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 底部导航栏：主页、记录、设置三个入口一直可见，选中项图标后面有蓝粉胶囊。 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/mainBottomNav"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bottom_nav_background"
+    android:baselineAligned="false"
+    android:orientation="horizontal"
+    android:paddingTop="@dimen/ui_space_4"
+    android:paddingBottom="@dimen/ui_space_4">
+
+    <LinearLayout
+        android:id="@+id/navHome"
+        style="@style/Widget.TgPhotoLy.BottomNavItem">
+
+        <FrameLayout style="@style/Widget.TgPhotoLy.BottomNavIndicator">
+
+            <ImageView
+                style="@style/Widget.TgPhotoLy.BottomNavIcon"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_nav_home" />
+        </FrameLayout>
+
+        <TextView
+            style="@style/Widget.TgPhotoLy.BottomNavLabel"
+            android:text="@string/nav_tab_home" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/navRecords"
+        style="@style/Widget.TgPhotoLy.BottomNavItem">
+
+        <FrameLayout style="@style/Widget.TgPhotoLy.BottomNavIndicator">
+
+            <ImageView
+                style="@style/Widget.TgPhotoLy.BottomNavIcon"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_nav_records" />
+        </FrameLayout>
+
+        <TextView
+            style="@style/Widget.TgPhotoLy.BottomNavLabel"
+            android:text="@string/nav_tab_records" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/navSettings"
+        style="@style/Widget.TgPhotoLy.BottomNavItem">
+
+        <FrameLayout style="@style/Widget.TgPhotoLy.BottomNavIndicator">
+
+            <ImageView
+                style="@style/Widget.TgPhotoLy.BottomNavIcon"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_nav_settings" />
+        </FrameLayout>
+
+        <TextView
+            style="@style/Widget.TgPhotoLy.BottomNavLabel"
+            android:text="@string/nav_tab_settings" />
+    </LinearLayout>
+</LinearLayout>

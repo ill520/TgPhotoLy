@@ -12,7 +12,7 @@
         <item name="android:textSize">@dimen/ui_body_text</item>
         <item name="android:ellipsize">end</item>
         <item name="android:maxLines">2</item>
-        <item name="android:textStyle">bold</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
     </style>
 
     <style name="Widget.TgPhotoLy.RecordFilter" parent="Widget.TgPhotoLy.RecordMode">

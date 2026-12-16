@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 横屏：主页改为左右两栏，可以更宽；高度有限，主页隐藏大字品牌名。 -->
+<resources>
+    <dimen name="ui_home_max_width">880dp</dimen>
+    <bool name="ui_show_home_heading">false</bool>
+    <dimen name="ui_bottom_nav_item_height">48dp</dimen>
+    <dimen name="ui_bottom_nav_item_padding">2dp</dimen>
+    <dimen name="ui_bottom_nav_indicator_height">28dp</dimen>
+    <dimen name="ui_bottom_nav_label_gap">0dp</dimen>
+</resources>

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 跟随主题的颜色：实际色值见主题属性 c_button_pressed_shade（各主题在 themes_palette.xml 中指定）。 -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:color="?attr/c_button_pressed_shade" />
+</selector>

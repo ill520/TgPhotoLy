@@ -34,12 +34,15 @@ internal fun checkLiveRouteUi(test: Instrumentation, output: Bundle) {
 
     val botId = 700113609
     val token = "$botId:OfflineLiveWindowFixture"
+    // 窗口 2（第二转发方向）用独立机器人，机器人编号与主令牌不同。
+    val secondBotId = 700113610
+    val secondToken = "$secondBotId:OfflineSecondWindowFixture"
     val firstTarget = "-1000000073601"
     val secondTarget = "-1000000073602"
     val first = LiveRouteSlot.FIRST
     val second = LiveRouteSlot.SECOND
     check(ForwardingRoutes.saveBotToken(app, token, history = false))
-    installLiveTargetFixture(botId, firstTarget, secondTarget)
+    val usedBots = installLiveTargetFixture(firstTarget, secondTarget)
 
     val activity = AtomicReference<Activity>()
     val observer = object : Application.ActivityLifecycleCallbacks {
@@ -89,6 +92,7 @@ internal fun checkLiveRouteUi(test: Instrumentation, output: Bundle) {
         test.waitForIdleSync()
     }
     fun verify(slot: LiveRouteSlot, address: String) {
+        usedBots.clear()
         onMain {
             input(slot).setText(address)
             click(if (slot == first) R.id.btnHomeRealtimeTarget else R.id.btnSecondRealtimeTarget, card(slot))
@@ -96,6 +100,8 @@ internal fun checkLiveRouteUi(test: Instrumentation, output: Bundle) {
         val label = app.getString(if (slot == first) R.string.live_route_first else R.string.live_route_second)
         val heading = app.getString(R.string.live_route_review_title, label)
         await(heading) { visibleText(heading).isNotEmpty() }
+        // 每个窗口只能用自己的机器人核验：窗口 1 用主令牌，窗口 2 用独立令牌。
+        check(usedBots.isNotEmpty() && usedBots.all { it == if (slot == first) botId else secondBotId })
     }
 
     app.registerActivityLifecycleCallbacks(observer)
@@ -115,7 +121,42 @@ internal fun checkLiveRouteUi(test: Instrumentation, output: Bundle) {
         check(RealtimeSyncSettings.load(app).targetTitle == "离线测试窗口")
         check(RealtimeSyncSettings.load(app, second).target == null)
         check(LiveForwardRoutes.photoRoutes(app).targets == setOf(firstTarget))
+        // 常规设置页只显示窗口 1：窗口 2 的卡片与名称都不出现。
+        onMain {
+            check(activity.get().findViewById<View>(R.id.secondRealtimeTargetCard) == null)
+            check(visibleText(app.getString(R.string.live_route_second)).isEmpty())
+        }
         output.putString("window_a_only", "PASS")
+
+        // 窗口 2 只能经「设置 → 高级功能（确认）→ 第二转发方向」进入。
+        onMain { click(R.id.navSettings) }
+        await("设置页") { activity.get().findViewById<View>(R.id.settingsScreen)?.isShown == true }
+        onMain { click(R.id.btnSettingsAdvanced) }
+        clickDialog(R.string.dev_gate_confirm)
+        await("高级功能页") { activity.get().findViewById<View>(R.id.advancedSettingsScreen)?.isShown == true }
+        onMain { click(R.id.btnAdvancedSecondRoute) }
+        await("第二转发方向页") { activity.get() is SecondRouteActivity && activity.get().hasWindowFocus() }
+
+        // 未保存独立令牌前，窗口 2 不能核验频道，也不会发出任何核验请求。
+        usedBots.clear()
+        onMain {
+            check(ForwardingRoutes.secondBotToken(app).isEmpty())
+            check(!activity.get().findViewById<View>(R.id.btnSecondTokenClear).isShown)
+            activity.get().findViewById<EditText>(R.id.etSecondToken).setText(secondToken)
+            input(second).setText(secondTarget)
+            click(R.id.btnSecondRealtimeTarget, card(second))
+            val status = card(second).findViewById<TextView>(R.id.tvSecondRealtimeTargetStatus)
+            check(status.text.toString() == app.getString(R.string.second_route_save_token_first))
+            check(usedBots.isEmpty())
+            click(R.id.btnSecondTokenSave)
+        }
+        await("独立令牌已保存") {
+            ForwardingRoutes.secondBotToken(app) == secondToken &&
+                activity.get().findViewById<EditText>(R.id.etSecondToken).text.isEmpty() &&
+                activity.get().findViewById<View>(R.id.btnSecondTokenClear).isShown
+        }
+        // 主令牌不受影响。
+        check(ForwardingRoutes.botToken(app) == token)
 
         onMain {
             click(R.id.btnLiveRouteSources, card(second))
@@ -126,22 +167,16 @@ internal fun checkLiveRouteUi(test: Instrumentation, output: Bundle) {
 
         val before = activity.get()
         onMain { before.recreate() }
-        await("保留两个目标及第二窗口草稿") {
-            activity.get() !== before && card(second).isShown &&
-                input(first).text.toString() == firstTarget && input(second).text.toString() == secondTarget &&
+        await("保留第二窗口来源与草稿") {
+            activity.get() !== before && activity.get() is SecondRouteActivity && card(second).isShown &&
+                input(second).text.toString() == secondTarget &&
                 card(second).findViewById<CheckBox>(R.id.cbRealtimeSourceScreenshot).let { it.isShown && it.isChecked }
         }
-        onMain {
-            click(R.id.btnOpenDrawer)
-            click(R.id.btnOverviewRealtime)
-        }
-        val draftMessage = app.getString(R.string.live_route_edit_pending, app.getString(R.string.live_route_second))
-        await("拦截未核验的窗口二草稿") { visibleText(draftMessage).isNotEmpty() }
-        clickDialog(R.string.start_guard_confirm_realtime)
-        await("回到对应窗口") { input(second).hasFocus() && input(second).text.toString() == secondTarget }
         verify(second, secondTarget)
         clickDialog(R.string.realtime_save_target)
+        check(RealtimeSyncSettings.load(app, second).target == secondTarget)
         check(LiveForwardRoutes.photoTargets(app, PhotoOrigin.SCREENSHOT, 2026) == listOf(firstTarget, secondTarget))
+        check(LiveForwardRoutes.photoRoutes(app).tokenFor(secondTarget) == secondToken)
         output.putString("window_b_sources_recreation_and_draft_guard", "PASS")
 
         verify(second, "@window_fixture")
@@ -157,32 +192,49 @@ internal fun checkLiveRouteUi(test: Instrumentation, output: Bundle) {
         clickDialog(R.string.realtime_save_target)
         check(RealtimeSyncSettings.load(app, second).target == firstTarget)
         check(LiveForwardRoutes.photoTargets(app, PhotoOrigin.SCREENSHOT, 2026) == listOf(firstTarget))
-        onMain { click(R.id.btnRealtimeResetTarget, card(first)) }
-        clickDialog(R.string.live_route_clear)
+        check(RealtimeSyncSettings.setTarget(app, null, slot = first))
         check(RealtimeSyncSettings.load(app, first).target == null)
         check(LiveForwardRoutes.photoRoutes(app).targets == setOf(firstTarget))
         output.putString("window_b_only_and_numeric_dedup", "PASS")
 
+        // 核验期间独立令牌被更换：保存必须作废（窗口 2 看自己的令牌版本号）。
         verify(second, secondTarget)
-        check(ForwardingRoutes.saveBotToken(app, "$botId:OfflineLiveWindowRotated", history = false))
-        check(ForwardingRoutes.saveBotToken(app, token, history = false))
+        check(ForwardingRoutes.saveSecondBotToken(app, "$secondBotId:OfflineSecondWindowRotated"))
+        check(ForwardingRoutes.saveSecondBotToken(app, secondToken))
         clickDialog(R.string.realtime_save_target)
         check(RealtimeSyncSettings.load(app, second).target == firstTarget)
         output.putString("target_review_stale_revision", "PASS")
         output.putString("friendly_target_labels_and_private_id_preserved", "PASS")
+
+        // 退出高级功能后，第二转发方向页面直接拒绝打开。
+        onMain { AdvancedToolsGate.lock() }
+        val locked = AtomicReference<Activity>()
+        val monitor = test.addMonitor(SecondRouteActivity::class.java.name, null, false)
+        try {
+            app.startActivity(SecondRouteActivity.intent(app).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            locked.set(test.waitForMonitorWithTimeout(monitor, 10_000))
+        } finally {
+            test.removeMonitor(monitor)
+        }
+        await("未解锁时第二转发方向页自动关闭") { locked.get()?.let { it.isFinishing || it.isDestroyed } == true }
+        output.putString("second_route_hidden_and_gated", "PASS")
     } finally {
         test.finishPreviewTask(activity.get())
         app.unregisterActivityLifecycleCallbacks(observer)
     }
 }
 
-private fun installLiveTargetFixture(botId: Int, firstTarget: String, secondTarget: String) {
+/** 离线核验替身：记录每次请求使用的机器人编号，以便确认两个窗口各用各的令牌。 */
+private fun installLiveTargetFixture(firstTarget: String, secondTarget: String): MutableList<Int> {
+    val usedBots = java.util.Collections.synchronizedList(mutableListOf<Int>())
     URL.setURLStreamHandlerFactory { protocol ->
         if (protocol != "https") null else object : URLStreamHandler() {
             override fun openConnection(url: URL) = error("目标核验需要显式指定线路")
             override fun openConnection(url: URL, proxy: Proxy): HttpsURLConnection {
                 check(url.host == "api.telegram.org" && proxy == Proxy.NO_PROXY)
                 val method = url.path.substringAfterLast('/')
+                val botId = url.path.substringAfter("/bot").substringBefore(':').toInt()
+                usedBots += botId
                 return object : HttpsURLConnection(url) {
                     private val body = ByteArrayOutputStream()
                     override fun connect() = Unit
@@ -212,4 +264,5 @@ private fun installLiveTargetFixture(botId: Int, firstTarget: String, secondTarg
             }
         }
     }
+    return usedBots
 }

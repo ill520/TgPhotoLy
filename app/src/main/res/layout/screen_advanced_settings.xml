@@ -50,6 +50,13 @@
                 android:text="@string/dev_gate_large" />
 
             <Button
+                android:id="@+id/btnAdvancedSecondRoute"
+                style="@style/Widget.TgPhotoLy.DrawerItem"
+                android:drawableEnd="@drawable/ic_row_chevron"
+                android:drawableStart="@drawable/ic_row_second_route"
+                android:text="@string/nav_second_route" />
+
+            <Button
                 android:id="@+id/btnLockAdvanced"
                 style="@style/Widget.TgPhotoLy.DrawerItem"
                 android:layout_marginBottom="0dp"

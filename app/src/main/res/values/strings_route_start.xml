@@ -9,6 +9,6 @@
     <string name="end_history_priority_running">实时照片正在等历史备份。结束后立即开始发送实时照片，正在发送的文件会照常等待回执。已发送的记录、待核对的回执和未完成的历史文件都会保留，之后可回到这里补传。</string>
     <string name="end_history_priority_failed">暂时无法结束历史优先，请确认任务已暂停后再试。</string>
     <string name="home_partial_routes_title">部分来源没有已确认的接收目标</string>
-    <string name="home_partial_routes_message">窗口 %1$s 有已勾选的来源尚未核验接收方。这些来源不会发往未经核验的目标。可以先完善设置，也可以只开启已经核验的方向。</string>
+    <string name="home_partial_routes_message">有已勾选的来源还没有核验接收目标，这些来源暂时不会发出。可以先完善设置，也可以只开启已经核验的部分。</string>
     <string name="home_partial_routes_start">只开启已核验的方向</string>
 </resources>

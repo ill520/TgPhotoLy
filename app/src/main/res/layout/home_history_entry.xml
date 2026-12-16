@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 主页入口：补传手机里已有的照片（原侧栏「历史相册同步」）。 -->
+<com.local.tgphotosync.FrostedGlassLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="@dimen/ui_space_12"
+    android:orientation="vertical"
+    android:padding="@dimen/ui_space_4"
+    app:glassVariant="card">
+
+    <LinearLayout
+        android:id="@+id/navOverview"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@drawable/nav_background"
+        android:baselineAligned="false"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center_vertical"
+        android:minHeight="@dimen/ui_touch_target"
+        android:orientation="horizontal"
+        android:paddingStart="@dimen/ui_space_12"
+        android:paddingTop="@dimen/ui_space_12"
+        android:paddingEnd="@dimen/ui_space_12"
+        android:paddingBottom="@dimen/ui_space_12">
+
+        <ImageView
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="@drawable/setup_badge_next"
+            android:importantForAccessibility="no"
+            android:padding="@dimen/ui_space_8"
+            android:src="@drawable/ic_overview"
+            app:tint="@color/app_on_accent" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/ui_space_12"
+            android:layout_marginEnd="@dimen/ui_space_8"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium"
+                android:text="@string/home_history_entry"
+                android:textColor="@color/app_ink"
+                android:textSize="@dimen/ui_body_text" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text="@string/home_history_entry_hint"
+                android:textColor="@color/app_muted"
+                android:textSize="@dimen/ui_caption_text" />
+        </LinearLayout>
+
+        <ImageView
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_row_chevron" />
+    </LinearLayout>
+</com.local.tgphotosync.FrostedGlassLayout>

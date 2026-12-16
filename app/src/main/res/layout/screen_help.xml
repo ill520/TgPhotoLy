@@ -23,7 +23,7 @@
             style="@style/Widget.TgPhotoLy.PageTitle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:shadowColor="@color/title_shadow_color"
+            android:shadowColor="?attr/c_title_shadow_color"
             android:shadowDx="0"
             android:shadowDy="1"
             android:shadowRadius="8"

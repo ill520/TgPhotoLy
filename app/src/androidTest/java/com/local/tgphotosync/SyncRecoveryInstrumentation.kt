@@ -31,6 +31,13 @@ class SyncRecoveryInstrumentation : Instrumentation() {
         val output = Bundle()
         try {
             check(targetContext.packageName == "com.local.tgphotosync.preview")
+            // 每个场景前数据都会清空；除新手向导场景外，先把向导标为已完成，避免欢迎页挡住其他界面检查。
+            if (scenario != "onboarding") Onboarding.set(targetContext, Onboarding.State.DONE)
+            if (scenario == "onboarding") {
+                checkOnboarding(this, output)
+                finish(Activity.RESULT_OK, output)
+                return
+            }
             if (scenario == "live-forward-routes") {
                 checkLiveForwardRoutes(targetContext, output)
                 finish(Activity.RESULT_OK, output)
@@ -112,6 +119,16 @@ class SyncRecoveryInstrumentation : Instrumentation() {
                 finish(Activity.RESULT_OK, output)
                 return
             }
+            if (scenario == "second-route") {
+                val isolated = RecoveryTestContext(targetContext)
+                try {
+                    checkSecondRoute(isolated, output)
+                } finally {
+                    isolated.cleanUp()
+                }
+                finish(Activity.RESULT_OK, output)
+                return
+            }
             if (scenario == "motion-photo") {
                 val isolated = RecoveryTestContext(targetContext)
                 try { checkMotionPhotos(isolated, context.assets, output) } finally { isolated.cleanUp() }
@@ -186,8 +203,8 @@ class SyncRecoveryInstrumentation : Instrumentation() {
                 finish(Activity.RESULT_OK, output)
                 return
             }
-            if (scenario == "video-compress") {
-                checkVideoCompress(this, output)
+            if (scenario == "split-archive") {
+                checkSplitArchive(this, output)
                 finish(Activity.RESULT_OK, output)
                 return
             }
@@ -209,6 +226,11 @@ class SyncRecoveryInstrumentation : Instrumentation() {
             if (scenario == "gallery-changed-after-timeout" || scenario == "gallery-changed-while-running") {
                 checkRealtimeReceiptRecovery(this, output, changedOriginal = true,
                     changeWhileRunning = scenario == "gallery-changed-while-running")
+                finish(Activity.RESULT_OK, output)
+                return
+            }
+            if (scenario == "second-route-pause") {
+                checkSecondRoutePause(this, output)
                 finish(Activity.RESULT_OK, output)
                 return
             }

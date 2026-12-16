@@ -2,13 +2,13 @@
     <style name="Widget.TgPhotoLy.FieldHeading" parent="">
         <item name="android:textColor">@color/app_ink</item>
         <item name="android:textSize">@dimen/ui_section_title</item>
-        <item name="android:textStyle">bold</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
     </style>
 
     <style name="Widget.TgPhotoLy.FieldLabel" parent="">
         <item name="android:textColor">@color/app_ink</item>
         <item name="android:textSize">@dimen/ui_control_text</item>
-        <item name="android:textStyle">bold</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
     </style>
 
     <style name="Widget.TgPhotoLy.FieldHelp" parent="">

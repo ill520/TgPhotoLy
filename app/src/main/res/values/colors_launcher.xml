@@ -3,4 +3,6 @@
     <color name="launcher_background">#5BCEFA</color>
     <color name="launcher_pink">#F5A9B8</color>
     <color name="launcher_ink">#173E58</color>
+    <!-- 默认桌面图标插画的底色（取自插画边缘的藏蓝），被插画完全覆盖，仅作兜底。 -->
+    <color name="launcher_art_background">#001A61</color>
 </resources>

@@ -30,7 +30,11 @@ import kotlin.math.sin
 /** 壁纸上方的独立光层。静态底图、按钮与文字可复用各自的显示列表。 */
 internal class AuroraGlowView(context: Context) : View(context) {
     private val power = context.getSystemService(PowerManager::class.java)
-    private val strength = if (Appearance.current(context) == Appearance.FLAG) 225 else 84
+    private val strength = when (Appearance.current(context)) {
+        Appearance.FLAG -> 225
+        Appearance.STARRY -> 170
+        else -> 84
+    }
     private val cyan = light(R.color.aurora_cyan)
     private val rose = light(R.color.aurora_rose)
     private val pearl = light(R.color.aurora_pearl)

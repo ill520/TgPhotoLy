@@ -4,15 +4,12 @@
     android:layout_height="wrap_content"
     android:orientation="vertical">
 
+    <!-- 第二转发方向（窗口 2）已移入高级功能页，常规页面只保留窗口 1。 -->
     <include
         android:id="@+id/realtimeTargetCard"
         layout="@layout/realtime_route_card"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginBottom="@dimen/ui_space_8" />
-
-    <include
-        android:id="@+id/secondRealtimeTargetCard"
-        layout="@layout/realtime_route_card" />
 
 </LinearLayout>

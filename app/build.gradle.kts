@@ -76,8 +76,8 @@ android {
         minSdk = 26
         targetSdk = 34
         testInstrumentationRunner = "com.local.tgphotosync.SyncRecoveryInstrumentation"
-        versionCode = 26121501
-        versionName = "26.12.15"
+        versionCode = 26121603
+        versionName = "26.12.16"
     }
     // 录音机读取服务通过 AIDL 与 Shizuku 进程通信。
     buildFeatures {
@@ -138,10 +138,6 @@ dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("androidx.startup:startup-runtime:1.1.1")
-    // 超限视频压缩。AndroidX Media3 采用 Apache-2.0。
-    implementation("androidx.media3:media3-transformer:1.4.1")
-    implementation("androidx.media3:media3-effect:1.4.1")
-    implementation("androidx.media3:media3-common:1.4.1")
     // 读取录音机锁定录音（需用户自行安装并启动 Shizuku），MIT。
     implementation("dev.rikka.shizuku:api:13.1.5")
     implementation("dev.rikka.shizuku:provider:13.1.5")

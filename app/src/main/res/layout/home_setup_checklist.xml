@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 主页「开始前 4 步」清单：做完一项自动打勾，全部完成后自动收起；右上角可一键跳过。 -->
+<com.local.tgphotosync.FrostedGlassLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/homeSetupChecklist"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingStart="@dimen/ui_space_8"
+    android:paddingTop="@dimen/ui_space_12"
+    android:paddingEnd="@dimen/ui_space_8"
+    android:paddingBottom="@dimen/ui_space_8"
+    android:visibility="gone"
+    app:glassVariant="card">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="@dimen/ui_space_8"
+        android:paddingEnd="0dp">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/setupTitle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:accessibilityHeading="true"
+                android:fontFamily="sans-serif-medium"
+                android:text="@string/setup_title"
+                tools:targetApi="p"
+                android:textColor="@color/app_ink"
+                android:textSize="@dimen/ui_section_title" />
+
+            <TextView
+                android:id="@+id/setupProgressText"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:accessibilityLiveRegion="polite"
+                android:textColor="@color/app_muted"
+                android:textSize="@dimen/ui_caption_text" />
+        </LinearLayout>
+
+        <Button
+            android:id="@+id/btnSetupSkip"
+            style="@style/Widget.TgPhotoLy.TextButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/setup_skip"
+            android:textColor="@color/app_muted" />
+    </LinearLayout>
+
+    <ProgressBar
+        android:id="@+id/setupProgressBar"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent"
+        android:layout_height="6dp"
+        android:layout_marginStart="@dimen/ui_space_8"
+        android:layout_marginTop="@dimen/ui_space_8"
+        android:layout_marginEnd="@dimen/ui_space_8"
+        android:layout_marginBottom="@dimen/ui_space_8"
+        android:importantForAccessibility="no"
+        android:max="4"
+        android:progressDrawable="@drawable/setup_progress" />
+
+    <include android:id="@+id/setupStepToken" layout="@layout/setup_step_row" />
+    <include android:id="@+id/setupStepTarget" layout="@layout/setup_step_row" />
+    <include android:id="@+id/setupStepAccess" layout="@layout/setup_step_row" />
+    <include android:id="@+id/setupStepStart" layout="@layout/setup_step_row" />
+</com.local.tgphotosync.FrostedGlassLayout>

@@ -5,7 +5,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 
 /**
- * 桌面启动图标样式切换：经典（默认）与盾牌。
+ * 桌面启动图标样式切换：默认（纸飞机加锁插画，枚举名沿用 CLASSIC）与盾牌。
  *
  * 通过两个指向同一个 MainActivity 的 activity-alias 实现，任意时刻只启用其中一个。
  * 切换时启用目标别名、停用另一个（DONT_KILL_APP，不杀进程）。注意这是系统能力：
@@ -16,13 +16,13 @@ internal enum class LauncherIconStyle(internal val alias: String) {
     SHIELD("com.local.tgphotosync.ShieldLauncher");
 
     companion object {
-        /** 读取当前启用的样式；两个别名都异常时按默认经典处理。 */
+        /** 读取当前启用的样式；两个别名都异常时按默认图标处理。 */
         fun current(context: Context): LauncherIconStyle {
             val pm = context.packageManager
             fun enabled(style: LauncherIconStyle): Boolean =
                 when (pm.getComponentEnabledSetting(ComponentName(context.packageName, style.alias))) {
                     PackageManager.COMPONENT_ENABLED_STATE_ENABLED -> true
-                    // 清单里经典默认启用、盾牌默认停用。
+                    // 清单里默认图标启用、盾牌停用。
                     PackageManager.COMPONENT_ENABLED_STATE_DEFAULT -> style == CLASSIC
                     else -> false
                 }

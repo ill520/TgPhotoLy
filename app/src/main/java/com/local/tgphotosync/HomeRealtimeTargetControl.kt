@@ -37,6 +37,17 @@ internal class HomeRealtimeTargetControl(
 
     private val first = slot == LiveRouteSlot.FIRST
     val windowName: String = activity.getString(if (first) R.string.live_route_first else R.string.live_route_second)
+
+    // 窗口 1 用主令牌与其版本号，窗口 2 用第二转发方向的独立令牌与独立版本号。
+    private fun liveToken(): String = RealtimeSyncSettings.liveTokenFor(activity, slot)
+    private fun slotCredentialRevision(): Long = RealtimeSyncSettings.credentialRevisionFor(activity, slot)
+    // 窗口 2 的令牌在「第二转发方向」页内单独保存，提示文案指向本页，而不是常规设置。
+    private fun saveTokenFirstMessage(): String = activity.getString(
+        if (first) R.string.home_target_save_token_first else R.string.second_route_save_token_first
+    )
+    private fun needBotMessage(): String = activity.getString(
+        if (first) R.string.realtime_need_bot else R.string.second_route_token_missing
+    )
     private val input = root.findViewById<EditText>(R.id.etHomeRealtimeTarget)
     private val confirm = root.findViewById<Button>(R.id.btnHomeRealtimeTarget)
     private val status = root.findViewById<TextView>(R.id.tvHomeRealtimeTargetStatus)
@@ -114,7 +125,7 @@ internal class HomeRealtimeTargetControl(
 
     fun reload() {
         val route = RealtimeSyncSettings.load(activity, slot)
-        val token = ForwardingRoutes.botToken(activity)
+        val token = liveToken()
         val history = if (first) verifiedHistory() else null
         val current = dedicatedTarget(route)
         savedDisplay = current?.let { route.displayAddress ?: it }.orEmpty()
@@ -149,19 +160,18 @@ internal class HomeRealtimeTargetControl(
 
     private fun renderIdleStatus(
         route: RealtimeOptions = RealtimeSyncSettings.load(activity, slot),
-        token: String = ForwardingRoutes.botToken(activity),
+        token: String = liveToken(),
         current: String? = dedicatedTarget(route)
     ) {
         val value = input.text.toString().trim()
         val savedLabel = current?.let { activity.forwardingTargetLabel(route.displayAddress, it, route.targetTitle) }.orEmpty()
         val rejected = ForwardingRoutes.credentialRejection(activity, token)
         val problem = when {
-            !first && value.isEmpty() && current == null && !hasPendingChangedInput() -> {
-                val noSources = LiveForwardRoutes.photoSources(activity, slot).isEmpty()
-                activity.getString(if (noSources) R.string.live_route_second_empty else R.string.realtime_target_required)
-            }
-            hasUnsavedTokenDraft() -> activity.getString(R.string.home_target_save_token_first)
-            runCatching { SyncConfig.validateToken(token) }.isFailure -> activity.getString(R.string.realtime_need_bot)
+            // 第二转发方向在本页内核验频道，提示不指向常规设置页。
+            !first && value.isEmpty() && current == null && !hasPendingChangedInput() ->
+                activity.getString(R.string.live_route_second_empty)
+            hasUnsavedTokenDraft() -> saveTokenFirstMessage()
+            runCatching { SyncConfig.validateToken(token) }.isFailure -> needBotMessage()
             rejected != null -> rejected
             value.isNotEmpty() && normalizeHomeRealtimeTarget(value) == null -> activity.getString(R.string.home_target_invalid)
             hasPendingChangedInput() && value.isEmpty() ->
@@ -221,12 +231,12 @@ internal class HomeRealtimeTargetControl(
 
     private fun revision() = Revision(
         RealtimeSyncSettings.currentRevision(activity),
-        ForwardingRoutes.credentialRevision(activity, history = false),
+        slotCredentialRevision(),
     )
 
     private fun readyToEdit(): Boolean {
-        if (!liveRouteEditBlocked()) return true
-        showStatus(activity.getString(R.string.live_route_edit_while_running), FieldFeedback.ERROR)
+        if (!liveRouteEditBlocked(activity, slot)) return true
+        showStatus(activity.getString(liveRouteEditBlockedMessage(slot)), FieldFeedback.ERROR)
         return false
     }
 
@@ -241,15 +251,16 @@ internal class HomeRealtimeTargetControl(
         draft.text = input.text.toString().takeIf { it != savedDisplay }
         discard.isVisible = hasPendingChangedInput()
         if (hasUnsavedTokenDraft()) {
-            showStatus(activity.getString(R.string.home_target_save_token_first), FieldFeedback.ERROR)
+            showStatus(saveTokenFirstMessage(), FieldFeedback.ERROR)
             return
         }
         val previous = revision()
-        val rawToken = ForwardingRoutes.botToken(activity)
+        val rawToken = liveToken()
         val token = try {
             ForwardingRoutes.usableToken(activity, rawToken)
         } catch (error: IllegalArgumentException) {
-            showStatus(error.message ?: activity.getString(R.string.realtime_need_bot), FieldFeedback.ERROR)
+            val message = if (!first && rawToken.isBlank()) needBotMessage() else error.message ?: needBotMessage()
+            showStatus(message, FieldFeedback.ERROR)
             return
         }
         activity.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(input.windowToken, 0)
@@ -279,15 +290,19 @@ internal class HomeRealtimeTargetControl(
     private fun review(target: RealtimeTarget, token: String, previous: Revision) {
         val id = target.chatId.toString()
         val address = target.homeDisplayAddress()
-        val other = RealtimeSyncSettings.load(activity, if (first) LiveRouteSlot.SECOND else LiveRouteSlot.FIRST)
-        val sameTarget = other.target == id && !other.needsVerification(token) ||
+        val otherSlot = if (first) LiveRouteSlot.SECOND else LiveRouteSlot.FIRST
+        val other = RealtimeSyncSettings.load(activity, otherSlot)
+        // 两个方向各用各的机器人：另一方向的目标要按它自己的令牌判断是否仍然有效。
+        val otherToken = RealtimeSyncSettings.liveTokenFor(activity, otherSlot)
+        val sameTarget = other.target == id && !other.needsVerification(otherToken) ||
             !first && other.useHistory && verifiedHistory()?.channels?.containsValue(id) == true
         showStatus(activity.getString(R.string.realtime_check_verified))
         val confirmation = AlertDialog.Builder(activity)
             .setTitle(activity.getString(R.string.live_route_review_title, windowName))
             .setMessage(buildString {
                 append(activity.getString(R.string.home_target_review_message, activity.forwardingTargetDetails(target)))
-                if (sameTarget) append("\n\n").append(activity.getString(R.string.live_route_review_match))
+                // 只在第二转发方向页提示「与主方向同一频道」，常规页面不提及第二方向。
+                if (sameTarget && !first) append("\n\n").append(activity.getString(R.string.live_route_review_match))
                 if (target.kind == RealtimeTargetKind.GROUP)
                     append("\n\n").append(activity.getString(R.string.realtime_group_media_permissions))
             })

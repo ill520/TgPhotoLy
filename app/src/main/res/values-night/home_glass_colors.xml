@@ -1,18 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="home_glass_ground_top">#172C42</color>
-    <color name="home_glass_ground_middle">#2E2240</color>
-    <color name="home_glass_ground_bottom">#1A2943</color>
-    <color name="home_glass_blue_body">#A54BB5EC</color>
-    <color name="home_glass_blue_core">#AD326D9E</color>
-    <color name="home_glass_blue_tip">#727CBFF4</color>
-    <color name="home_glass_blue_rim">#8B5BCEFA</color>
-    <color name="home_glass_pink_body">#A0B95785</color>
-    <color name="home_glass_pink_core">#ADEF91AE</color>
-    <color name="home_glass_pink_tip">#65F5A9B8</color>
-    <color name="home_glass_pink_rim">#88F5A9B8</color>
-    <color name="home_glass_pearl_body">#5BDDE8FF</color>
-    <color name="home_glass_pearl_tip">#467D91C2</color>
-    <color name="home_glass_rim_bright">#BBF4F8FF</color>
-    <color name="home_glass_reflection">#59F4F8FF</color>
+    <color name="pal_home_glass_ground_top">#0E1B2C</color>
+    <color name="pal_home_glass_ground_middle">#191628</color>
+    <color name="pal_home_glass_ground_bottom">#0F192B</color>
+    <color name="pal_home_glass_blue_body">#6B3E9FD0</color>
+    <color name="pal_home_glass_blue_core">#70285A85</color>
+    <color name="pal_home_glass_blue_tip">#4D6AAEE0</color>
+    <color name="pal_home_glass_blue_rim">#5C5BCEFA</color>
+    <color name="pal_home_glass_pink_body">#66A04E78</color>
+    <color name="pal_home_glass_pink_core">#70C77A97</color>
+    <color name="pal_home_glass_pink_tip">#40F5A9B8</color>
+    <color name="pal_home_glass_pink_rim">#59F5A9B8</color>
+    <color name="pal_home_glass_pearl_body">#33C8D6F0</color>
+    <color name="pal_home_glass_pearl_tip">#2E7D91C2</color>
+    <color name="pal_home_glass_rim_bright">#80E4ECF8</color>
+    <color name="pal_home_glass_reflection">#33F4F8FF</color>
 </resources>

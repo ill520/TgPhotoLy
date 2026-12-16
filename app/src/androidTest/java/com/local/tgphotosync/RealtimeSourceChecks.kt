@@ -337,9 +337,10 @@ internal fun checkRealtimeSourcesAll(test: Instrumentation, output: Bundle, revo
             val moments = listOf(publishedWall[i], trace.discoveredMs, checkNotNull(trace.readableMs),
                 checkNotNull(trace.requestMs), checkNotNull(trace.receiptMs))
             check(moments == moments.sorted())
-            check(checkNotNull(trace.requestMs) - trace.discoveredMs >= 10_000L) {
-                "第 ${i + 1} 张实时照片在发现后不足 10 秒便发起请求"
-            }
+            // 不再固定等 10 秒：防抖 1.5 秒后确认写完即发送，但也不能早于防抖时间。
+            val waited = checkNotNull(trace.requestMs) - trace.discoveredMs
+            check(waited >= LIVE_IMAGE_QUIET_MS) { "第 ${i + 1} 张实时照片在发现后不足 1.5 秒便发起请求" }
+            check(waited < LIVE_IMAGE_SETTLE_MS) { "第 ${i + 1} 张实时照片仍等待了 ${waited} 毫秒，未按写完即发送" }
         }
         check(names.none { it in log.text } && token !in log.text && target !in log.text)
         check(connectivity.activeNetwork == null)

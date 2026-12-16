@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 新手向导配色：浅色模式。 -->
+<resources>
+    <color name="pal_setup_badge_todo_fill">#B3FFFFFF</color>
+    <color name="pal_setup_badge_todo_line">#8EC6DF</color>
+    <color name="pal_setup_badge_done_fill">#D9F2FC</color>
+    <color name="pal_setup_badge_done_ink">#17729C</color>
+    <color name="pal_setup_row_next_fill">#99EAF7FD</color>
+    <color name="pal_setup_progress_track">#E1ECF3</color>
+</resources>

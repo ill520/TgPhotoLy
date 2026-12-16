@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 底部导航「主页」：与应用其他线条图标同一画法，颜色由导航栏按选中状态着色。 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="@android:color/transparent" android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.8" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M4,10.5L12,4L20,10.5V19A1,1 0,0 1,19 20H15V14.5H9V20H5A1,1 0,0 1,4 19Z" />
+</vector>

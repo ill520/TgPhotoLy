@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 页面边缘渐变（浅色）：蓝、粉只在边缘，中间以白为主。 -->
+<resources>
+    <color name="pal_edge_center_calm">#5CFFFFFF</color>
+    <color name="pal_edge_center_clear">#00FFFFFF</color>
+    <color name="pal_edge_glow_top">#8C8FDAF8</color>
+    <color name="pal_edge_glow_top_clear">#008FDAF8</color>
+    <color name="pal_edge_glow_bottom">#80F6B9C8</color>
+    <color name="pal_edge_glow_bottom_clear">#00F6B9C8</color>
+    <color name="pal_edge_glow_side_cool">#4D5BCEFA</color>
+    <color name="pal_edge_glow_side_warm">#4DF5A9B8</color>
+</resources>

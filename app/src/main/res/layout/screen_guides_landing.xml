@@ -29,6 +29,13 @@
             app:glassVariant="card">
 
             <Button
+                android:id="@+id/btnReopenSetup"
+                style="@style/Widget.TgPhotoLy.DrawerItem"
+                android:drawableEnd="@drawable/ic_row_chevron"
+                android:drawableStart="@drawable/ic_records"
+                android:text="@string/guide_setup_name" />
+
+            <Button
                 android:id="@+id/btnUserGuide"
                 style="@style/Widget.TgPhotoLy.DrawerItem"
                 android:drawableEnd="@drawable/ic_row_chevron"

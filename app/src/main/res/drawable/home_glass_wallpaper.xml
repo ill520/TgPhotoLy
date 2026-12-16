@@ -9,9 +9,9 @@
     <path android:pathData="M0,0 H360 V800 H0 Z">
         <aapt:attr name="android:fillColor">
             <gradient android:startX="28" android:startY="24" android:endX="317" android:endY="791">
-                <item android:offset="0" android:color="@color/home_glass_ground_top" />
-                <item android:offset="0.54" android:color="@color/home_glass_ground_middle" />
-                <item android:offset="1" android:color="@color/home_glass_ground_bottom" />
+                <item android:offset="0" android:color="?attr/c_home_glass_ground_top" />
+                <item android:offset="0.54" android:color="?attr/c_home_glass_ground_middle" />
+                <item android:offset="1" android:color="?attr/c_home_glass_ground_bottom" />
             </gradient>
         </aapt:attr>
     </path>
@@ -22,15 +22,15 @@
         android:strokeWidth="1.9">
         <aapt:attr name="android:fillColor">
             <gradient android:startX="22" android:startY="25" android:endX="241" android:endY="315">
-                <item android:offset="0" android:color="@color/home_glass_blue_body" />
-                <item android:offset="0.51" android:color="@color/home_glass_blue_core" />
-                <item android:offset="1" android:color="@color/home_glass_blue_tip" />
+                <item android:offset="0" android:color="?attr/c_home_glass_blue_body" />
+                <item android:offset="0.51" android:color="?attr/c_home_glass_blue_core" />
+                <item android:offset="1" android:color="?attr/c_home_glass_blue_tip" />
             </gradient>
         </aapt:attr>
         <aapt:attr name="android:strokeColor">
             <gradient android:startX="113" android:startY="-12" android:endX="218" android:endY="335"
-                android:startColor="@color/home_glass_rim_bright"
-                android:endColor="@color/home_glass_blue_rim" />
+                android:startColor="?attr/c_home_glass_rim_bright"
+                android:endColor="?attr/c_home_glass_blue_rim" />
         </aapt:attr>
     </path>
     <path
@@ -40,7 +40,7 @@
         <aapt:attr name="android:strokeColor">
             <gradient android:startX="108" android:startY="16" android:endX="258" android:endY="299">
                 <item android:offset="0" android:color="#00FFFFFF" />
-                <item android:offset="0.42" android:color="@color/home_glass_reflection" />
+                <item android:offset="0.42" android:color="?attr/c_home_glass_reflection" />
                 <item android:offset="1" android:color="#00FFFFFF" />
             </gradient>
         </aapt:attr>
@@ -52,17 +52,17 @@
         android:strokeWidth="1.7">
         <aapt:attr name="android:fillColor">
             <gradient android:startX="382" android:startY="111" android:endX="160" android:endY="475">
-                <item android:offset="0" android:color="@color/home_glass_pink_tip" />
-                <item android:offset="0.47" android:color="@color/home_glass_pink_body" />
-                <item android:offset="0.78" android:color="@color/home_glass_pink_core" />
-                <item android:offset="1" android:color="@color/home_glass_pink_tip" />
+                <item android:offset="0" android:color="?attr/c_home_glass_pink_tip" />
+                <item android:offset="0.47" android:color="?attr/c_home_glass_pink_body" />
+                <item android:offset="0.78" android:color="?attr/c_home_glass_pink_core" />
+                <item android:offset="1" android:color="?attr/c_home_glass_pink_tip" />
             </gradient>
         </aapt:attr>
         <aapt:attr name="android:strokeColor">
             <gradient android:startX="347" android:startY="68" android:endX="156" android:endY="469">
-                <item android:offset="0" android:color="@color/home_glass_pink_rim" />
-                <item android:offset="0.58" android:color="@color/home_glass_rim_bright" />
-                <item android:offset="1" android:color="@color/home_glass_pink_rim" />
+                <item android:offset="0" android:color="?attr/c_home_glass_pink_rim" />
+                <item android:offset="0.58" android:color="?attr/c_home_glass_rim_bright" />
+                <item android:offset="1" android:color="?attr/c_home_glass_pink_rim" />
             </gradient>
         </aapt:attr>
     </path>
@@ -73,7 +73,7 @@
         <aapt:attr name="android:strokeColor">
             <gradient android:startX="299" android:startY="214" android:endX="143" android:endY="401">
                 <item android:offset="0" android:color="#00FFFFFF" />
-                <item android:offset="0.50" android:color="@color/home_glass_reflection" />
+                <item android:offset="0.50" android:color="?attr/c_home_glass_reflection" />
                 <item android:offset="1" android:color="#00FFFFFF" />
             </gradient>
         </aapt:attr>
@@ -85,15 +85,15 @@
         android:strokeWidth="1.8">
         <aapt:attr name="android:fillColor">
             <gradient android:startX="29" android:startY="449" android:endX="286" android:endY="683">
-                <item android:offset="0" android:color="@color/home_glass_pearl_tip" />
-                <item android:offset="0.49" android:color="@color/home_glass_pearl_body" />
-                <item android:offset="1" android:color="@color/home_glass_pearl_tip" />
+                <item android:offset="0" android:color="?attr/c_home_glass_pearl_tip" />
+                <item android:offset="0.49" android:color="?attr/c_home_glass_pearl_body" />
+                <item android:offset="1" android:color="?attr/c_home_glass_pearl_tip" />
             </gradient>
         </aapt:attr>
         <aapt:attr name="android:strokeColor">
             <gradient android:startX="48" android:startY="441" android:endX="274" android:endY="693"
-                android:startColor="@color/home_glass_rim_bright"
-                android:endColor="@color/home_glass_pink_rim" />
+                android:startColor="?attr/c_home_glass_rim_bright"
+                android:endColor="?attr/c_home_glass_pink_rim" />
         </aapt:attr>
     </path>
     <path
@@ -103,7 +103,7 @@
         <aapt:attr name="android:strokeColor">
             <gradient android:startX="0" android:startY="448" android:endX="263" android:endY="588">
                 <item android:offset="0" android:color="#00FFFFFF" />
-                <item android:offset="0.45" android:color="@color/home_glass_reflection" />
+                <item android:offset="0.45" android:color="?attr/c_home_glass_reflection" />
                 <item android:offset="1" android:color="#00FFFFFF" />
             </gradient>
         </aapt:attr>
@@ -115,16 +115,16 @@
         android:strokeWidth="1.9">
         <aapt:attr name="android:fillColor">
             <gradient android:startX="363" android:startY="537" android:endX="191" android:endY="809">
-                <item android:offset="0" android:color="@color/home_glass_blue_tip" />
-                <item android:offset="0.57" android:color="@color/home_glass_blue_body" />
-                <item android:offset="1" android:color="@color/home_glass_blue_core" />
+                <item android:offset="0" android:color="?attr/c_home_glass_blue_tip" />
+                <item android:offset="0.57" android:color="?attr/c_home_glass_blue_body" />
+                <item android:offset="1" android:color="?attr/c_home_glass_blue_core" />
             </gradient>
         </aapt:attr>
         <aapt:attr name="android:strokeColor">
             <gradient android:startX="373" android:startY="531" android:endX="127" android:endY="782">
-                <item android:offset="0" android:color="@color/home_glass_blue_rim" />
-                <item android:offset="0.56" android:color="@color/home_glass_rim_bright" />
-                <item android:offset="1" android:color="@color/home_glass_blue_rim" />
+                <item android:offset="0" android:color="?attr/c_home_glass_blue_rim" />
+                <item android:offset="0.56" android:color="?attr/c_home_glass_rim_bright" />
+                <item android:offset="1" android:color="?attr/c_home_glass_blue_rim" />
             </gradient>
         </aapt:attr>
     </path>
@@ -135,7 +135,7 @@
         <aapt:attr name="android:strokeColor">
             <gradient android:startX="325" android:startY="592" android:endX="124" android:endY="768">
                 <item android:offset="0" android:color="#00FFFFFF" />
-                <item android:offset="0.54" android:color="@color/home_glass_reflection" />
+                <item android:offset="0.54" android:color="?attr/c_home_glass_reflection" />
                 <item android:offset="1" android:color="#00FFFFFF" />
             </gradient>
         </aapt:attr>

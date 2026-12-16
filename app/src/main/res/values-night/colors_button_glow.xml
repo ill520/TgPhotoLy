@@ -1,9 +1,16 @@
 <resources>
-    <color name="button_halo_cool">#A83FCBFF</color>
-    <color name="button_halo_warm">#ACFF80BA</color>
-    <color name="button_glass_light">#85EBFAFF</color>
-    <color name="button_glass_rim">#8CE8FAFF</color>
-    <color name="button_secondary_cool">#233B51</color>
-    <color name="button_secondary_warm">#392E45</color>
-    <color name="button_secondary_edge">#58798D</color>
+    <color name="pal_button_halo_cool">#663FA6D6</color>
+    <color name="pal_button_halo_warm">#66B66F90</color>
+    <color name="pal_button_glass_light">#40EBFAFF</color>
+    <color name="pal_button_glass_rim">#66E8FAFF</color>
+    <color name="pal_button_secondary_cool">#1B2E42</color>
+    <color name="pal_button_secondary_warm">#2C2438</color>
+    <color name="pal_button_secondary_edge">#46657A</color>
+    <!-- 深色模式主按钮：同样蓝到粉，但亮度降一档，夜里不刺眼。 -->
+    <color name="pal_button_glow_blue">#3A9FCB</color>
+    <color name="pal_button_glow_aqua">#9DB9CC</color>
+    <color name="pal_button_glow_lilac">#C68BA0</color>
+    <color name="pal_button_glow_rose">#C27891</color>
+    <color name="pal_button_glow_blush">#B7A6B3</color>
+    <color name="pal_button_glow_orchid">#4F97B8</color>
 </resources>

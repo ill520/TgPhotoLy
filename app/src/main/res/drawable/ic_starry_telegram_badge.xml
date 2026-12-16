@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 星空主题：转发卡片左侧的 Telegram 蓝圆形图标（白色纸飞机）。 -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="oval">
+            <solid android:color="@color/starry_telegram" />
+            <size android:width="40dp" android:height="40dp" />
+        </shape>
+    </item>
+    <item android:width="20dp" android:height="20dp" android:gravity="center" android:left="2dp" android:drawable="@drawable/ic_starry_send" />
+</layer-list>

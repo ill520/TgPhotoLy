@@ -41,12 +41,11 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.SwitchCompat
 import androidx.core.content.ContextCompat
-import androidx.core.view.GravityCompat
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.doOnNextLayout
 import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
-import androidx.drawerlayout.widget.DrawerLayout
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import java.text.NumberFormat
@@ -61,18 +60,19 @@ internal class SyncSettingsDraft : ViewModel() {
 }
 
 class MainActivity : AppCompatActivity() {
-    private enum class Page(val root: Int, val drawerItem: Int? = null, val parent: Page? = null) {
-        HOME(R.id.homeScreen),
-        OVERVIEW(R.id.overviewScreen, R.id.navOverview),
+    // 底部导航三个入口：主页、记录、设置。其余页面挂在它们下面，页眉显示「返回」。
+    private enum class Page(val root: Int, val tab: Int? = null, val parent: Page? = null) {
+        HOME(R.id.homeScreen, R.id.navHome),
+        OVERVIEW(R.id.overviewScreen, parent = HOME),
         RECORDS(R.id.recordsScreen, R.id.navRecords),
         SETTINGS(R.id.settingsScreen, R.id.navSettings),
         BOT_TOKEN(R.id.botTokenScreen, parent = SETTINGS),
         ADVANCED(R.id.advancedSettingsScreen, parent = SETTINGS),
         PERMISSIONS(R.id.permissionsScreen, parent = ADVANCED),
-        GUIDES(R.id.guidesLandingScreen, R.id.navHelp),
+        GUIDES(R.id.guidesLandingScreen, parent = SETTINGS),
         HELP(R.id.helpScreen, parent = GUIDES),
         DEV_GUIDE(R.id.developerGuideScreen, parent = GUIDES),
-        DISCLAIMER(R.id.disclaimerScreen, R.id.navDisclaimer)
+        DISCLAIMER(R.id.disclaimerScreen, parent = SETTINGS)
     }
 
     private data class PageVisit(
@@ -107,7 +107,6 @@ class MainActivity : AppCompatActivity() {
         val uploaded: Int, val skipped: Int, val failed: Int, val filtered: Int, val historyTotal: Int
     )
 
-    private lateinit var drawer: DrawerLayout
     private lateinit var etToken: EditText
     private lateinit var etHistoryToken: EditText
     private lateinit var btnSaveHistoryToken: Button
@@ -128,6 +127,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var homeSyncContent: RealtimePhotoSourceControls
     private var recordingAccessReminded = false
     private var shownWarningReasons: List<Int>? = null
+    private lateinit var setupChecklist: SetupChecklist
+    private var onboarding = Onboarding.State.NEW
+    private var setupSeenIncomplete = false
     private lateinit var overviewBackgroundStatus: TextView
     private lateinit var overviewBackgroundDetails: TextView
     private lateinit var homeSyncIndicator: SyncStatusIndicator
@@ -225,24 +227,26 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    // 欢迎页显示时按返回键：等同于「开始设置」，不会把人困在欢迎页。
+    private val welcomeBack = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() = closeWelcome(Onboarding.State.CHECKLIST)
+    }
+
     private val backNavigation = object : OnBackPressedCallback(false) {
-        override fun handleOnBackPressed() {
-            if (drawer.isDrawerVisible(GravityCompat.START)) drawer.closeDrawer(GravityCompat.START)
-            else navigateUp()
-        }
+        override fun handleOnBackPressed() = navigateUp()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        Appearance.applyTheme(this)
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
         GlassWindowHelper.enableEdgeToEdge(this)
         bindViews()
         GlassWindowHelper.applyMainInsets(
-            drawer,
+            findViewById(R.id.mainContentRoot),
             findViewById(R.id.mainHeaderContainer),
             findViewById(R.id.mainPageContainer),
-            findViewById(R.id.btnOpenDrawer),
-            findViewById(R.id.drawerContentInner)
+            findViewById(R.id.mainBottomNav)
         )
         draft = ViewModelProvider(this)[SyncSettingsDraft::class.java]
         savedToken = ForwardingRoutes.botToken(this)
@@ -277,6 +281,8 @@ class MainActivity : AppCompatActivity() {
             refreshUi()
         }
         bindActions()
+        setupOnboarding()
+        StarryDecor.decorateHome(this)
         bindContactActions(savedInstanceState?.getBoolean("contactsExpanded") == true)
         SyncContinuity.ensureSyncNotificationChannel(this)
         waitingForPermission = savedInstanceState?.getBoolean("permissionPending") ?: false
@@ -296,7 +302,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun bindViews() {
-        drawer = findViewById(R.id.mainDrawer)
         etToken = findViewById(R.id.etToken)
         etHistoryToken = findViewById(R.id.etHistoryToken)
         btnSaveHistoryToken = findViewById(R.id.btnSaveHistoryToken)
@@ -401,10 +406,7 @@ class MainActivity : AppCompatActivity() {
             } else openForwardingSettings()
         }
         for (id in listOf(R.id.btnBackgroundHealth, R.id.btnOverviewBackgroundHealth, R.id.btnHomeWarningSettings)) {
-            findViewById<View>(id).setOnClickListener {
-                hideKeyboard()
-                startActivity(Intent(this, BackgroundHealthActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP))
-            }
+            findViewById<View>(id).setOnClickListener { openBackgroundHealth() }
         }
         bindHomeWarningActions()
         findViewById<View>(R.id.btnRealtimeSettings).setOnClickListener {
@@ -439,10 +441,11 @@ class MainActivity : AppCompatActivity() {
             Build.MANUFACTURER.equals("xiaomi", ignoreCase = true) ||
                 Build.BRAND.equals("redmi", ignoreCase = true) || Build.BRAND.equals("poco", ignoreCase = true)
         for (page in Page.entries) {
-            page.drawerItem?.let { id ->
-                findViewById<View>(id).setOnClickListener { showPage(page) }
-            }
+            page.tab?.let { id -> findViewById<View>(id).setOnClickListener { selectTab(page) } }
         }
+        findViewById<View>(R.id.navOverview).setOnClickListener { showPage(Page.OVERVIEW) }
+        findViewById<View>(R.id.navHelp).setOnClickListener { showPage(Page.GUIDES) }
+        findViewById<View>(R.id.navDisclaimer).setOnClickListener { showPage(Page.DISCLAIMER) }
         findViewById<View>(R.id.btnNavigateUp).setOnClickListener { onBackPressedDispatcher.onBackPressed() }
         findViewById<View>(R.id.btnFailureRecords).setOnClickListener { openHistoryRecords(failures = true) }
         findViewById<View>(R.id.btnHistoryRecords).setOnClickListener {
@@ -481,6 +484,9 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.btnAdvancedLargeFile).setOnClickListener {
             AdvancedToolsGate.open(this) { startActivity(LargeFileActivity.intent(this)) }
         }
+        findViewById<View>(R.id.btnAdvancedSecondRoute).setOnClickListener {
+            AdvancedToolsGate.open(this) { startActivity(SecondRouteActivity.intent(this)) }
+        }
         findViewById<View>(R.id.btnLockAdvanced).setOnClickListener {
             AdvancedToolsGate.lock()
             previousPages.removeAll { it.page == Page.ADVANCED || it.page == Page.PERMISSIONS }
@@ -491,6 +497,7 @@ class MainActivity : AppCompatActivity() {
         }
         findViewById<View>(R.id.btnAdvancedPermissions).setOnClickListener { showPage(Page.PERMISSIONS) }
         findViewById<View>(R.id.btnUserGuide).setOnClickListener { openTokenGuide() }
+        findViewById<View>(R.id.btnReopenSetup).setOnClickListener { reopenSetupChecklist() }
         findViewById<View>(R.id.btnDeveloperGuide).setOnClickListener { showPage(Page.DEV_GUIDE) }
         for (id in listOf(R.id.btnOverviewPermissions, R.id.btnMediaPermissions)) {
             findViewById<View>(id).setOnClickListener { openMediaSettings() }
@@ -510,12 +517,11 @@ class MainActivity : AppCompatActivity() {
             saveSettings(realtimeOnly = false)
             true
         }
-        drawer.setScrimColor(ContextCompat.getColor(this, R.color.app_drawer_scrim))
-        drawer.setDrawerTitle(GravityCompat.START, getString(R.string.drawer_open_menu))
         val appearance = Appearance.current(this)
         val nextAppearance = appearance.next
-        findViewById<ImageButton>(R.id.btnCycleTheme).apply {
-            setImageResource(appearance.icon)
+        findViewById<Button>(R.id.btnCycleTheme).apply {
+            text = getString(R.string.settings_appearance_row, getString(appearance.label))
+            setCompoundDrawablesRelativeWithIntrinsicBounds(appearance.icon, 0, R.drawable.ic_row_chevron, 0)
             contentDescription = getString(
                 R.string.theme_switch_description,
                 getString(appearance.label),
@@ -526,96 +532,20 @@ class MainActivity : AppCompatActivity() {
                 nextAppearance.select(this@MainActivity)
             }
         }
-        val drawerGlass = findViewById<FrostedGlassLayout>(R.id.drawerNavigation)
-        drawerGlass.bindLiveBackdrop(findViewById(R.id.mainContentRoot))
-        val menuButton = findViewById<View>(R.id.btnOpenDrawer)
-        val fabSlideShiftPx = 6f * resources.displayMetrics.density
-        var lastSlideOffset = 0f
-        var openingDrawer = false
-
-        fun showMenuButtonImmediately() {
-            menuButton.isVisible = true
-            menuButton.alpha = 1f
-            menuButton.translationY = 0f
-        }
-
-        fun hideMenuButtonImmediately() {
-            menuButton.isVisible = false
-            menuButton.alpha = 0f
-            menuButton.translationY = fabSlideShiftPx
-        }
-
-        menuButton.setOnClickListener {
-            GlassWindowHelper.tapFeedback(it)
-            if (currentPage != Page.HOME) {
-                if (!historyForwardingForm.isSaving) goHome()
-                return@setOnClickListener
-            }
-            hideKeyboard()
-            showToken(false)
-            openingDrawer = true
-            hideMenuButtonImmediately()
-            drawerGlass.invalidateLiveBackdrop()
-            drawer.openDrawer(GravityCompat.START)
-        }
-        findViewById<View>(R.id.btnCloseDrawer).setOnClickListener {
-            openingDrawer = false
-            drawer.closeDrawer(GravityCompat.START)
-        }
         val appVersion = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
         findViewById<TextView>(R.id.drawerVersion).text = getString(R.string.drawer_version, appVersion)
-        drawer.addDrawerListener(object : DrawerLayout.SimpleDrawerListener() {
-            override fun onDrawerStateChanged(newState: Int) {
-                if (newState == DrawerLayout.STATE_DRAGGING) {
-                    drawerGlass.invalidateLiveBackdrop()
-                }
-            }
+    }
 
-            override fun onDrawerSlide(drawerView: View, slideOffset: Float) {
-                val closing = slideOffset < lastSlideOffset
-                if (slideOffset > lastSlideOffset) {
-                    openingDrawer = true
-                } else if (closing) {
-                    openingDrawer = false
-                }
-                lastSlideOffset = slideOffset
-                backNavigation.isEnabled = slideOffset > 0f || currentPage != Page.HOME
-                if (closing || (!openingDrawer && slideOffset < 1f)) {
-                    // 侧栏开始关闭即立刻浮现，在 1.0 -> 0.75 的前 25% 行程内迅速恢复满不透明（无闪烁、几乎瞬时重现）
-                    val progress = ((1f - slideOffset) / 0.25f).coerceIn(0f, 1f)
-                    if (progress > 0f) {
-                        menuButton.isVisible = true
-                        menuButton.alpha = progress
-                        menuButton.translationY = fabSlideShiftPx * (1f - progress)
-                    } else {
-                        hideMenuButtonImmediately()
-                    }
-                } else if (slideOffset > 0.12f || openingDrawer) {
-                    hideMenuButtonImmediately()
-                } else {
-                    val progress = (1f - slideOffset / 0.12f).coerceIn(0f, 1f)
-                    menuButton.isVisible = progress > 0f
-                    menuButton.alpha = progress
-                    menuButton.translationY = fabSlideShiftPx * (1f - progress)
-                }
-                drawerGlass.invalidate()
-            }
-
-            override fun onDrawerOpened(drawerView: View) {
-                openingDrawer = false
-                lastSlideOffset = 1f
-                hideMenuButtonImmediately()
-                backNavigation.isEnabled = true
-                drawerGlass.invalidateLiveBackdrop()
-            }
-
-            override fun onDrawerClosed(drawerView: View) {
-                openingDrawer = false
-                lastSlideOffset = 0f
-                showMenuButtonImmediately()
-                backNavigation.isEnabled = currentPage != Page.HOME
-            }
-        })
+    /** 点底部导航：切到该入口的首页；已在该首页时滚回顶部。 */
+    private fun selectTab(page: Page) {
+        if (historyForwardingForm.isSaving) return
+        if (currentPage == page) {
+            (findViewById<View>(page.root) as? ScrollView)?.smoothScrollTo(0, 0)
+            return
+        }
+        hideKeyboard()
+        previousPages.clear()
+        renderPage(PageVisit(page), scanOverview = false)
     }
 
     private fun openForwardingSettings() {
@@ -684,7 +614,7 @@ class MainActivity : AppCompatActivity() {
             render(expand)
             if (expand) {
                 contacts.doOnNextLayout { links ->
-                    if (toggle.isActivated && links.isShown && drawer.isDrawerOpen(GravityCompat.START)) {
+                    if (toggle.isActivated && links.isShown) {
                         links.requestRectangleOnScreen(Rect(0, 0, links.width, links.height))
                     }
                 }
@@ -771,7 +701,7 @@ class MainActivity : AppCompatActivity() {
             hideKeyboard()
         }
         if (page != Page.OVERVIEW) showHistoryToken(false)
-        val drawerPage = generateSequence(page) { it.parent }.last()
+        val tabPage = generateSequence(page) { it.parent }.last()
         for (target in Page.entries) {
             val view = findViewById<View>(target.root)
             val show = page == target
@@ -790,22 +720,18 @@ class MainActivity : AppCompatActivity() {
                 view.alpha = 1f
                 view.translationY = 0f
             }
-            target.drawerItem?.let { findViewById<View>(it).isSelected = target == drawerPage }
+            target.tab?.let { findViewById<View>(it).isSelected = target == tabPage }
         }
         currentVisit = visit
         if (page == Page.BOT_TOKEN) renderTokenFeedback()
         if (page == Page.SETTINGS) renderSettingsTokenStatus()
         if (page == Page.OVERVIEW) renderTokenFeedback(realtimeOnly = false)
-        findViewById<View>(R.id.tvHomeHeading).isVisible = page == Page.HOME
-        findViewById<View>(R.id.subpageHeader).isVisible = page != Page.HOME
-        findViewById<View>(R.id.btnOpenDrawer).contentDescription =
-            getString(if (page == Page.HOME) R.string.drawer_open_menu else R.string.nav_return_home)
-        drawer.closeDrawer(GravityCompat.START)
-        drawer.setDrawerLockMode(
-            if (page == Page.HOME) DrawerLayout.LOCK_MODE_UNLOCKED else DrawerLayout.LOCK_MODE_LOCKED_CLOSED,
-            GravityCompat.START
-        )
-        backNavigation.isEnabled = page != Page.HOME || drawer.isDrawerVisible(GravityCompat.START)
+        findViewById<View>(R.id.tvHomeHeading).isVisible =
+            page == Page.HOME && resources.getBoolean(R.bool.ui_show_home_heading)
+        // 下级页面显示「返回」；从别处的链接跳到「记录」「设置」时也显示，方便原路返回。点底部导航进入的首页不显示。
+        findViewById<View>(R.id.subpageHeader).isVisible =
+            page != Page.HOME && (page.parent != null || previousPages.isNotEmpty())
+        backNavigation.isEnabled = page != Page.HOME
         if (page == Page.HOME) {
             homeSyncContent.reload()
         }
@@ -984,26 +910,26 @@ class MainActivity : AppCompatActivity() {
         startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
     }
 
+    // 主页只代表窗口 1：后台会话可能仅为第二转发方向运行，此时主页仍视为「未开启」。
     private fun homePhotosRunning(): Boolean = SyncService.snapshot.let {
-        it.running && it.mode != SyncMode.HISTORY_ONLY
+        it.running && it.mode != SyncMode.HISTORY_ONLY && RealtimeSyncSettings.load(this).enabled
     }
 
     private fun modeAlreadyRunning(realtime: Boolean): Boolean = SyncService.snapshot.let {
-        it.running && if (realtime) it.mode != SyncMode.HISTORY_ONLY else it.mode != SyncMode.REALTIME_ONLY
+        if (realtime) homePhotosRunning() else it.running && it.mode != SyncMode.REALTIME_ONLY
     }
 
-    private fun hasSelectedPhotos() = LiveRouteSlot.entries.any {
-        LiveForwardRoutes.photoSources(this, it).isNotEmpty()
-    }
+    // 窗口 2（第二转发方向）是高级隐藏功能，主页只看窗口 1 是否选了来源。
+    private fun hasSelectedPhotos() = LiveForwardRoutes.photoSources(this, LiveRouteSlot.FIRST).isNotEmpty()
 
     private fun requestHomeStart() {
         if (!checkRealtimeTargetDrafts()) return
         val photo = LiveForwardRoutes.photoRoutes(this)
-        val missing = photo.unverifiedSlots.sortedBy { it.ordinal }
-        if (missing.isNotEmpty() && photo.hasConfiguredRoute) {
-            val slots = missing.joinToString("、") { (it.ordinal + 1).toString() }
+        // 窗口 2 的未核验状态不在主页提示（它是高级隐藏功能）。
+        val missing = photo.unverifiedSlots.filter { it == LiveRouteSlot.FIRST }
+        if (missing.isNotEmpty() && photo.hasFirstRoute) {
             AlertDialog.Builder(this).setTitle(R.string.home_partial_routes_title)
-                .setMessage(getString(R.string.home_partial_routes_message, slots))
+                .setMessage(R.string.home_partial_routes_message)
                 .setNegativeButton(R.string.start_guard_go_settings) { _, _ -> openRealtimeTargetSettings() }
                 .setPositiveButton(R.string.home_partial_routes_start) { _, _ -> startHomeSelection() }.show()
         } else startHomeSelection()
@@ -1049,8 +975,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun toggleRealtimeSync() {
         if (waitingForPermission) return
-        val state = SyncService.snapshot
-        if (!state.running || state.mode == SyncMode.HISTORY_ONLY) {
+        if (!homePhotosRunning()) {
             validateAndRequestPermissions(realtimeOnly = true)
             return
         }
@@ -1392,6 +1317,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun refreshUi() {
+        renderSetupChecklist()
         val state = SyncService.snapshot
         if (currentPage == Page.RECORDS) recordScreen.renderRealtimeQueue(state)
         val editable = !state.running && !waitingForPermission
@@ -1514,8 +1440,10 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
-        fun display(value: HomeSessionCounts.Totals) = sessionCounts.updateText(getString(R.string.home_session_counts,
-                numberFormat.format(value.photos), numberFormat.format(value.videos)))
+        fun display(value: HomeSessionCounts.Totals) {
+            val text = getString(R.string.home_session_counts, numberFormat.format(value.photos), numberFormat.format(value.videos))
+            if (sessionCounts.text.toString() != text) sessionCounts.text = StarryDecor.highlightNumbers(this, text)
+        }
         display(homeTotals.totals)
         if (running && nextCountRead == Long.MAX_VALUE) nextCountRead = 0
         if (!countingHomeSession && SystemClock.elapsedRealtime() >= nextCountRead) {
@@ -1593,8 +1521,7 @@ class MainActivity : AppCompatActivity() {
         shownWarningReasons = reasons
         backgroundAccess = access
         val warning = reasons.isNotEmpty()
-        findViewById<View>(R.id.homeBackgroundWarning).isVisible = warning
-        findViewById<View>(R.id.homeBackgroundAccessCard).isVisible = !warning
+        applyHomeCards()
         if (warning) {
             val limited = access.backgroundRestricted == true || R.string.home_warning_media in reasons
             val heading = if (limited) R.string.home_warning_title else R.string.home_warning_notifications_title
@@ -1621,6 +1548,125 @@ class MainActivity : AppCompatActivity() {
         overviewBackgroundStatus.updateText(getString(title))
         overviewBackgroundDetails.isVisible = details.isNotEmpty()
         overviewBackgroundDetails.updateText(details.joinToString(" · ") { getString(it) })
+    }
+
+    private fun setupOnboarding() {
+        setupChecklist = SetupChecklist(
+            findViewById(R.id.homeSetupChecklist),
+            onSkip = ::dismissSetupChecklist,
+            actions = listOf(
+                { showPage(Page.BOT_TOKEN) },
+                { openRealtimeTargetSettings() },
+                { openBackgroundHealth() },
+                { if (!homePhotosRunning()) requestHomeStart() }
+            )
+        )
+        val welcome = findViewById<View>(R.id.onboardingWelcome)
+        ViewCompat.setOnApplyWindowInsetsListener(welcome) { view, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            val gutter = GlassWindowHelper.readableGutter(resources, R.dimen.ui_content_max_width, bars.left + bars.right)
+            view.setPadding(bars.left + gutter, bars.top, bars.right + gutter, bars.bottom)
+            insets
+        }
+        findViewById<View>(R.id.btnWelcomeStart).setOnClickListener {
+            GlassWindowHelper.tapFeedback(it)
+            closeWelcome(Onboarding.State.CHECKLIST)
+        }
+        findViewById<View>(R.id.btnWelcomeSkip).setOnClickListener {
+            GlassWindowHelper.tapFeedback(it)
+            closeWelcome(Onboarding.State.SKIPPED)
+        }
+        onBackPressedDispatcher.addCallback(this, welcomeBack)
+        onboarding = Onboarding.state(this)
+        if (onboarding == Onboarding.State.NEW && ForwardingRoutes.botToken(this).isNotEmpty()) {
+            // 老用户升级：填过令牌的不再弹欢迎页；接收目标也设好了就直接算完成。
+            onboarding = if (setupProgress().target) Onboarding.State.DONE else Onboarding.State.CHECKLIST
+            Onboarding.set(this, onboarding)
+        }
+        showWelcome(onboarding == Onboarding.State.NEW)
+        applyHomeCards()
+    }
+
+    private fun showWelcome(show: Boolean) {
+        findViewById<View>(R.id.onboardingWelcome).isVisible = show
+        val behind = if (show) View.INVISIBLE else View.VISIBLE
+        findViewById<View>(R.id.mainHeaderContainer).visibility = behind
+        findViewById<View>(R.id.mainPageContainer).visibility = behind
+        findViewById<View>(R.id.mainBottomNav).visibility = behind
+        welcomeBack.isEnabled = show
+    }
+
+    private fun closeWelcome(next: Onboarding.State) {
+        onboarding = next
+        Onboarding.set(this, next)
+        showWelcome(false)
+        renderPage(currentVisit, scanOverview = false)
+        applyHomeCards()
+        refreshUi()
+    }
+
+    private fun dismissSetupChecklist() {
+        val finished = setupProgress().allDone
+        onboarding = if (finished) Onboarding.State.DONE else Onboarding.State.SKIPPED
+        Onboarding.set(this, onboarding)
+        applyHomeCards()
+        if (!finished) toast(R.string.setup_skip_done)
+    }
+
+    private fun reopenSetupChecklist() {
+        onboarding = Onboarding.State.CHECKLIST
+        Onboarding.set(this, onboarding)
+        setupSeenIncomplete = false
+        goHome()
+        applyHomeCards()
+        refreshUi()
+        toast(R.string.guide_setup_reopened)
+    }
+
+    private fun openBackgroundHealth() {
+        hideKeyboard()
+        startActivity(Intent(this, BackgroundHealthActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP))
+    }
+
+    private fun setupProgress(): SetupProgress {
+        val photo = runCatching { LiveForwardRoutes.photoRoutes(this) }.getOrNull()
+        val access = backgroundAccess
+        return SetupProgress(
+            token = ForwardingRoutes.botToken(this).isNotEmpty(),
+            target = photo != null && photo.hasFirstRoute &&
+                LiveRouteSlot.FIRST !in photo.unverifiedSlots,
+            access = access != null && access.fullMedia && access.backgroundRestricted != true &&
+                access.notificationStatus == SyncContinuity.NotificationStatus.READY,
+            running = homePhotosRunning()
+        )
+    }
+
+    /** 清单全部打勾时自动收起；如果是重新打开时就已全部完成，则保留到用户点「收起」。 */
+    private fun renderSetupChecklist() {
+        if (onboarding != Onboarding.State.CHECKLIST) return
+        val progress = setupProgress()
+        if (!progress.allDone) {
+            setupSeenIncomplete = true
+        } else if (setupSeenIncomplete) {
+            onboarding = Onboarding.State.DONE
+            Onboarding.set(this, onboarding)
+            applyHomeCards()
+            toast(R.string.setup_all_done)
+            return
+        }
+        findViewById<Button>(R.id.btnSetupSkip).setText(
+            if (progress.allDone) R.string.setup_collapse else R.string.setup_skip
+        )
+        setupChecklist.render(progress)
+    }
+
+    /** 主页顶部只放一张卡：新手清单优先，其次是后台警告，最后是后台状态。 */
+    private fun applyHomeCards() {
+        val checklist = onboarding == Onboarding.State.CHECKLIST
+        val warning = !shownWarningReasons.isNullOrEmpty()
+        findViewById<View>(R.id.homeSetupChecklist).isVisible = checklist
+        findViewById<View>(R.id.homeBackgroundWarning).isVisible = warning && !checklist
+        findViewById<View>(R.id.homeBackgroundAccessCard).isVisible = !warning && !checklist
     }
 
     private fun backgroundWarningReasons(access: BackgroundAccessState): List<Int> = buildList {
@@ -1777,7 +1823,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun toast(message: Int) = Toast.makeText(this, message, Toast.LENGTH_LONG).show()
 
-    // 设置 → 应用图标：在经典与盾牌之间切换桌面启动图标。
+    // 设置 → 应用图标：在默认与盾牌之间切换桌面启动图标。
     private fun chooseAppIcon() {
         val styles = listOf(
             LauncherIconStyle.CLASSIC to getString(R.string.app_icon_classic),

@@ -40,6 +40,7 @@ internal class LargeFileActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        Appearance.applyTheme(this)
         super.onCreate(savedInstanceState)
         if (!AdvancedToolsGate.enabled) {
             finish()

@@ -29,7 +29,9 @@
     <string name="sync_log_title">同步日志</string>
     <string name="sync_log_loading">正在读取同步日志…</string>
     <string name="sync_log_error">无法读取同步日志，请刷新。</string>
-    <string name="sync_log_empty">没有符合筛选条件的同步记录。</string>
+    <string name="sync_log_empty">这个筛选条件下没有记录。点「全部」可查看所有记录。</string>
+    <!-- 记录页完全没有记录时（新用户第一次打开）：说明为什么是空的、怎么开始。 -->
+    <string name="sync_log_none_yet">还没有同步记录。在主页开启「实时同步」或「补传以前的照片」后，发送结果会列在这里。</string>
     <string name="sync_log_page">第 %1$d–%2$d 条</string>
     <string name="sync_log_succeeded">成功</string>
     <string name="sync_log_failed">失败</string>

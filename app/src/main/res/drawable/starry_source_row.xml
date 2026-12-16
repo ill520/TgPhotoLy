@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 星空主题的整行来源卡（录音）。 已勾选：外圈淡蓝光晕 + 亮蓝细边 + 青色对勾角标；未勾选：暗蓝底 + 空心圆圈。 -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="@color/starry_tile_pressed">
+    <item>
+        <selector>
+            <item android:state_enabled="false">
+                <layer-list>
+                    <item android:left="2dp" android:top="2dp" android:right="2dp" android:bottom="2dp">
+                        <shape>
+                            <solid android:color="@color/starry_tile_off_fill" />
+                            <stroke android:width="1dp" android:color="@color/starry_tile_off_stroke" />
+                            <corners android:radius="18dp" />
+                        </shape>
+                    </item>
+                </layer-list>
+            </item>
+            <item android:state_checked="true">
+                <layer-list>
+                    <item>
+                        <shape>
+                            <solid android:color="@android:color/transparent" />
+                            <stroke android:width="3dp" android:color="@color/starry_tile_on_halo" />
+                            <corners android:radius="20dp" />
+                        </shape>
+                    </item>
+                    <item android:left="2dp" android:top="2dp" android:right="2dp" android:bottom="2dp">
+                        <shape>
+                            <solid android:color="@color/starry_tile_on_fill" />
+                            <stroke android:width="1.5dp" android:color="@color/starry_tile_on_stroke" />
+                            <corners android:radius="18dp" />
+                        </shape>
+                    </item>
+                    <item android:width="20dp" android:height="20dp" android:gravity="center_vertical|end" android:right="16dp" android:drawable="@drawable/starry_badge_on" />
+                </layer-list>
+            </item>
+            <item>
+                <layer-list>
+                    <item android:left="2dp" android:top="2dp" android:right="2dp" android:bottom="2dp">
+                        <shape>
+                            <solid android:color="@color/starry_tile_off_fill" />
+                            <stroke android:width="1dp" android:color="@color/starry_tile_off_stroke" />
+                            <corners android:radius="18dp" />
+                        </shape>
+                    </item>
+                    <item android:width="20dp" android:height="20dp" android:gravity="center_vertical|end" android:right="16dp" android:drawable="@drawable/starry_badge_off" />
+                </layer-list>
+            </item>
+        </selector>
+    </item>
+    <item android:id="@android:id/mask">
+        <shape>
+            <solid android:color="@android:color/white" />
+            <corners android:radius="18dp" />
+        </shape>
+    </item>
+</ripple>

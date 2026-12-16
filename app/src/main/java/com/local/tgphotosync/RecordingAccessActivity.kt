@@ -63,6 +63,7 @@ internal class RecordingAccessActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        Appearance.applyTheme(this)
         super.onCreate(savedInstanceState)
         slot = intent.getStringExtra(EXTRA_SLOT)?.let { name -> LiveRouteSlot.entries.firstOrNull { it.name == name } }
             ?: LiveRouteSlot.FIRST

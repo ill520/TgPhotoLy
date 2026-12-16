@@ -28,7 +28,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="@dimen/ui_space_12"
-            android:shadowColor="@color/title_shadow_color"
+            android:shadowColor="?attr/c_title_shadow_color"
             android:shadowDx="0"
             android:shadowDy="1"
             android:shadowRadius="8"
@@ -70,7 +70,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="1dp"
                 android:layout_marginVertical="@dimen/ui_space_12"
-                android:background="@color/app_line"
+                android:background="?attr/c_app_line"
                 android:importantForAccessibility="no" />
 
             <LinearLayout
@@ -99,7 +99,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="1dp"
                     android:layout_marginVertical="@dimen/ui_space_12"
-                    android:background="@color/app_line"
+                    android:background="?attr/c_app_line"
                     android:importantForAccessibility="no" />
             </LinearLayout>
 

@@ -20,10 +20,13 @@ private fun incomplete(): Nothing =
 private fun corrupt(reason: String): Nothing =
     throw MediaFailure("$reason，请在相册中检查原件能否正常打开。", "skip", code = "MEDIA-CORRUPT")
 
-/** 只读本次要发送的字节。相册索引大小可能与系统实际提供的附件不同。 */
-internal fun checkGalleryIntegrity(staged: File, item: MediaItem, checkActive: () -> Unit) {
+/**
+ * 只读本次要发送的字节。相册索引大小可能与系统实际提供的附件不同。
+ * 返回 true 表示已核对到文件结尾（确认写完）；false 表示格式无法核对结尾，只做了能做的检查。
+ */
+internal fun checkGalleryIntegrity(staged: File, item: MediaItem, checkActive: () -> Unit): Boolean {
     checkActive()
-    try {
+    val verified = try {
         RandomAccessFile(staged, "r").use { input ->
             val size = input.length()
             if (size == 0L) incomplete()
@@ -33,6 +36,7 @@ internal fun checkGalleryIntegrity(staged: File, item: MediaItem, checkActive: (
                 input.checkImage(staged, size, header, ext, checkActive)
             } else {
                 input.checkVideo(size, header, ext, checkActive)
+                true
             }
         }
     } catch (_: EOFException) {
@@ -41,12 +45,14 @@ internal fun checkGalleryIntegrity(staged: File, item: MediaItem, checkActive: (
         throw MediaFailure("无法读取暂存的媒体，请重试。", code = "MEDIA-READ")
     }
     checkActive()
+    return verified
 }
 
+/** 返回是否核对到了文件结尾：JPEG 结束标记、PNG 的 IEND、WebP 声明长度、HEIF/AVIF 容器末尾。 */
 private fun RandomAccessFile.checkImage(
     file: File, size: Long, header: String, ext: String, checkActive: () -> Unit
-) {
-    when {
+): Boolean {
+    val tailVerified = when {
         header.startsWith("\u00ff\u00d8") -> {
             // 只要求主图有完整的帧与扫描段。其后可以有 HDR 增益图、视频或厂商数据。
             try {
@@ -55,21 +61,26 @@ private fun RandomAccessFile.checkImage(
                 if (failure.code == "MEDIA-CHANGED") incomplete()
                 throw failure
             }
+            true
         }
-        header.startsWith(PNG_SIGNATURE) -> checkPng(file, checkActive)
+        header.startsWith(PNG_SIGNATURE) -> {
+            checkPng(file, checkActive)
+            true
+        }
         header.startsWith("RIFF") && header.endsWith("WEBP") -> {
             seek(4)
             val length = Integer.reverseBytes(readInt()).toLong() and 0xffffffffL
             if (length + 8 > size) incomplete()
+            true
         }
-        header.startsWith("GIF87a") || header.startsWith("GIF89a") || header.startsWith("BM") -> Unit
+        header.startsWith("GIF87a") || header.startsWith("GIF89a") || header.startsWith("BM") -> false
         // HEIC、AVIF、RAW 的系统解码能力随设备而异，不能凭缩略图失败就判坏。
         header.startsWith("ftyp", 4) -> {
             checkContainer(size, video = false, checkActive)
-            return
+            return true
         }
-        header.startsWith("II*\u0000") || header.startsWith("MM\u0000*") -> return
-        ext !in commonImages -> return
+        header.startsWith("II*\u0000") || header.startsWith("MM\u0000*") -> return false
+        ext !in commonImages -> return false
         size < 12 -> incomplete()
         else -> corrupt("图片文件头损坏或格式无法识别")
     }
@@ -80,13 +91,14 @@ private fun RandomAccessFile.checkImage(
     val edge = maxOf(bounds.outWidth, bounds.outHeight)
     if (bounds.outWidth <= 0 || bounds.outHeight <= 0) corrupt("无法读取图片尺寸")
     // 沿用相册预览的安全边界。超大图只查结构，跳过可能耗尽内存的解码。
-    if (edge > 32_768 || bounds.outWidth.toLong() * bounds.outHeight > 200_000_000) return
+    if (edge > 32_768 || bounds.outWidth.toLong() * bounds.outHeight > 200_000_000) return tailVerified
     var sample = 1
     while (edge > 512 * sample) sample *= 2
     checkActive()
     val preview = BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample })
         ?: corrupt("图片内容无法解码")
     preview.recycle()
+    return tailVerified
 }
 
 // 有的解码器会容忍缺尾或只解出半张图。分块核对关键数据，不因附加元数据被系统脱敏而误判。

@@ -335,6 +335,7 @@ internal class SyncRecordsScreen(
                 activity.getString(R.string.failure_records_empty)
             page.failures != null ->
                 activity.getString(R.string.records_failed_summary, page.failures.failed, page.failures.queued)
+            page.rows.isEmpty() && currentFilter == null && page.offset == 0 -> activity.getString(R.string.sync_log_none_yet)
             page.rows.isEmpty() -> activity.getString(R.string.sync_log_empty)
             else -> activity.getString(R.string.sync_log_page, page.offset + 1, page.offset + page.rows.size)
         }

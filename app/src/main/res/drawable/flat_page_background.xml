@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 纯色浅色 / 深色主题背景：底色上同样加页面边缘渐变，与蓝粉白主题保持一致。 -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape>
+            <solid android:color="@color/app_background" />
+        </shape>
+    </item>
+    <item android:gravity="fill" android:drawable="@drawable/page_edge_glow" />
+</layer-list>

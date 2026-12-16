@@ -53,6 +53,14 @@ class FrostedGlassLayout @JvmOverloads constructor(
     private val flatSurface = resources.getBoolean(R.bool.app_flat_surfaces)
     private val flagSurface = Appearance.current(context) == Appearance.FLAG
 
+    /** 只保留内容、不画卡片底色与边框（星空主题把主页来源区改成无框分组时使用）。 */
+    var bareSurface = false
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
+
     private val clipPath = Path()
     private val strokePath = Path()
     private val boundsRect = RectF()
@@ -128,7 +136,7 @@ class FrostedGlassLayout @JvmOverloads constructor(
             if (flatSurface) {
                 tintPaint.color = typed.getColor(
                     R.styleable.FrostedGlassLayout_surfaceColor,
-                    ContextCompat.getColor(context, R.color.app_surface)
+                    ContextCompat.getColor(context, R.color.glass_card_surface)
                 )
                 rimPaint.color = ContextCompat.getColor(context, R.color.app_line)
             }
@@ -278,7 +286,7 @@ class FrostedGlassLayout @JvmOverloads constructor(
         if (flatSurface) {
             if (flagSurface) {
                 val base = tintPaint.color
-                val strength = if (variant == Variant.DRAWER) 0.22f else 0.13f
+                val strength = if (variant == Variant.DRAWER) 0.16f else 0.07f
                 val blue = ColorUtils.blendARGB(base, ContextCompat.getColor(context, R.color.app_flag_blue), strength)
                 val pink = ColorUtils.blendARGB(base, ContextCompat.getColor(context, R.color.app_flag_pink), strength)
                 tintPaint.shader = LinearGradient(0f, 0f, wf * 0.65f, hf,
@@ -315,6 +323,10 @@ class FrostedGlassLayout @JvmOverloads constructor(
 
     override fun onDraw(canvas: Canvas) {
         if (width <= 0 || height <= 0) {
+            super.onDraw(canvas)
+            return
+        }
+        if (bareSurface) {
             super.onDraw(canvas)
             return
         }

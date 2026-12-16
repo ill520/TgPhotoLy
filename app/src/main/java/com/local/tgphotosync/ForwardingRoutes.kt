@@ -21,6 +21,8 @@ internal object ForwardingRoutes {
     private const val LEGACY_BOT = "legacy_history_bot"
     private const val HISTORY_CREDENTIAL_REVISION = "history_credential_revision"
     private const val LIVE_CREDENTIAL_REVISION = "live_credential_revision"
+    // 第二转发方向独立令牌的版本号：令牌更换时递增，用于让窗口 2 的已核验目标自动失效需重新确认。
+    private const val SECOND_CREDENTIAL_REVISION = "second_credential_revision"
     private const val MAX_CHAT_ID = 4_503_599_627_370_495L
     private const val INVALID = "请到「历史相册同步 → 转发方向」核验并保存目标"
     private val yearPattern = Regex("[0-9]{4}")
@@ -32,6 +34,10 @@ internal object ForwardingRoutes {
 
     fun credentialRevision(context: Context, history: Boolean): Long =
         credentialPrefs(context).getLong(if (history) HISTORY_CREDENTIAL_REVISION else LIVE_CREDENTIAL_REVISION, 0L)
+
+    /** 第二转发方向独立令牌的版本号。 */
+    fun secondCredentialRevision(context: Context): Long =
+        credentialPrefs(context).getLong(SECOND_CREDENTIAL_REVISION, 0L)
 
     private fun rejectionKey(token: String): String {
         val digest = MessageDigest.getInstance("SHA-256").digest(token.toByteArray(Charsets.UTF_8))
@@ -72,7 +78,8 @@ internal object ForwardingRoutes {
         BotTokenVault.open(raw).also { token ->
             // 解不开时不缓存，系统恢复安全存储后可以再次读取。实时与历史两个令牌各占一项。
             if (!token.isNullOrEmpty()) {
-                if (opened.size >= 4) opened.clear()
+                // 实时、历史、第二转发方向三个令牌各占一项，密文变化时各留一份旧值的余量。
+                if (opened.size >= 6) opened.clear()
                 opened[raw] = token
             }
         }
@@ -82,6 +89,44 @@ internal object ForwardingRoutes {
 
     fun historyBotToken(context: Context): String =
         storedToken(context, SyncConfig.KEY_HISTORY_TOKEN) ?: botToken(context)
+
+    /** 第二转发方向的独立机器人令牌；未设置时返回空串（窗口 2 不工作）。 */
+    fun secondBotToken(context: Context): String = storedToken(context, SyncConfig.KEY_SECOND_TOKEN).orEmpty()
+
+    /**
+     * 保存第二转发方向的独立令牌。独立于主令牌与历史令牌：令牌变化时递增自己的版本号，
+     * 使窗口 2 已核验的目标自动失效、需重新确认。加密失败绝不退回明文。
+     */
+    fun saveSecondBotToken(context: Context, token: String): Boolean =
+        SyncService.withPausedSync {
+            if (credentialRejection(context, token) != null) return@withPausedSync false
+            synchronized(tokenLock) {
+                val prefs = context.getSharedPreferences(SyncConfig.PREFS_NAME, Context.MODE_PRIVATE)
+                val oldRaw = prefs.getString(SyncConfig.KEY_SECOND_TOKEN, null)
+                val oldToken = BotTokenVault.open(oldRaw)
+                val oldRevision = secondCredentialRevision(context)
+                val sealed = try { BotTokenVault.seal(token) } catch (_: BotTokenVault.VaultUnavailable) {
+                    return@withPausedSync false
+                }
+                val editor = prefs.edit().putString(SyncConfig.KEY_SECOND_TOKEN, sealed)
+                if (oldToken != token) editor.putLong(SECOND_CREDENTIAL_REVISION, oldRevision + 1L)
+                if (editor.commit()) true else {
+                    prefs.edit().putString(SyncConfig.KEY_SECOND_TOKEN, oldRaw)
+                        .putLong(SECOND_CREDENTIAL_REVISION, oldRevision).commit()
+                    false
+                }
+            }
+        } == true
+
+    /** 移除第二转发方向令牌（用户在高级功能页清空窗口 2 时调用）。 */
+    fun clearSecondBotToken(context: Context): Boolean = SyncService.withPausedSync {
+        synchronized(tokenLock) {
+            val prefs = context.getSharedPreferences(SyncConfig.PREFS_NAME, Context.MODE_PRIVATE)
+            val oldRevision = secondCredentialRevision(context)
+            prefs.edit().remove(SyncConfig.KEY_SECOND_TOKEN)
+                .putLong(SECOND_CREDENTIAL_REVISION, oldRevision + 1L).commit()
+        }
+    } == true
 
     fun saveBotToken(context: Context, token: String, history: Boolean): Boolean =
         SyncService.withPausedSync {

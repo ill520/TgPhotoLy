@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -19,6 +20,21 @@
         android:paddingEnd="@dimen/ui_space_16"
         android:paddingTop="@dimen/ui_space_4"
         android:paddingBottom="@dimen/ui_space_16">
+
+        <!-- 星空主题的主页插画（约四分之一屏）；其他主题保持隐藏。纯装饰，读屏跳过。 -->
+        <ImageView
+            android:id="@+id/homeHeroArt"
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/home_hero_height"
+            android:layout_marginBottom="@dimen/ui_space_8"
+            android:adjustViewBounds="false"
+            android:importantForAccessibility="no"
+            android:scaleType="fitCenter"
+            android:src="@drawable/starry_hero"
+            android:visibility="gone"
+            tools:ignore="ContentDescription" />
+
+        <include layout="@layout/home_setup_checklist" />
 
         <include layout="@layout/home_background_warning" />
 
@@ -63,12 +79,14 @@
                 android:text="@string/overview_background_settings" />
         </com.local.tgphotosync.FrostedGlassLayout>
 
+        <!-- 内容自上而下排列：状态 → 主按钮 → 来源 → 补传入口，不再把主按钮推到屏幕中间。 -->
         <Space
             android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="3" />
+            android:layout_height="@dimen/ui_space_16" />
 
         <include layout="@layout/home_sync_controls" />
+
+        <include layout="@layout/home_history_entry" />
 
         <Space
             android:layout_width="match_parent"

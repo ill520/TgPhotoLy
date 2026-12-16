@@ -47,8 +47,24 @@ internal object RealtimeSyncSettings {
     private const val KEY_USE_HISTORY = "use_history_target"
     private const val KEY_ROUTE_EDITED = "dual_route_edited"
     private const val KEY_PHOTO_SOURCES = "photo_sources"
+    // 窗口 2（第二转发方向）的独立开关，与窗口 1 的 KEY_ENABLED 互不影响。
+    private const val KEY_SECOND_ENABLED = "second_enabled"
+    // 运行中的实时会话里重新打开某个方向时记下的时刻（秒）。早于此刻保存的照片不再补发给该方向，
+    // 避免「暂停期间拍的照片在恢复后被发出」。从停止状态启动时清除，沿用原有的续传规则。
+    private const val KEY_FIRST_ON_SINCE = "first_on_since"
+    private const val KEY_SECOND_ON_SINCE = "second_on_since"
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    /** 按窗口取对应的机器人令牌：窗口 1 用主令牌，窗口 2 用第二转发方向的独立令牌。 */
+    internal fun liveTokenFor(context: Context, slot: LiveRouteSlot): String =
+        if (slot == LiveRouteSlot.FIRST) ForwardingRoutes.botToken(context)
+        else ForwardingRoutes.secondBotToken(context)
+
+    /** 按窗口取对应令牌的版本号，用于判断已核验目标是否因令牌更换而失效。 */
+    internal fun credentialRevisionFor(context: Context, slot: LiveRouteSlot): Long =
+        if (slot == LiveRouteSlot.FIRST) ForwardingRoutes.credentialRevision(context, history = false)
+        else ForwardingRoutes.secondCredentialRevision(context)
 
     fun editedSinceDualRouteUpgrade(context: Context): Boolean = prefs(context).let {
         // 旧版在编辑双窗口时写入此标记。没有绑定记录的旧会话仍须重新确认。
@@ -60,7 +76,7 @@ internal object RealtimeSyncSettings {
         val preferences = prefs(context)
         val target = preferences.getString(slot.key(KEY_TARGET), null)
         val address = preferences.getString(slot.key(KEY_DISPLAY_ADDRESS), null)
-        val currentRevision = ForwardingRoutes.credentialRevision(context, history = false)
+        val currentRevision = credentialRevisionFor(context, slot)
         val verifiedRevision = preferences.getLong(slot.key(KEY_CREDENTIAL_REVISION), 0L)
         val verifiedBot = preferences.getString(slot.key(KEY_VERIFIED_BOT), null)
             .takeIf { verifiedRevision == currentRevision }
@@ -69,8 +85,11 @@ internal object RealtimeSyncSettings {
             preferences.contains(KEY_USE_HISTORY) -> preferences.getBoolean(KEY_USE_HISTORY, false)
             else -> null
         }
+        // 窗口 1 默认开启；窗口 2 是高级隐藏功能，默认关闭，由独立开关控制。
+        val enabled = if (slot == LiveRouteSlot.FIRST) preferences.getBoolean(KEY_ENABLED, true)
+            else preferences.getBoolean(KEY_SECOND_ENABLED, false)
         return RealtimeOptions(
-            preferences.getBoolean(KEY_ENABLED, true), target,
+            enabled, target,
             preferences.getLong(KEY_REVISION, 0L), verifiedBot,
             address?.takeIf { target != null && isDisplayAddress(it, target) },
             historyChoice, verifiedRevision,
@@ -84,7 +103,13 @@ internal object RealtimeSyncSettings {
         return try {
             primaryConfig(context, token, load(context), restoring)
         } catch (primaryIssue: IllegalArgumentException) {
-            if (load(context, LiveRouteSlot.SECOND).verifiedDedicatedTarget(token, null) == null) throw primaryIssue
+            // 窗口 1 不可用但窗口 2 已配置独立令牌与目标时，仍以主令牌为载体让实时会话运行，
+            // 实际窗口 2 的发送在发送通道上改用其独立令牌。
+            val secondToken = runCatching {
+                ForwardingRoutes.usableToken(context, ForwardingRoutes.secondBotToken(context))
+            }.getOrNull()
+            if (secondToken == null ||
+                load(context, LiveRouteSlot.SECOND).verifiedDedicatedTarget(secondToken, null) == null) throw primaryIssue
             SyncConfig(token, emptyMap())
         }
     }
@@ -120,19 +145,22 @@ internal object RealtimeSyncSettings {
      */
     fun recordingTargets(context: Context, year: Int = java.time.Year.now().value): List<String> {
         val marker = setOf(PhotoOrigin.OTHER)
-        fun of(slot: LiveRouteSlot) = if (RecordingAccess.enabled(context, slot)) marker else emptySet()
-        val first = of(LiveRouteSlot.FIRST)
-        val second = of(LiveRouteSlot.SECOND)
-        if (first.isEmpty() && second.isEmpty()) return emptyList()
-        return routes(context, restoring = false, first, second).targetsFor(PhotoOrigin.OTHER, year)
+        // 窗口 2 只转发照片四类来源，不转录音：录音目标只看窗口 1（第二槽恒为空）。
+        val first = if (RecordingAccess.enabled(context, LiveRouteSlot.FIRST)) marker else emptySet()
+        if (first.isEmpty()) return emptyList()
+        return routes(context, restoring = false, first, emptySet()).targetsFor(PhotoOrigin.OTHER, year)
     }
 
     private fun routes(context: Context, restoring: Boolean, firstSources: Set<PhotoOrigin>,
                        secondSources: Set<PhotoOrigin>): LivePhotoRoutes {
         val credentialRevision = ForwardingRoutes.credentialRevision(context, history = false)
+        val secondRevision = ForwardingRoutes.secondCredentialRevision(context)
         val first = load(context)
         val second = load(context, LiveRouteSlot.SECOND)
         val token = runCatching { ForwardingRoutes.usableToken(context, ForwardingRoutes.botToken(context)) }.getOrNull()
+        // 窗口 2 用自己的独立令牌核验目标；令牌缺失或无效时窗口 2 没有可用目标。
+        val secondToken = runCatching { ForwardingRoutes.usableToken(context, ForwardingRoutes.secondBotToken(context)) }
+            .getOrNull()
         val primary = token?.let {
             try { primaryConfig(context, it, first, restoring) } catch (_: IllegalArgumentException) { null }
         }
@@ -140,21 +168,22 @@ internal object RealtimeSyncSettings {
             else first.verifiedDedicatedTarget(primary.token, primary)
         val history = primary?.channels?.mapNotNull { (year, target) -> chatId(target)?.let { year to it.toString() } }
             ?.toMap().orEmpty().takeIf { firstTarget == null }.orEmpty()
-        val secondTarget = token?.let { second.verifiedDedicatedTarget(it, null) }
-        if (credentialRevision != ForwardingRoutes.credentialRevision(context, history = false)) {
+        val secondTarget = secondToken?.let { second.verifiedDedicatedTarget(it, null) }
+        if (credentialRevision != ForwardingRoutes.credentialRevision(context, history = false) ||
+            secondRevision != ForwardingRoutes.secondCredentialRevision(context)) {
             val unverified = buildSet {
                 if (firstSources.isNotEmpty()) add(LiveRouteSlot.FIRST)
                 if (secondSources.isNotEmpty()) add(LiveRouteSlot.SECOND)
             }
             return LivePhotoRoutes(first.revision, first.enabled, firstSources, null, emptyMap(),
-                secondSources, null, unverified)
+                second.enabled, secondSources, null, null, unverified)
         }
         val unverified = buildSet {
             if (firstSources.isNotEmpty() && firstTarget == null && history.isEmpty()) add(LiveRouteSlot.FIRST)
             if (secondSources.isNotEmpty() && secondTarget == null) add(LiveRouteSlot.SECOND)
         }
         return LivePhotoRoutes(first.revision, first.enabled, firstSources, firstTarget, history,
-            secondSources, secondTarget, unverified)
+            second.enabled, secondSources, secondTarget, secondToken.takeIf { secondTarget != null }, unverified)
     }
 
     @Synchronized
@@ -175,6 +204,7 @@ internal object RealtimeSyncSettings {
                 .commit()
             return false
         }
+        SyncService.onLiveRoutesEdited(context)
         SyncService.requestGalleryScan()
         return true
     }
@@ -201,13 +231,61 @@ internal object RealtimeSyncSettings {
         if (previous.enabled == enabled) return true
         val preferences = prefs(context)
         if (!preferences.edit().putBoolean(KEY_ENABLED, enabled).putLong(KEY_REVISION, previous.revision + 1)
-                .putBoolean(KEY_ROUTE_EDITED, true).commit()) {
+                .putBoolean(KEY_ROUTE_EDITED, true).markOnSince(KEY_FIRST_ON_SINCE, enabled).commit()) {
             preferences.edit().putBoolean(KEY_ENABLED, previous.enabled).putLong(KEY_REVISION, previous.revision)
                 .commit()
             return false
         }
+        SyncService.onLiveRoutesEdited(context)
         SyncService.onRealtimeEnabledChanged(enabled)
         return true
+    }
+
+    /** 打开方向时：会话运行中记下此刻，否则清除（从停止状态启动沿用原有续传规则）。关闭时不动。 */
+    private fun SharedPreferences.Editor.markOnSince(key: String, enabled: Boolean): SharedPreferences.Editor = when {
+        !enabled -> this
+        SyncService.realtimeSessionActive -> putLong(key, System.currentTimeMillis() / 1000)
+        else -> remove(key)
+    }
+
+    /** 某方向本次在运行中被重新打开的时刻（秒）；0 表示不限制。 */
+    @Synchronized
+    fun windowOnSince(context: Context, slot: LiveRouteSlot): Long = prefs(context).getLong(
+        if (slot == LiveRouteSlot.FIRST) KEY_FIRST_ON_SINCE else KEY_SECOND_ON_SINCE, 0L
+    )
+
+    /** 窗口 2（第二转发方向）的独立开关。与窗口 1 互不影响；切换后请求重新扫描使之立即生效。 */
+    @Synchronized
+    fun setSecondEnabled(context: Context, enabled: Boolean): Boolean {
+        val preferences = prefs(context)
+        if (preferences.getBoolean(KEY_SECOND_ENABLED, false) == enabled) return true
+        val previousRevision = currentRevision(context)
+        if (!preferences.edit().putBoolean(KEY_SECOND_ENABLED, enabled)
+                .putLong(KEY_REVISION, previousRevision + 1).putBoolean(KEY_ROUTE_EDITED, true)
+                .markOnSince(KEY_SECOND_ON_SINCE, enabled).commit()) {
+            preferences.edit().putBoolean(KEY_SECOND_ENABLED, !enabled).putLong(KEY_REVISION, previousRevision).commit()
+            return false
+        }
+        SyncService.onLiveRoutesEdited(context)
+        SyncService.requestRescan()
+        return true
+    }
+
+    @Synchronized
+    fun secondEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_SECOND_ENABLED, false)
+
+    /**
+     * 窗口 2 是否处于「可发送」状态：已开启、独立令牌有效、且已核验独立接收频道。
+     * 用于决定实时会话是否需要为窗口 2 单独运行（即便窗口 1 已暂停）。
+     */
+    @Synchronized
+    fun secondActive(context: Context): Boolean {
+        if (!secondEnabled(context)) return false
+        val token = runCatching { ForwardingRoutes.usableToken(context, ForwardingRoutes.secondBotToken(context)) }
+            .getOrNull() ?: return false
+        val second = load(context, LiveRouteSlot.SECOND)
+        return second.verifiedDedicatedTarget(token, null) != null &&
+            photoSources(context, LiveRouteSlot.SECOND).isNotEmpty()
     }
 
     @Synchronized
@@ -230,14 +308,15 @@ internal object RealtimeSyncSettings {
         slot: LiveRouteSlot = LiveRouteSlot.FIRST, expectedRevision: Long? = null,
         expectedCredentialRevision: Long? = null, targetTitle: String? = null
     ): Boolean {
-        val revision = ForwardingRoutes.credentialRevision(context, history = false)
+        // 窗口 1 用主令牌与其版本号校验，窗口 2 用第二转发方向的独立令牌与独立版本号校验。
+        val revision = credentialRevisionFor(context, slot)
         if (expectedRevision != null && expectedRevision != currentRevision(context)) return false
         if (expectedCredentialRevision != null && expectedCredentialRevision != revision) return false
         val address = target?.let { displayAddress ?: it }
         val verifiedBot = if (target == null) null else {
             if (chatId(target) == null || address == null || !isDisplayAddress(address, target) ||
-                verifiedToken == null || ForwardingRoutes.botToken(context) != verifiedToken ||
-                ForwardingRoutes.credentialRevision(context, history = false) != revision ||
+                verifiedToken == null || liveTokenFor(context, slot) != verifiedToken ||
+                credentialRevisionFor(context, slot) != revision ||
                 ForwardingRoutes.credentialRejection(context, verifiedToken) != null) return false
             botId(verifiedToken) ?: return false
         }
@@ -268,6 +347,7 @@ internal object RealtimeSyncSettings {
                 .commit()
             return false
         }
+        SyncService.onLiveRoutesEdited(context)
         SyncService.requestGalleryScan()
         return true
     }

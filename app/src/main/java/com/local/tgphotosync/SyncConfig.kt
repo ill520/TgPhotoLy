@@ -15,6 +15,8 @@ data class SyncConfig(
         const val PREFS_NAME = "tg_sync_prefs"
         const val KEY_TOKEN = "token"
         const val KEY_HISTORY_TOKEN = "history_token"
+        // 第二转发方向（高级功能里的独立窗口）使用的独立机器人令牌，与主令牌、历史令牌互不影响。
+        const val KEY_SECOND_TOKEN = "second_token"
         const val KEY_CHANNEL_MAP = "channelMap"
 
         private val tokenPattern = Regex("[0-9]+:[A-Za-z0-9_-]+")
