@@ -88,6 +88,8 @@
         <CheckBox
             android:id="@id/cbRealtimeSourceRecording"
             style="@style/Widget.TgPhotoLy.HomeSourceOption"
+            android:layout_width="match_parent"
+            android:maxLines="4"
             android:text="@string/recording_source_detail" />
     </LinearLayout>
 

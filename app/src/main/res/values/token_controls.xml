@@ -1,5 +1,5 @@
 <resources>
-    <string name="token_guide_link">How do I get a token? See the illustrated guide</string>
+    <string name="token_guide_link">How to get a bot token</string>
     <string name="token_reveal_action">Show bot token</string>
     <string name="token_mask_action">Hide bot token</string>
     <style name="TokenEyeButton">

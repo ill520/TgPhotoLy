@@ -4,7 +4,7 @@
     <string name="bot_token_hint">Paste the token from \@BotFather</string>
     <string name="sync_start_unavailable">Can\'t start syncing right now. Keep the app in the foreground and try again.</string>
     <string name="refresh_media_counts">Refresh counts</string>
-    <string name="media_permissions">Gallery permission</string>
+    <string name="media_permissions">Gallery access</string>
     <string name="media_count_volume">%1$s: photos %2$d · videos %3$d</string>
     <string name="media_count_loading">Reading gallery counts…</string>
     <string name="media_count_unavailable">No gallery counts yet</string>

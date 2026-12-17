@@ -59,7 +59,7 @@
                 android:textColor="@color/app_ink"
                 android:textSize="@dimen/ui_section_title"
                 android:ellipsize="end"
-                android:maxLines="2" />
+                android:maxLines="4" />
 
             <TextView
                 android:id="@+id/tvOverviewBackgroundDetails"

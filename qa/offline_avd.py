@@ -26,7 +26,7 @@ EXPECT = {
                       "window_b_only_and_numeric_dedup", "target_review_stale_revision",
                       "friendly_target_labels_and_private_id_preserved", "second_route_hidden_and_gated"),
     "appearance": ("appearance", "navigation"),
-    "language-english": ("english_pages", "language_switch", "runtime_text"),
+    "language-english": ("english_pages", "english_compact_home", "language_switch", "runtime_text"),
     "onboarding": ("onboarding_welcome", "onboarding_checklist", "onboarding_skip_reopen",
                    "onboarding_welcome_skip_back", "onboarding_existing_user"),
     "live-forward-routes": ("live_route_legacy_selection", "live_route_numeric_deduplication_and_second_only",

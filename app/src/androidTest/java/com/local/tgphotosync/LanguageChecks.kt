@@ -88,6 +88,8 @@ internal fun checkEnglishInterface(test: Instrumentation, result: Bundle) {
         test.startActivitySync(Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         awaitScreen(R.id.homeScreen)
         checkPage(R.id.homeScreen)
+        onMain { checkCompactHome(resumed.get()) }
+        result.putString("english_compact_home", "PASS: recording and background labels fit at 320 dp with enlarged text")
         click(R.id.navOverview)
         awaitScreen(R.id.overviewScreen)
         checkPage(R.id.overviewScreen)
@@ -174,4 +176,28 @@ private fun View.visibleTexts(visit: (TextView) -> Unit) {
     if (!isShown) return
     if (this is TextView && this !is EditText && !text.isNullOrEmpty()) visit(this)
     if (this is ViewGroup) for (index in 0 until childCount) getChildAt(index).visibleTexts(visit)
+}
+
+/** 即使测试机很宽，也要用实际布局检查 320dp 窄屏。使用独立视图，避免修改用户的系统字号。 */
+private fun checkCompactHome(host: Activity) {
+    val home = host.layoutInflater.inflate(R.layout.screen_home, android.widget.FrameLayout(host), false)
+    val recording = home.findViewById<TextView>(R.id.cbRealtimeSourceRecording)
+    val status = home.findViewById<TextView>(R.id.tvOverviewBackgroundStatus)
+    status.setText(R.string.overview_background_advice)
+    val labels = listOf(recording, status)
+    val scale = (1.3f / host.resources.configuration.fontScale).coerceAtLeast(1f)
+    labels.forEach { it.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, it.textSize * scale) }
+    val width = (320 * host.resources.displayMetrics.density).toInt()
+    home.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+        View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+    home.layout(0, 0, width, home.measuredHeight)
+    for (view in labels) {
+        val textLayout = checkNotNull(view.layout)
+        val available = view.height - view.compoundPaddingTop - view.compoundPaddingBottom
+        check(view.text.isNotEmpty() && available > 0 && textLayout.height <= available + 2 &&
+            textLayout.lineCount <= view.maxLines &&
+            (0 until textLayout.lineCount).none { textLayout.getEllipsisCount(it) > 0 }) {
+            "Narrow layout clipped " + host.resources.getResourceEntryName(view.id)
+        }
+    }
 }
