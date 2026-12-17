@@ -116,3 +116,9 @@ class GroupChecks(unittest.TestCase):
         raw = "FATAL EXCEPTION: main\njava.lang.IllegalStateException: private-name\n" \
               "at com.local.tgphotosync.Bad.read(Bad.kt:20)\ncontent://fixture/data"
         self.assertEqual(list(ci.signals(raw)), ["FATAL EXCEPTION", "Bad.kt:20", "java.lang.IllegalStateException"])
+
+    def test_qr_failure_has_only_a_known_code(self):
+        for kind in ("NotFoundException", "ChecksumException", "FormatException", "WriterException"):
+            raw = "INSTRUMENTATION_RESULT: failure=com.google.zxing." + kind + ": private-content"
+            self.assertEqual(list(ci.signals(raw)), ["QR_" + kind])
+        self.assertEqual(list(ci.signals("com.google.zxing.UnexpectedException: private-content")), [])

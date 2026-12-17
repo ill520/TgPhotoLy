@@ -27,7 +27,6 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
 import com.google.zxing.BarcodeFormat
-import com.journeyapps.barcodescanner.BarcodeEncoder
 import com.journeyapps.barcodescanner.BarcodeView
 import com.journeyapps.barcodescanner.CameraPreview
 import com.journeyapps.barcodescanner.DefaultDecoderFactory
@@ -213,7 +212,7 @@ internal class OfflineTransferDialog(
                 val outcome: () -> Unit = try {
                     if (outgoing != null) {
                         val text = OfflineBotTransfer.encode(outgoing, secret)
-                        val image = BarcodeEncoder().encodeBitmap(text, BarcodeFormat.QR_CODE, 768, 768)
+                        val image = verifiedTransferQr(text)
                         ({ display(text, image) })
                     } else {
                         val incoming = OfflineBotTransfer.decode(code, secret)
@@ -241,11 +240,13 @@ internal class OfflineTransferDialog(
             root.scrollTo(0, 0)
         }
 
-        private fun display(text: String, image: Bitmap) {
+        private fun display(text: String, image: Bitmap?) {
             finishForm()
             hint.setText(if (lock.isChecked) R.string.transfer_qr else R.string.transfer_warning)
+            hint.isVisible = image != null || !lock.isChecked
             qr.setImageBitmap(image)
-            qr.isVisible = true
+            qr.isVisible = image != null
+            if (image == null) error(R.string.transfer_qr_unavailable)
             result.text = text
             result.isVisible = true
             // 只允许用户主动复制带密码的密文，未加密码时不提供剪贴板入口。

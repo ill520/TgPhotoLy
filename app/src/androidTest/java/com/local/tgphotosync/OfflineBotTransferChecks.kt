@@ -15,15 +15,15 @@ import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.TextView
-import com.google.zxing.BarcodeFormat
 import com.google.zxing.BinaryBitmap
 import com.google.zxing.RGBLuminanceSource
 import com.google.zxing.common.HybridBinarizer
 import com.google.zxing.qrcode.QRCodeReader
-import com.journeyapps.barcodescanner.BarcodeEncoder
 import java.net.Proxy
 import java.net.URL
 import java.net.URLStreamHandler
+import java.util.Base64
+import java.util.Random
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -91,16 +91,43 @@ internal fun checkOfflineBotTransfer(test: Instrumentation, output: Bundle) {
     check(OfflineBotTransfer.decode(large, password).token == longest.token)
     password.fill('\u0000')
     output.putString("offline_bot_locked", "PASS")
-    for (code in listOf(plain, locked, large)) {
+    // 固定种子只造扫码图案，不含令牌或可导入的配置。覆盖曾经无法定位或解码的短码和长码。
+    fun pattern(data: ByteArray): String {
+        val prefix = if (data.size == 62) "TPL1U." else "TPL1P."
+        return prefix + Base64.getUrlEncoder().withoutPadding().encodeToString(data)
+    }
+    fun roundTrip(code: String) {
         val size = 768
-        val bitmap = BarcodeEncoder().encodeBitmap(code, BarcodeFormat.QR_CODE, size, size)
+        val bitmap = checkNotNull(verifiedTransferQr(code))
+        check(bitmap.width == size && bitmap.height == size)
         val pixels = IntArray(size * size)
         bitmap.getPixels(pixels, 0, size, 0, 0, size, size)
         val source = RGBLuminanceSource(size, size, pixels)
         check(QRCodeReader().decode(BinaryBitmap(HybridBinarizer(source))).text == code)
         bitmap.recycle()
     }
+    for (code in listOf(plain, locked, large)) roundTrip(code)
     output.putString("offline_bot_qr", "PASS")
+    for ((length, seed) in listOf(62 to 89L, 94 to 4L, 589 to 38L)) {
+        roundTrip(pattern(ByteArray(length).also { Random(seed).nextBytes(it) }))
+    }
+    // 复跑 3,000 个合成样本中原先无法识别的 42 个。只保留种子和位置，不保存图片或恢复码。
+    val samples = listOf(
+        62 to setOf(197, 306, 544, 954),
+        94 to setOf(39, 459, 516, 579, 580, 704, 770, 903, 967),
+        589 to setOf(127, 165, 233, 236, 284, 288, 426, 462, 480, 481, 483, 486, 526, 527, 546,
+            578, 606, 640, 646, 671, 701, 702, 738, 822, 865, 885, 891, 919, 922)
+    )
+    val random = Random(4273149L)
+    for ((length, rows) in samples) {
+        val data = ByteArray(length)
+        repeat(1000) { index ->
+            random.nextBytes(data)
+            if (index in rows) roundTrip(pattern(data))
+        }
+    }
+    check(verifiedTransferQr("x".repeat(4096)) == null)
+    output.putString("offline_bot_qr_masks", "PASS")
     checkTransferUi(test, output, draft, plain, locked)
     offline()
     check(requests.get() == 0)

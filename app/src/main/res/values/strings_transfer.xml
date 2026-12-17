@@ -19,6 +19,7 @@
     <string name="transfer_fill">Fill both fields</string>
     <string name="transfer_invalid">Invalid code or password. Check both and try again.</string>
     <string name="transfer_problem">Could not create a code. Reopen and try again.</string>
+    <string name="transfer_qr_unavailable">The QR image could not be verified. Enter the text code below on your new phone.</string>
     <string name="transfer_scan">Scan transfer QR</string>
     <string name="transfer_stop_scan">Stop scanning</string>
     <string name="transfer_camera">Camera unavailable. Allow camera access or type the code.</string>

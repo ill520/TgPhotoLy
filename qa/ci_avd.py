@@ -45,6 +45,10 @@ def signals(line):
             yield marker
     yield from FRAME.findall(line)
     yield from EXCEPTION.findall(line)
+    # ZXing 的部分异常没有堆栈。只报告固定的错误类型，保留换机码和异常正文的隐私。
+    for kind in ("NotFoundException", "ChecksumException", "FormatException", "WriterException"):
+        if "com.google.zxing." + kind in line:
+            yield "QR_" + kind
 
 
 @contextmanager

@@ -76,7 +76,7 @@ EXPECT = {
     "security-boundaries": ("gallery_only_package", "retired_folder_release", "bounded_diagnostics",
                             "rate_wait_cap", "token_vault_states", "sensitive_screens_secure"),
     "offline-bot-transfer": ("offline_bot_envelope", "offline_bot_locked", "offline_bot_qr", "offline_bot_ui",
-                             "offline_bot_no_network"),
+                             "offline_bot_qr_masks", "offline_bot_no_network"),
     "launcher-icon": ("launcher_icon_toggle",),
     "telegram-routes": ("android_loopback_connect", "media_fallback_before_body_only", "idle_connection_reconnects",
                         "bot_api_message_receipts", "gallery_body_retry_limit", "gallery_transfer_inactivity",
