@@ -70,6 +70,9 @@ internal class RecordingAccessActivity : AppCompatActivity() {
         setContentView(R.layout.activity_recording_access)
         GlassWindowHelper.enableEdgeToEdge(this)
         bindPageNavigation(R.id.btnRecordingAccessBack, R.id.recordingAccessScrollContent)
+        findViewById<Button>(R.id.btnReviewSharedRecordings).setOnClickListener {
+            if (PinAccess.appOpen) startActivity(Intent(this, LegacyRecordingReviewActivity::class.java))
+        }
         status = findViewById(R.id.recordingAccessStatus)
         go = findViewById(R.id.btnRecordingAccessGo)
         done = findViewById(R.id.btnRecordingAccessDone)
@@ -105,6 +108,14 @@ internal class RecordingAccessActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         renderLocked()
+        val app = applicationContext
+        Thread({
+            val count = SharedRecordings.legacy(app).size
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                findViewById<Button>(R.id.btnReviewSharedRecordings).isVisible = count > 0
+            }
+        }, "TgPhotoLy-pending-share").start()
     }
 
     override fun onDestroy() {

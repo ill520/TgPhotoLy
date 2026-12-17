@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 简体中文界面文字（中文手机显示）。英文默认文字在 values/ 同名文件里，两边条目需保持一致。 -->
+<resources>
+    <string name="welcome_title">欢迎使用 TgPhotoLy</string>
+    <string name="welcome_subtitle">把新拍的照片、视频和录音，自动存到你自己的 Telegram。</string>
+    <string name="welcome_point_once">设置一次，以后在后台自动备份</string>
+    <string name="welcome_point_private">直接发到你的 Telegram，不经第三方</string>
+    <string name="welcome_point_steps">跟着清单走，4 步就能设好</string>
+    <string name="welcome_need">只需要准备：一个能登录的 Telegram 账号</string>
+    <string name="welcome_start">开始设置</string>
+    <string name="welcome_skip">跳过，我自己来</string>
+    <string name="setup_title">开始前 4 步</string>
+    <string name="setup_progress">已完成 %1$d / 4</string>
+    <string name="setup_skip">跳过</string>
+    <string name="setup_collapse">收起</string>
+    <string name="setup_skip_done">已跳过新手清单，可在「使用说明」里重新打开</string>
+    <string name="setup_all_done">全部设好了，之后会在后台自动备份</string>
+    <string name="setup_step_token">创建机器人，填写令牌</string>
+    <string name="setup_step_token_hint">找 @BotFather 拿一串令牌，有图文教程</string>
+    <string name="setup_step_target">设置接收目标</string>
+    <string name="setup_step_target_hint">照片发到哪里：你自己、群组或频道</string>
+    <string name="setup_step_access">打开必要权限</string>
+    <string name="setup_step_access_hint">允许读取照片和发送通知，后台才能持续备份</string>
+    <string name="setup_step_start">开始同步</string>
+    <string name="setup_step_start_hint">点一下就开始，之后自动在后台运行</string>
+    <string name="setup_step_done">已完成</string>
+    <string name="setup_step_next">下一步</string>
+    <string name="setup_step_state_desc">第 %1$d 步，%2$s，%3$s</string>
+    <string name="setup_step_state_todo">未完成</string>
+    <string name="guide_setup_name">新手设置清单</string>
+    <string name="guide_setup_reopened">新手清单已放回主页</string>
+</resources>

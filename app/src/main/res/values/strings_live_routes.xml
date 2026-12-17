@@ -2,27 +2,27 @@
     <item type="id" name="etSecondRealtimeTarget" />
     <item type="id" name="btnSecondRealtimeTarget" />
     <item type="id" name="tvSecondRealtimeTargetStatus" />
-    <string name="live_routes_title">实时转发方向</string>
-    <string name="live_route_first">实时转发</string>
-    <string name="live_route_second">第二转发方向</string>
-    <string name="live_route_first_target">实时转发接收目标</string>
-    <string name="live_route_second_target">第二转发方向接收目标</string>
-    <string name="live_route_first_verify">核验实时转发接收目标</string>
-    <string name="live_route_second_verify">核验第二转发方向接收目标</string>
-    <string name="live_route_target_label">接收目标</string>
-    <string name="live_route_second_empty">填写接收频道后点「确认」核验。</string>
-    <string name="live_route_sources_open">选择来源（已选 %1$d 项）</string>
-    <string name="live_route_sources_close">收起来源（已选 %1$d 项）</string>
-    <string name="live_route_photo_sources">照片和视频</string>
-    <string name="live_route_photo_hint">录屏归入截屏。微信和 QQ 保存到相册的内容归入下载。</string>
-    <string name="live_route_clear">清除目标</string>
-    <string name="live_route_clear_title">清除%1$s的接收目标</string>
-    <string name="live_route_clear_message">清除后这里将暂停接收，已勾选的来源会保留。</string>
-    <string name="live_route_review_title">确认%1$s的接收目标</string>
-    <string name="live_route_review_match">这个频道和主转发方向是同一个，同一份文件只发送一次。</string>
-    <string name="live_route_edit_while_running">请先在主页暂停实时同步，再修改这里的设置。</string>
-    <string name="live_route_edit_pending">%1$s有未保存的接收目标。请先核验并保存，或撤销这次编辑。</string>
-    <string name="live_route_discard_draft">撤销编辑</string>
-    <string name="home_first_route_sources">转发来源</string>
-    <string name="home_all_route_settings">转发设置</string>
+    <string name="live_routes_title">Live forwarding</string>
+    <string name="live_route_first">Live forwarding</string>
+    <string name="live_route_second">Second destination</string>
+    <string name="live_route_first_target">Live forwarding destination</string>
+    <string name="live_route_second_target">Second destination chat</string>
+    <string name="live_route_first_verify">Verify live forwarding destination</string>
+    <string name="live_route_second_verify">Verify second destination</string>
+    <string name="live_route_target_label">Destination</string>
+    <string name="live_route_second_empty">Enter the receiving channel, then tap \"Confirm\" to verify.</string>
+    <string name="live_route_sources_open">Choose sources (%1$d selected)</string>
+    <string name="live_route_sources_close">Hide sources (%1$d selected)</string>
+    <string name="live_route_photo_sources">Photos &amp; videos</string>
+    <string name="live_route_photo_hint">Screen recordings count as screenshots. Content saved to the gallery by WeChat and QQ counts as downloads.</string>
+    <string name="live_route_clear">Clear destination</string>
+    <string name="live_route_clear_title">Clear the destination of %1$s</string>
+    <string name="live_route_clear_message">After clearing, this stops receiving. The ticked sources are kept.</string>
+    <string name="live_route_review_title">Confirm the destination of %1$s</string>
+    <string name="live_route_review_match">This channel is the same as the main destination, so each file is sent only once.</string>
+    <string name="live_route_edit_while_running">Pause live sync on Home before changing these settings.</string>
+    <string name="live_route_edit_pending">%1$s has an unsaved destination. Verify and save it, or discard this edit.</string>
+    <string name="live_route_discard_draft">Discard edit</string>
+    <string name="home_first_route_sources">Sources</string>
+    <string name="home_all_route_settings">Forwarding settings</string>
 </resources>

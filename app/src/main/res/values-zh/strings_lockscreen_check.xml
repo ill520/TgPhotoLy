@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 简体中文界面文字（中文手机显示）。英文默认文字在 values/ 同名文件里，两边条目需保持一致。 -->
+<resources>
+    <string name="transfer_target_queue">查看各目标队首</string>
+    <string name="transfer_target_queue_empty">目前没有多个目标同时排队。</string>
+</resources>

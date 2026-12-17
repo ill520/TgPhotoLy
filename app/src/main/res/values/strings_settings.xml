@@ -1,23 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="settings_realtime_token_title">实时同步机器人</string>
-    <string name="settings_realtime_token_help">实时同步会用这个机器人把照片、视频和录音发到你的 Telegram。</string>
-    <string name="settings_history_token_title">历史补传机器人</string>
-    <string name="settings_history_token_help">在这里填写并保存历史补传用的机器人令牌，再在本页核验转发方向。</string>
-    <string name="settings_save_history_token">保存历史机器人令牌</string>
-    <string name="settings_device_permissions">系统权限</string>
-    <string name="settings_media_access">授权访问所有照片和视频，应用才能统计并同步共享相册。</string>
-    <string name="settings_manage_media">管理相册权限</string>
-    <string name="settings_notice_access">允许系统通知，即可在后台收到同步失败原因。</string>
-    <string name="settings_manage_notices">管理通知权限</string>
-    <string name="nav_app_icon">应用图标</string>
-    <string name="app_icon_title">选择应用图标</string>
-    <string name="app_icon_classic">默认</string>
-    <string name="app_icon_shield">盾牌</string>
-    <string name="app_icon_switched">已切换为「%1$s」图标。桌面图标可能会先消失一下再出现，属系统正常现象。</string>
-    <string name="settings_group_photos">照片和视频</string>
-    <string name="settings_group_more">外观与更多</string>
-    <string name="settings_token_ready">已保存，可以开始同步</string>
-    <string name="settings_token_missing">还没有填写，开始同步前请先填写</string>
-    <string name="token_next_routes">下一步：设置实时转发方向</string>
+    <string name="settings_realtime_token_title">Live sync bot</string>
+    <string name="settings_realtime_token_help">Live sync uses this bot to send photos, videos and recordings to your Telegram.</string>
+    <string name="settings_history_token_title">Backfill bot</string>
+    <string name="settings_history_token_help">Enter and save the bot token for backfill here, then verify the destinations on this page.</string>
+    <string name="settings_save_history_token">Save backfill bot token</string>
+    <string name="settings_device_permissions">System permissions</string>
+    <string name="settings_media_access">Allow access to all photos and videos so the app can count and sync the shared gallery.</string>
+    <string name="settings_manage_media">Manage gallery permission</string>
+    <string name="settings_notice_access">Allow system notifications to see why syncing failed while in the background.</string>
+    <string name="settings_manage_notices">Manage notification permission</string>
+    <string name="nav_app_icon">App icon</string>
+    <string name="app_icon_title">Choose app icon</string>
+    <string name="app_icon_classic">Default</string>
+    <string name="app_icon_shield">Shield</string>
+    <string name="app_icon_switched">Switched to the \"%1$s\" icon. The home screen icon may disappear briefly before coming back; this is normal.</string>
+    <string name="settings_group_photos">Photos &amp; videos</string>
+    <string name="settings_group_more">Appearance &amp; more</string>
+    <string name="settings_token_ready">Saved, ready to sync</string>
+    <string name="settings_token_missing">Not entered yet; fill it in before syncing</string>
+    <string name="token_next_routes">Next: set the live forwarding destination</string>
+    <string name="language_title">Language</string>
+    <string name="language_row">Language: %1$s</string>
+    <string name="language_system">Follow system</string>
+    <!-- 语言名称用各自的语言书写，不随界面翻译。 -->
+    <string name="language_chinese" translatable="false">简体中文</string>
+    <string name="language_english" translatable="false">English</string>
 </resources>

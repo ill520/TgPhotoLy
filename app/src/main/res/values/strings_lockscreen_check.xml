@@ -1,4 +1,4 @@
 <resources>
-    <string name="transfer_target_queue">查看各目标队首</string>
-    <string name="transfer_target_queue_empty">目前没有多个目标同时排队。</string>
+    <string name="transfer_target_queue">View the head of each destination\'s queue</string>
+    <string name="transfer_target_queue_empty">No destinations are queued at the same time right now.</string>
 </resources>

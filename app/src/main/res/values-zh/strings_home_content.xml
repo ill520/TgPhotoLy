@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 简体中文界面文字（中文手机显示）。英文默认文字在 values/ 同名文件里，两边条目需保持一致。 -->
+<resources>
+    <string name="home_sync_photo_row">照片和视频</string>
+    <string name="home_sync_photo_camera">拍照</string>
+    <string name="home_no_sources">请至少勾选一种照片或视频来源，再开启实时同步。</string>
+</resources>

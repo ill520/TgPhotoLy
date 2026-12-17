@@ -2,7 +2,7 @@
 
 Made with Natural Earth. Free vector and raster map data @ naturalearthdata.com.
 
-数据为 Natural Earth 1:10m Populated Places v5.1.2。Natural Earth 公开发布的地图数据适用公有领域条款。译名优先采用数据中的 NAME_ZH。Natural Earth 说明多语名称来源包括采用 CC0 的 Wikidata。
+数据为 Natural Earth 1:10m Populated Places v5.1.2。Natural Earth 公开发布的地图数据适用公有领域条款。译名优先采用数据中的 NAME_ZH；英文界面使用同一份数据的 NAME_EN（缺失时用 NAME），按坐标匹配。Natural Earth 说明多语名称来源包括采用 CC0 的 Wikidata。
 
 数据说明
 https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-populated-places/

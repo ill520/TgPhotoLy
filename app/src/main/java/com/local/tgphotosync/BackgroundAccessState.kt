@@ -90,12 +90,13 @@ internal object BackgroundAccessReminder {
         val intent = Intent(context, BackgroundHealthActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         val open = PendingIntent.getActivity(context, ID, intent, PendingIntent.FLAG_IMMUTABLE)
+        val texts = AppLanguage.localized(context)
         val notification = NotificationCompat.Builder(context, CHANNEL)
             .setSilent(true)
-            .setContentTitle(context.getString(R.string.background_access_reminder_title,
-                context.getString(R.string.app_name)))
-            .setContentText(context.getString(issues.first().text))
-            .setStyle(NotificationCompat.BigTextStyle().bigText(issues.joinToString("\n") { context.getString(it.text) }))
+            .setContentTitle(texts.getString(R.string.background_access_reminder_title,
+                texts.getString(R.string.app_name)))
+            .setContentText(texts.getString(issues.first().text))
+            .setStyle(NotificationCompat.BigTextStyle().bigText(issues.joinToString("\n") { texts.getString(it.text) }))
             .setSmallIcon(android.R.drawable.stat_notify_error)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setOnlyAlertOnce(true)

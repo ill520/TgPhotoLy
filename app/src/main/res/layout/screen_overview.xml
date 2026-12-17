@@ -33,7 +33,20 @@
             android:shadowRadius="8"
             android:text="@string/dashboard_title" />
 
+        <Button
+            android:id="@+id/btnUnlockHistory"
+            style="@style/Widget.TgPhotoLy.Secondary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="@dimen/ui_space_12"
+            android:drawableStart="@drawable/ic_row_lock"
+            android:drawablePadding="@dimen/ui_space_8"
+            android:maxLines="3"
+            android:text="@string/pin_unlock_history"
+            android:visibility="gone" />
+
         <com.local.tgphotosync.FrostedGlassLayout
+            android:id="@+id/historyTokenEditor"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="@dimen/ui_space_12"

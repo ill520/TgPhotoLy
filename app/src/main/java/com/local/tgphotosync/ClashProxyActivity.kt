@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
 import android.view.View
+import android.view.WindowManager
 import android.widget.Button
 import android.widget.EditText
 import android.widget.RadioButton
@@ -54,6 +55,8 @@ internal class ClashProxyActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         Appearance.applyTheme(this)
         super.onCreate(savedInstanceState)
+        // 订阅链接和节点里常带登录凭证：禁止截屏和录屏，最近任务缩略图也不显示内容（思路来自公开库 3 号修改请求）。
+        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         setContentView(R.layout.activity_clash_proxy)
         GlassWindowHelper.enableEdgeToEdge(this)
         bindPageNavigation(R.id.btnClashBack, R.id.clashContent)

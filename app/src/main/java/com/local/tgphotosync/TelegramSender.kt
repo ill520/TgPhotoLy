@@ -28,9 +28,10 @@ internal val dayLabel = DateTimeFormatter.ofPattern("uuuu年MM月dd日", Locale.
 internal fun dividerFor(date: LocalDate, previous: String?): String? {
     val iso = date.toString()
     if (iso == previous) return null
-    val day = "<u>${date.format(dayLabel)}</u>"
+    // 分隔线日期跟随界面语言：中文为「2026年12月17日」，英文为「Dec 17, 2026」。
+    val day = "<u>${RuntimeText.outgoing(date.format(dayLabel))}</u>"
     if (previous?.take(7) == iso.take(7)) return "$day\n────────────────────"
-    val month = date.format(DateTimeFormatter.ofPattern("uuuu年 MM月", Locale.ROOT))
+    val month = RuntimeText.outgoing(date.format(DateTimeFormatter.ofPattern("uuuu年 MM月", Locale.ROOT)))
     return "<blockquote>🗓 <b>【 $month 】</b>\n$day\n▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓</blockquote>"
 }
 
@@ -65,22 +66,23 @@ internal fun formatMediaCaption(
     volume: SplitVolume? = null
 ): String = buildString {
     append(time.format(captionTimestamp))
-    if (resend) append("（补）")
+    // 配文跟随界面语言：标记、来源和分卷说明在英文界面下发英文。
+    if (resend) append(RuntimeText.outgoing("（补）"))
     // 超限文件按分卷发送，每卷注明第几卷，避免接收方漏下。
-    if (volume != null) append("（分卷 ${volume.index}/${volume.count}）")
+    if (volume != null) append(RuntimeText.outgoing("（分卷 ${volume.index}/${volume.count}）"))
     if (!city.isNullOrBlank()) {
         append(' ')
         append(escapeCaptionText(city))
     }
     if (!source.isNullOrBlank()) {
         append(" <u>")
-        append(escapeCaptionText(source))
+        append(escapeCaptionText(RuntimeText.outgoing(source)))
         append("</u>")
     }
     // 只在第 1 卷说明怎么还原，后面的卷保持简短。
     if (volume != null && volume.index == 1) {
         append('\n')
-        append("原件超过 49.5 MiB，已分成 ${volume.count} 卷。下载全部分卷后，用 7-Zip 或 ZArchiver 打开 .001 解压即可得到原件。")
+        append(RuntimeText.outgoing("原件超过 49.5 MiB，已分成 ${volume.count} 卷。下载全部分卷后，用 7-Zip 或 ZArchiver 打开 .001 解压即可得到原件。"))
     }
 }
 
@@ -470,7 +472,7 @@ internal class TelegramSender(
                 else -> "未收到有效的 HTTP 状态码或发送回执。"
             })
         if (apiCode == 429) {
-            val retry = (receipt.retryAfter ?: 15).coerceAtLeast(1)
+            val retry = clampRetryAfter(receipt.retryAfter)
             rate.deferAll(retry)
             definitelyNotDelivered()
             report("[TG-429] Telegram 限流（HTTP $code）。所有频道等待 $retry 秒后自动重试。")

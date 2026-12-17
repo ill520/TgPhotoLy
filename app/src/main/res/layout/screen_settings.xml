@@ -54,6 +54,18 @@
             android:layout_height="wrap_content"
             android:text="@string/live_routes_title" />
 
+        <Button
+            android:id="@+id/btnUnlockDestination"
+            style="@style/Widget.TgPhotoLy.Secondary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="@dimen/ui_space_12"
+            android:drawableStart="@drawable/ic_row_lock"
+            android:drawablePadding="@dimen/ui_space_8"
+            android:maxLines="3"
+            android:text="@string/pin_unlock_routes"
+            android:visibility="gone" />
+
         <include
             android:id="@+id/realtimeRouteCards"
             layout="@layout/realtime_route_cards"
@@ -127,6 +139,13 @@
             app:glassVariant="card">
 
             <Button
+                android:id="@+id/btnSettingsLocks"
+                style="@style/Widget.TgPhotoLy.DrawerItem"
+                android:drawableEnd="@drawable/ic_row_chevron"
+                android:drawableStart="@drawable/ic_row_lock"
+                android:text="@string/pin_locks" />
+
+            <Button
                 android:id="@+id/btnSettingsCustomize"
                 style="@style/Widget.TgPhotoLy.DrawerItem"
                 android:drawableEnd="@drawable/ic_row_chevron"
@@ -139,6 +158,13 @@
                 android:drawableEnd="@drawable/ic_row_chevron"
                 android:drawableStart="@drawable/ic_row_app_icon"
                 android:text="@string/nav_app_icon" />
+
+            <Button
+                android:id="@+id/btnSettingsLanguage"
+                style="@style/Widget.TgPhotoLy.DrawerItem"
+                android:drawableEnd="@drawable/ic_row_chevron"
+                android:drawableStart="@drawable/ic_row_language"
+                android:text="@string/language_title" />
 
             <Button
                 android:id="@+id/btnSettingsAdvanced"

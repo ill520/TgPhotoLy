@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="sync_notice_settings">打开同步通知设置</string>
-    <string name="sync_notice_required">请开启同步通知后再开始备份</string>
-    <string name="sync_notice_help">请允许本软件发通知，并打开「相册同步」这一类通知。同步时会显示一条静音通知，可以从通知里暂停。</string>
-    <string name="sync_notice_waiting_history_title">实时照片正在等历史备份</string>
-    <string name="sync_notice_waiting_history">新拍的照片会在历史备份完成后发送。</string>
-    <string name="sync_notice_end_history_action">先发实时照片</string>
-    <string name="sync_notice_active">备份正在运行，可随时暂停。</string>
+    <string name="sync_notice_settings">Open sync notification settings</string>
+    <string name="sync_notice_required">Turn on sync notifications before starting backup</string>
+    <string name="sync_notice_help">Allow this app to send notifications and turn on the \"Gallery sync\" category. While syncing, a silent notification is shown and you can pause from it.</string>
+    <string name="sync_notice_waiting_history_title">Live photos are waiting for backfill</string>
+    <string name="sync_notice_waiting_history">New photos will be sent after the backfill finishes.</string>
+    <string name="sync_notice_end_history_action">Send live photos first</string>
+    <string name="sync_notice_active">Backup is running. You can pause at any time.</string>
     <string name="sync_notice_realtime_active" translatable="false">Syncing media in real time</string>
-    <string name="sync_upload_permission_changed">备份已暂停。请检查相册读取权限和同步通知，再打开应用继续。</string>
-    <string name="sync_system_timeout">系统已用完本时段的后台备份时间。进度已保留，请打开应用继续。</string>
-    <string name="resume_reminder_title">TgPhotoLy 备份已暂停</string>
-    <string name="resume_reminder_body">已保留进度。点此打开应用，查看并继续备份。</string>
+    <string name="sync_upload_permission_changed">Backup paused. Check the gallery permission and sync notifications, then open the app to continue.</string>
+    <string name="sync_system_timeout">The system used up this period\'s background backup time. Progress is kept; open the app to continue.</string>
+    <string name="resume_reminder_title">TgPhotoLy backup paused</string>
+    <string name="resume_reminder_body">Progress is kept. Tap to open the app, review and continue the backup.</string>
 </resources>

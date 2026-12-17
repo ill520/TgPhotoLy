@@ -1,21 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="trace_notification_check_log">同步需要检查。打开应用查看原因与处理方式。</string>
-    <string name="trace_title">此文件的首次记录（所有接收方共用）</string>
-    <string name="trace_no_data">没有留存这条记录的来源和阶段时间，无法从旧日志推算。</string>
-    <string name="trace_unavailable">暂时读不到同步时间线。关闭后重新打开可重试。</string>
-    <string name="trace_unknown">未记录</string>
-    <string name="trace_added">相册收录（系统估算，精确到秒）　%1$s</string>
-    <string name="trace_origin">首次识别的来源　%1$s</string>
-    <string name="trace_detected">应用首次发现　%1$s</string>
-    <string name="trace_readable">首次完整读取　%1$s</string>
-    <string name="trace_request">首次开始发送媒体请求　%1$s</string>
-    <string name="trace_receipt">首份 Telegram 成功回执　%1$s</string>
-    <string name="trace_receipt_hint">首份回执只代表其中一次发送成功。请按每条日志的结果核对。</string>
-    <string name="trace_first_attempt">本接收方首发尝试　%1$s</string>
-    <string name="trace_second_attempt">本接收方补发尝试　%1$s</string>
-    <string name="trace_last_issue">上次错误　%1$s</string>
-    <string name="trace_error_time">错误记录时间　%1$s</string>
-    <string name="trace_skip_time">跳过时间　%1$s</string>
-    <string name="trace_backfill">[MEDIA-REINDEX] 已隔离 %1$d 项疑似旧文件，不自动发送。可在历史相册核对。</string>
+    <string name="trace_notification_check_log">Sync needs checking. Open the app to see why and what to do.</string>
+    <string name="trace_title">First record of this file (shared by all destinations)</string>
+    <string name="trace_no_data">The source and stage times of this record weren\'t kept and can\'t be derived from old logs.</string>
+    <string name="trace_unavailable">Can\'t read the sync timeline right now. Close and reopen to retry.</string>
+    <string name="trace_unknown">Not recorded</string>
+    <string name="trace_added">Added to gallery (system estimate, to the second)　%1$s</string>
+    <string name="trace_origin">First detected source　%1$s</string>
+    <string name="trace_detected">First found by the app　%1$s</string>
+    <string name="trace_readable">First fully read　%1$s</string>
+    <string name="trace_request">First media request started　%1$s</string>
+    <string name="trace_receipt">First successful Telegram receipt　%1$s</string>
+    <string name="trace_receipt_hint">The first receipt only means one of the sends succeeded. Check each log entry\'s result.</string>
+    <string name="trace_first_attempt">First attempt to this destination　%1$s</string>
+    <string name="trace_second_attempt">Resend attempt to this destination　%1$s</string>
+    <string name="trace_last_issue">Last error　%1$s</string>
+    <string name="trace_error_time">Error recorded at　%1$s</string>
+    <string name="trace_skip_time">Skipped at　%1$s</string>
+    <string name="trace_backfill">[MEDIA-REINDEX] Held back %1$d items that look like old files; they won\'t be sent automatically. You can check them in older photo backup.</string>
 </resources>

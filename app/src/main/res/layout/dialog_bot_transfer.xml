@@ -1,0 +1,161 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:importantForAutofill="noExcludeDescendants"
+    android:saveEnabled="false">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="@dimen/ui_space_16">
+
+        <TextView
+            android:id="@+id/transferDetails"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:saveEnabled="false"
+            android:textColor="@color/app_ink"
+            android:textSize="@dimen/ui_body_text" />
+
+        <CheckBox
+            android:id="@+id/transferLock"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:checked="true"
+            android:minHeight="@dimen/ui_touch_target"
+            android:text="@string/transfer_locked"
+            android:textColor="@color/app_ink" />
+
+        <Button
+            android:id="@+id/transferScan"
+            style="@style/Widget.TgPhotoLy.Secondary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/ui_space_8"
+            android:text="@string/transfer_scan" />
+
+        <FrameLayout
+            android:id="@+id/transferCamera"
+            android:layout_width="match_parent"
+            android:layout_height="228dp"
+            android:visibility="gone" />
+
+        <EditText
+            android:id="@+id/transferInput"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/ui_space_8"
+            android:background="@drawable/settings_input_background"
+            android:hint="@string/transfer_paste"
+            android:imeOptions="flagNoPersonalizedLearning|flagNoExtractUi"
+            android:importantForAutofill="no"
+            android:inputType="textPassword"
+            android:maxLines="1"
+            android:minHeight="@dimen/ui_touch_target"
+            android:padding="@dimen/ui_space_12"
+            android:saveEnabled="false"
+            android:textColor="@color/app_ink"
+            android:textColorHint="@color/app_muted"
+            android:textSize="@dimen/ui_body_text" />
+
+        <TextView
+            android:id="@+id/transferHint"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/ui_space_8"
+            android:textColor="@color/app_ink_soft"
+            android:textSize="@dimen/ui_body_text" />
+
+        <EditText
+            android:id="@+id/transferPassword"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/ui_space_8"
+            android:background="@drawable/settings_input_background"
+            android:hint="@string/transfer_pw"
+            android:imeOptions="flagNoPersonalizedLearning|flagNoExtractUi"
+            android:importantForAutofill="no"
+            android:inputType="textPassword"
+            android:maxLines="1"
+            android:minHeight="@dimen/ui_touch_target"
+            android:padding="@dimen/ui_space_12"
+            android:saveEnabled="false"
+            android:textColor="@color/app_ink"
+            android:textColorHint="@color/app_muted"
+            android:textSize="@dimen/ui_body_text" />
+
+        <EditText
+            android:id="@+id/transferRepeat"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/ui_space_8"
+            android:background="@drawable/settings_input_background"
+            android:hint="@string/transfer_pw_again"
+            android:imeOptions="flagNoPersonalizedLearning|flagNoExtractUi"
+            android:importantForAutofill="no"
+            android:inputType="textPassword"
+            android:maxLines="1"
+            android:minHeight="@dimen/ui_touch_target"
+            android:padding="@dimen/ui_space_12"
+            android:saveEnabled="false"
+            android:textColor="@color/app_ink"
+            android:textColorHint="@color/app_muted"
+            android:textSize="@dimen/ui_body_text" />
+
+        <TextView
+            android:id="@+id/transferError"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/ui_space_8"
+            android:accessibilityLiveRegion="polite"
+            android:textColor="@color/app_danger"
+            android:visibility="gone" />
+
+        <ProgressBar
+            android:id="@+id/transferProgress"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_horizontal"
+            android:visibility="gone" />
+
+        <ImageView
+            android:id="@+id/transferQr"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:adjustViewBounds="true"
+            android:contentDescription="@string/transfer_qr_description"
+            android:importantForAccessibility="no"
+            android:saveEnabled="false"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/transferResult"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:fontFamily="monospace"
+            android:importantForAccessibility="no"
+            android:saveEnabled="false"
+            android:textColor="@color/app_ink"
+            android:textDirection="ltr"
+            android:visibility="gone" />
+
+        <Button
+            android:id="@+id/transferAction"
+            style="@style/Widget.TgPhotoLy.Primary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/ui_space_8"
+            android:text="@string/transfer_check" />
+
+        <Button
+            android:id="@+id/transferClose"
+            style="@style/Widget.TgPhotoLy.TextButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/ui_space_8"
+            android:text="@string/transfer_close" />
+
+    </LinearLayout>
+</ScrollView>

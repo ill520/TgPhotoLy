@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="nav_tab_home">主页</string>
-    <string name="nav_tab_records">记录</string>
-    <string name="nav_tab_settings">设置</string>
-    <string name="home_history_entry">补传以前的照片</string>
-    <string name="home_history_entry_hint">把手机里已有的照片和视频一次发到 Telegram</string>
-    <string name="settings_group_about">帮助与关于</string>
-    <string name="settings_appearance_row">外观：%1$s</string>
+    <string name="nav_tab_home">Home</string>
+    <string name="nav_tab_records">Records</string>
+    <string name="nav_tab_settings">Settings</string>
+    <string name="home_history_entry">Back up older photos</string>
+    <string name="home_history_entry_hint">Send the photos and videos already on your phone to Telegram in one go</string>
+    <string name="settings_group_about">Help &amp; about</string>
+    <string name="settings_appearance_row">Appearance: %1$s</string>
 </resources>

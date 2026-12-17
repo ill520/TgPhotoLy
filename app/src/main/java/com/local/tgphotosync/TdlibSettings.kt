@@ -2,6 +2,8 @@ package com.local.tgphotosync
 
 import android.content.Context
 import android.net.Uri
+import android.util.Base64
+import java.security.SecureRandom
 import java.util.Locale
 
 /** 增强通道走哪条网络路线。 */
@@ -13,6 +15,9 @@ internal enum class TdlibProxyMode {
 }
 
 internal data class MtProxy(val server: String, val port: Int, val secret: String)
+
+/** [fresh] 仅表示本次生成，不能据此推断旧缓存已经清理完毕。 */
+internal class TdlibDbKey(val bytes: ByteArray, val fresh: Boolean)
 
 /**
  * 增强通道（TDLib）的设置。应用编号与密钥由用户在 my.telegram.org 申请后自己填写；
@@ -26,6 +31,9 @@ internal object TdlibSettings {
     private const val KEY_MT_SERVER = "mtproxy_server"
     private const val KEY_MT_PORT = "mtproxy_port"
     private const val KEY_MT_SECRET = "mtproxy_secret"
+    private const val KEY_DB_KEY = "db_key"
+    private const val KEY_CACHE_MIGRATED = "encrypted_cache_migrated_v1"
+    private const val DB_KEY_BYTES = 32
 
     internal fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -72,6 +80,44 @@ internal object TdlibSettings {
         else "保存失败，请重试"
     }
 
+    /**
+     * 本地数据库密钥（思路来自公开库 3 号修改请求）：首次使用时随机生成 32 字节，
+     * 与令牌一样经安卓安全存储加密后保存。密钥已被系统永久清除或数据损坏时重新生成；
+     * 安全存储暂时不可用时返回 null，不生成新密钥，以免误把还能用的数据库清掉。
+     */
+    @Synchronized
+    fun databaseKey(context: Context): TdlibDbKey? {
+        val p = prefs(context)
+        when (val opened = BotTokenVault.openDetailed(p.getString(KEY_DB_KEY, null))) {
+            is BotTokenVault.OpenResult.Plain -> {
+                val bytes = try { Base64.decode(opened.value, Base64.NO_WRAP) } catch (_: IllegalArgumentException) { null }
+                if (bytes != null && bytes.size == DB_KEY_BYTES) return TdlibDbKey(bytes, fresh = false)
+            }
+            BotTokenVault.OpenResult.Empty -> Unit
+            BotTokenVault.OpenResult.Unavailable -> return null
+        }
+        val bytes = ByteArray(DB_KEY_BYTES).also { SecureRandom().nextBytes(it) }
+        val sealed = try { BotTokenVault.seal(Base64.encodeToString(bytes, Base64.NO_WRAP)) } catch (_: BotTokenVault.VaultUnavailable) {
+            return null
+        }
+        // 密钥与待清理状态同时落盘。即使下一行就被系统终止，重新启动仍会清理旧缓存。
+        val saved = p.edit().putString(KEY_DB_KEY, sealed).putBoolean(KEY_CACHE_MIGRATED, false).commit()
+        return if (saved) TdlibDbKey(bytes, fresh = true) else null
+    }
+
+    /** 无标记也视为待清理，覆盖旧预览版已经生成密钥、尚未完成迁移的情况。 */
+    @Synchronized
+    internal fun migrateCache(context: Context, clearCache: () -> Boolean): Boolean {
+        val p = prefs(context)
+        if (p.getBoolean(KEY_CACHE_MIGRATED, false)) return true
+        if (!p.contains(KEY_DB_KEY) || !clearCache()) return false
+        if (p.edit().putBoolean(KEY_CACHE_MIGRATED, true).commit()) return true
+        // commit 失败也可能已更新进程内的读取结果，不能误放行。
+        p.edit().putBoolean(KEY_CACHE_MIGRATED, false).apply()
+        return false
+    }
+
+    @Synchronized
     fun clear(context: Context) = prefs(context).edit().clear().commit()
 }
 

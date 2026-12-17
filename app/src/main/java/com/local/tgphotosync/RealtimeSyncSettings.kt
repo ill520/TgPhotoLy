@@ -257,6 +257,7 @@ internal object RealtimeSyncSettings {
     /** 窗口 2（第二转发方向）的独立开关。与窗口 1 互不影响；切换后请求重新扫描使之立即生效。 */
     @Synchronized
     fun setSecondEnabled(context: Context, enabled: Boolean): Boolean {
+        if (enabled && !PinAccess.mayEdit(context)) return false
         val preferences = prefs(context)
         if (preferences.getBoolean(KEY_SECOND_ENABLED, false) == enabled) return true
         val previousRevision = currentRevision(context)
@@ -290,6 +291,7 @@ internal object RealtimeSyncSettings {
 
     @Synchronized
     fun useHistory(context: Context): Boolean {
+        if (!PinAccess.mayEdit(context)) return false
         val revision = ForwardingRoutes.credentialRevision(context, history = false)
         val config = try { verifiedHistoryForRealtime(context) } catch (_: IllegalArgumentException) { return false }
         if (revision != ForwardingRoutes.credentialRevision(context, history = false)) return false
@@ -308,6 +310,7 @@ internal object RealtimeSyncSettings {
         slot: LiveRouteSlot = LiveRouteSlot.FIRST, expectedRevision: Long? = null,
         expectedCredentialRevision: Long? = null, targetTitle: String? = null
     ): Boolean {
+        if (!PinAccess.mayEdit(context)) return false
         // 窗口 1 用主令牌与其版本号校验，窗口 2 用第二转发方向的独立令牌与独立版本号校验。
         val revision = credentialRevisionFor(context, slot)
         if (expectedRevision != null && expectedRevision != currentRevision(context)) return false

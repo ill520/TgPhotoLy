@@ -1,0 +1,7 @@
+# TDLib 官方随库附带的 Java 接口（其中 TdApi.java 由 TDLib 自动生成，约 5.4 MB）。
+# 标为外部代码后，GitHub 的语言统计按本项目自己写的 Kotlin 计算，差异视图也会默认折叠这些文件。
+app/src/main/java/org/drinkless/tdlib/** linguist-vendored=true
+app/src/main/java/org/drinkless/tdlib/TdApi.java linguist-generated=true
+
+# 自行编译的 TDLib 原生库
+app/src/main/jniLibs/** binary linguist-vendored=true

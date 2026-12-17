@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 简体中文界面文字（中文手机显示）。英文默认文字在 values/ 同名文件里，两边条目需保持一致。 -->
+<resources>
+    <string name="home_transfer_alert_failed">%1$s发送失败</string>
+    <string name="home_transfer_alert_oversized">%1$s有超限文件已跳过</string>
+    <string name="home_transfer_alert_pending">%1$s有待核对的发送</string>
+    <string name="home_transfer_alert_retry">%1$s等待自动补发</string>
+    <string name="home_transfer_alert_review">核对发送</string>
+    <string name="home_transfer_alert_details">查看日志</string>
+    <string name="home_transfer_alert_more">最近显示 3 项 · 查看其余异常日志</string>
+    <string name="home_transfer_alert_log_choice">要查看哪份日志？</string>
+    <string name="home_transfer_alert_load_error">无法读取日志，请稍后再试。</string>
+    <string name="home_transfer_alert_dismiss">关闭提醒</string>
+    <string name="home_transfer_alert_dismiss_error">提醒未能关闭，请稍后再试。</string>
+    <string name="home_transfer_history_gallery">历史相册</string>
+    <string name="home_transfer_live_gallery">实时相册</string>
+    <string name="home_transfer_legacy_gallery">旧版相册</string>
+    <string name="transfer_oversized_reason">[MEDIA-SIZE] 文件超过 3.5 GiB，分卷也无法自动发送，已跳过。可用官方 Telegram 手动发送。</string>
+    <string name="transfer_oversized_manual">手动发送</string>
+</resources>

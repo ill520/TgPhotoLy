@@ -528,7 +528,7 @@ internal class SyncRecordsScreen(
                 }
                 if (result == Resolution.SAVED || result == Resolution.NOT_FOUND) onPendingReviewChanged()
                 val feedback = activity.getString(message)
-                Toast.makeText(activity, if (result == Resolution.SAVED && scope == LogMediaScope.REALTIME) "$feedback\n${pendingResumeHint()}" else feedback,
+                Toast.makeText(activity, RuntimeText.display(if (result == Resolution.SAVED && scope == LogMediaScope.REALTIME) "$feedback\n${pendingResumeHint()}" else feedback),
                     Toast.LENGTH_LONG).show()
                 refresh()
             }
@@ -627,7 +627,7 @@ internal class SyncRecordsScreen(
                     runningTaskHandles(scope) -> activity.getString(R.string.failure_retry_queued_running, changed)
                     else -> activity.getString(R.string.records_scope_retry_queued, changed)
                 }
-                Toast.makeText(activity, message, Toast.LENGTH_LONG).show()
+                Toast.makeText(activity, RuntimeText.display(message), Toast.LENGTH_LONG).show()
                 refresh()
             }
         }

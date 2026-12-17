@@ -22,7 +22,7 @@ import java.util.concurrent.atomic.AtomicReference
 /**
  * 录音机锁定录音与手动分享：模拟 Shizuku 可用 / 掉线，确认录音机录音（新录音和历史补传）发送、
  * 掉线时其他录音照常发送并提示、恢复后继续；从其他 App 分享的录音复制后发送、发完删除副本，
- * 与录音机录音同名同大小时不重复发送；拒绝 file:// 链接、本软件自己的内容和非录音文件。全程离线。
+ * 与录音机录音同名且内容一致时不重复发送；拒绝 file:// 链接、本软件自己的内容和非录音文件。全程离线。
  */
 internal fun checkRecordingLocked(test: Instrumentation, output: Bundle) {
     val ctx = test.targetContext
@@ -145,34 +145,49 @@ internal fun checkRecordingLocked(test: Instrumentation, output: Bundle) {
 
         // 手动分享：拒绝不安全或非录音的内容。
         val ownFile = File(ctx.filesDir, "secret.m4a").apply { writeBytes(ByteArray(10)) }
-        check(SharedRecordings.accept(ctx, listOf(Uri.fromFile(ownFile))) is SharedRecordings.Result.Rejected)
-        check(SharedRecordings.accept(ctx, listOf(Uri.parse("content://${ctx.packageName}.files/secret.m4a"))) is
+        check(SharedRecordings.accept(ctx, SharedRecordings.prepare(ctx, listOf(Uri.fromFile(ownFile)))) is SharedRecordings.Result.Rejected)
+        check(SharedRecordings.accept(ctx, SharedRecordings.prepare(ctx, listOf(Uri.parse("content://${ctx.packageName}.files/secret.m4a")))) is
             SharedRecordings.Result.Rejected)
         ownFile.delete()
         val notAudio = insertAudio(ctx, "说明.txt", ByteArray(20), "text/plain", mediaUris, downloads = true)
-        check(SharedRecordings.accept(ctx, listOf(notAudio)) is SharedRecordings.Result.Rejected)
+        check(SharedRecordings.accept(ctx, SharedRecordings.prepare(ctx, listOf(notAudio))) is SharedRecordings.Result.Rejected)
 
-        // 分享与录音机里同名同大小的录音：视为同一条，不重复发送，副本删除。
+        // 分享与录音机里同名且内容一致的录音：视为同一条，不重复发送，副本删除。
         val duplicate = insertAudio(ctx, newRecorder, newRecorderBytes, "audio/mp4", mediaUris)
         val fresh = insertAudio(ctx, "分享录音 004.m4a", ByteArray(1000) { 6 }, "audio/mp4", mediaUris)
-        val accepted = SharedRecordings.accept(ctx, listOf(duplicate, fresh))
+        val accepted = SharedRecordings.accept(ctx, SharedRecordings.prepare(ctx, listOf(duplicate, fresh)))
         check(accepted == SharedRecordings.Result.Accepted(2)) { "分享录音接收结果不符：$accepted" }
         await("分享录音送达") { "分享录音 004.m4a" in arrived }
         await("分享副本清理") { SharedRecordings.dir(ctx).listFiles().orEmpty().isEmpty() }
         check(captions.getValue(newRecorder).size == 1) { "同一条录音分享后被重复发送" }
         check(arrived.size == arrived.toSet().size) { "录音被重复发送：$arrived" }
+        // 先分享、后在已授权来源出现时也要按内容核对。让一段更晚的对照录音走完全程。
+        val sharedFirst = "分享录音 004.m4a"
+        val control = "对照录音 005.m4a"
+        val time = System.currentTimeMillis()
+        putRecorder("Recordings/$sharedFirst", ByteArray(1000) { 6 }, time)
+        putRecorder("Recordings/$control", ByteArray(600) { 22 }, time + 1)
+        SyncService.requestRecordingScan()
+        await("分享先于录音机") { control in arrived }
+        check(arrived.count { it == sharedFirst } == 1) { "分享后同内容被录音机来源重发" }
+        val different = insertAudio(ctx, newRecorder, ByteArray(newRecorderBytes.size) { 7 }, "audio/mp4",
+            mediaUris, subdir = "/alternate")
+        check(SharedRecordings.accept(ctx, SharedRecordings.prepare(ctx, listOf(different))) ==
+            SharedRecordings.Result.Accepted(1))
+        await("同名等长的另一个内容") { arrived.count { it == newRecorder } == 2 && SharedRecordings.files(ctx).isEmpty() }
         output.putString("recording_share_import", "PASS: 分享的录音复制后发送并删除副本，与录音机同一条录音不重复发送，不安全或非录音内容被拒绝")
     }
 }
 
-private fun insertAudio(ctx: Context, name: String, bytes: ByteArray, mime: String, created: MutableList<Uri>,
-                        downloads: Boolean = false): Uri {
+internal fun insertAudio(ctx: Context, name: String, bytes: ByteArray, mime: String, created: MutableList<Uri>,
+                         downloads: Boolean = false, subdir: String = "", pending: Boolean = false): Uri {
     val collection = if (downloads) MediaStore.Downloads.EXTERNAL_CONTENT_URI else MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
     val folder = if (downloads) "Download/TgPhotoLyShareTest" else "Music/TgPhotoLyShareTest"
     val values = ContentValues().apply {
         put(MediaStore.MediaColumns.DISPLAY_NAME, name)
         put(MediaStore.MediaColumns.MIME_TYPE, mime)
-        put(MediaStore.MediaColumns.RELATIVE_PATH, folder)
+        put(MediaStore.MediaColumns.RELATIVE_PATH, folder + subdir)
+        if (pending) put(MediaStore.MediaColumns.IS_PENDING, 1)
     }
     val uri = checkNotNull(ctx.contentResolver.insert(collection, values)) { "无法创建测试分享文件" }
     created.add(uri)

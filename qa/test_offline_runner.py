@@ -2,7 +2,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-from offline_avd import APP, EXPECT, device, foreground, main, verify, verify_preview
+from offline_avd import APP, EXPECT, device, foreground, main, run_case, verify, verify_preview
 
 
 class RunnerContract(unittest.TestCase):
@@ -46,6 +46,8 @@ class RunnerContract(unittest.TestCase):
                 nonlocal state
                 if args[0] == "install" or args[1:3] == ("pm", "clear"):
                     return "Success"
+                if args[1:4] == ("cmd", "locale", "get-app-locales"):
+                    return "Locales for preview are [zh-CN]"
                 if args[1:3] == ("locksettings", "get-disabled"):
                     return state
                 if args[1:3] == ("locksettings", "set-disabled"):
@@ -112,6 +114,8 @@ class RunnerContract(unittest.TestCase):
             def response(*args, **kwargs):
                 if args[0] == "install" or args[1:3] == ("pm", "clear"):
                     return "Success"
+                if args[1:4] == ("cmd", "locale", "get-app-locales"):
+                    return "Locales for preview are [zh-CN]"
                 if args[1:3] == ("am", "start"):
                     return "Starting: offline\nStatus: ok"
                 if args[1:3] == ("am", "instrument"):
@@ -134,3 +138,30 @@ class RunnerContract(unittest.TestCase):
             self.assertLess(media_idle, permission)
             self.assertLess(permission, front)
             self.assertLess(front, test)
+
+    def test_app_language_set_after_clear_and_checked(self):
+        # 既有场景用中文界面；英文检查场景用英文；系统未接受设置时在开测前报错。
+        for case, locale, accepted in [("gallery-review", "zh-CN", True), ("language-english", "en", True),
+                                       ("gallery-review", "zh-CN", False)]:
+            def response(*args, **kwargs):
+                if args[1:3] == ("pm", "clear"):
+                    return "Success"
+                if args[1:4] == ("cmd", "locale", "get-app-locales"):
+                    return f"Locales for preview are [{locale if accepted else ''}]"
+                if args[1:3] == ("am", "instrument"):
+                    return self.transcript(EXPECT[case])
+                return ""
+            adb = Mock(side_effect=response)
+            with self.subTest(case=case, accepted=accepted), patch("offline_avd.foreground"), patch("builtins.print"):
+                if not accepted:
+                    with self.assertRaisesRegex(ValueError, "应用语言"):
+                        run_case(adb, case)
+                    self.assertFalse(any(c.args[1:3] == ("am", "instrument") for c in adb.call_args_list))
+                    continue
+                run_case(adb, case)
+            calls = [call.args for call in adb.call_args_list]
+            cleared = calls.index(("shell", "pm", "clear", APP))
+            chosen = calls.index(("shell", "cmd", "locale", "set-app-locales", APP, "--locales", locale))
+            test = next(i for i, c in enumerate(calls) if c[1:3] == ("am", "instrument"))
+            self.assertLess(cleared, chosen)
+            self.assertLess(chosen, test)

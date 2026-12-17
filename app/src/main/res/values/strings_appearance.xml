@@ -1,8 +1,8 @@
 <resources>
-    <string name="theme_light">浅色</string>
-    <string name="theme_dark">深色</string>
-    <string name="theme_flag">蓝粉白</string>
-    <string name="theme_starry">星空</string>
-    <string name="theme_switch">切换主题</string>
-    <string name="theme_switch_description">当前主题为%1$s，点按切换为%2$s</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="theme_flag">Blue-pink-white</string>
+    <string name="theme_starry">Starry</string>
+    <string name="theme_switch">Switch theme</string>
+    <string name="theme_switch_description">Current theme: %1$s. Tap to switch to %2$s</string>
 </resources>

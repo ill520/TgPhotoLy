@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pin_locks">密码锁</string>
+    <string name="pin_app_title">应用锁</string>
+    <string name="pin_routes_title">令牌与转发方向锁</string>
+    <string name="pin_app_description">打开应用、从后台返回或熄屏后，需要输入 6 位数字密码。同步会继续运行，仍可随时暂停。</string>
+    <string name="pin_routes_description">查看或修改机器人令牌、编辑转发方向、导入或导出恢复码前，需要输入 4 位数字密码。离开当前页后重新上锁。</string>
+    <string name="pin_warning">密码只在本机生效，无法找回。清除应用数据会丢失配置和同步记录。换机恢复码不包含这两把锁。</string>
+    <string name="pin_enabled">%1$s · 已开启</string>
+    <string name="pin_disabled">%1$s · 未开启</string>
+    <string name="pin_change">修改密码</string>
+    <string name="pin_enable">设置密码</string>
+    <string name="pin_disable">关闭此锁</string>
+    <string name="pin_current">请输入当前的 %1$d 位密码</string>
+    <string name="pin_confirm_disable">输入当前 %1$d 位密码以关闭此锁</string>
+    <string name="pin_verify">请输入 %1$d 位数字密码</string>
+    <string name="pin_set">请设置 %1$d 位数字密码</string>
+    <string name="pin_confirm">请再次输入新密码</string>
+    <string name="pin_mismatch">两次密码不同，请重新设置</string>
+    <string name="pin_wrong">密码错误，还可尝试 %1$d 次</string>
+    <plurals name="pin_blocked">
+        <item quantity="other">尝试次数过多，请在 %1$d 秒后再试</item>
+    </plurals>
+    <string name="pin_busy">正在验证…</string>
+    <string name="pin_unavailable">暂时无法读取或保存密码。请确认手机已解锁、存储空间充足，再重试。</string>
+    <string name="pin_progress">已输入 %1$d 位，共 %2$d 位</string>
+    <string name="pin_delete">删除</string>
+    <string name="pin_close">退出</string>
+    <string name="pin_pause">暂停全部同步</string>
+    <string name="pin_unlock_token">解锁机器人令牌和恢复码</string>
+    <string name="pin_unlock_history">解锁历史机器人令牌</string>
+    <string name="pin_unlock_routes">解锁并编辑转发方向</string>
+    <string name="pin_unlock_second">解锁第二机器人和转发方向</string>
+    <string name="pin_destination">当前转发方向  %1$s\n%2$s</string>
+    <string name="pin_no_target">未设置</string>
+    <string name="pin_history_target">使用历史相册配置</string>
+    <string name="pin_updated">%1$s已更新</string>
+    <string name="pin_off">%1$s已关闭</string>
+</resources>

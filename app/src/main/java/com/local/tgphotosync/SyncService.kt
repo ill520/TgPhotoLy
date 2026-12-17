@@ -71,6 +71,11 @@ internal data class SyncSnapshot(
 }
 
 class SyncService : BackupForegroundService() {
+    /** Android 12 及以下：服务里的文字跟随应用内选择的语言。 */
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLanguage.localized(newBase))
+    }
+
     companion object {
         internal const val CHANNEL = "tg_photo_sync_channel"
         internal const val ACTION_RESUME_AFTER_BOOT = "com.local.tgphotosync.RESUME_AFTER_BOOT"
@@ -1986,7 +1991,7 @@ class SyncService : BackupForegroundService() {
         }
         val publicNotice = base().setContentText(getString(if (waitingForHistory)
             R.string.sync_notice_waiting_history else R.string.sync_notice_active)).build()
-        val shown = if (waitingForHistory) getString(R.string.sync_notice_waiting_history) + "\n" + text else text
+        val shown = RuntimeText.display(if (waitingForHistory) getString(R.string.sync_notice_waiting_history) + "\n" + text else text)
         return base().setContentText(shown).setStyle(NotificationCompat.BigTextStyle().bigText(shown))
             .setPublicVersion(publicNotice).setVisibility(NotificationCompat.VISIBILITY_PRIVATE).build()
     }

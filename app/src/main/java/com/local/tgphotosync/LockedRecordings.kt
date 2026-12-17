@@ -63,7 +63,7 @@ internal object LockedRecordings {
 
     fun state(context: Context): LockedRecordingState = source.state(context)
 
-    /** 录音机里的录音。编号用「文件名 + 大小」，与从录音机分享过来的同一条录音一致，避免重复发送。 */
+    /** 录音机保留原有编号，跨来源去重另核对成功发送时的内容指纹。 */
     fun files(context: Context): List<RecordingDocument> {
         when (source.state(context)) {
             LockedRecordingState.READY -> Unit

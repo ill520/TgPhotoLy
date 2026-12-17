@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 简体中文界面文字（中文手机显示）。英文默认文字在 values/ 同名文件里，两边条目需保持一致。 -->
+<resources>
+    <string name="nav_second_route">第二转发方向</string>
+    <string name="second_route_intro">这是一个独立的备份方向，使用单独的机器人和单独的频道。开启后即使主页暂停也会继续备份；发送结果在记录页和通知栏照常显示。</string>
+    <string name="second_route_step_token">第 1 步：独立机器人令牌</string>
+    <string name="second_route_step_target">第 2 步：接收频道和转发内容</string>
+    <string name="second_route_step_switch">第 3 步：开启</string>
+    <string name="second_route_token_help">填写另一个机器人的令牌（来自 @BotFather），与主方向互不影响。保存后不再显示明文。</string>
+    <string name="second_route_token_save">保存令牌</string>
+    <string name="second_route_token_clear">清空令牌</string>
+    <string name="second_route_token_unsaved">令牌尚未保存。点「保存令牌」后再核验接收频道。</string>
+    <string name="second_route_token_set">已设置机器人令牌。</string>
+    <string name="second_route_save_token_first">独立机器人令牌还没保存。请先点上方「保存令牌」再核验接收频道。</string>
+    <string name="second_route_token_missing">请先填写独立机器人令牌。</string>
+    <string name="second_route_token_invalid">令牌格式不正确，请从 @BotFather 复制完整令牌。</string>
+    <string name="second_route_token_saved">令牌已保存。</string>
+    <string name="second_route_token_replace_hint">已保存。如需更换，在这里粘贴新令牌</string>
+    <string name="second_route_token_save_failed">无法保存令牌，请解锁手机或检查剩余空间后重试。</string>
+    <string name="second_route_switch">开启第二转发方向</string>
+    <string name="second_route_switch_help">单独控制第二方向是否转发，不影响主页的实时同步。主页暂停时这里照常转发；只转发打开开关之后新保存的照片和视频。在通知栏点「暂停」会停下全部转发。</string>
+    <string name="second_route_state_off">已关闭。</string>
+    <string name="second_route_state_need_token">还没生效：请先完成第 1 步，保存独立机器人令牌。</string>
+    <string name="second_route_state_need_sources">还没生效：请在第 2 步勾选要转发的内容。</string>
+    <string name="second_route_state_need_target">还没生效：请在第 2 步填写接收频道并点「确认」核验。</string>
+    <string name="second_route_state_need_main_token">还没生效：第二转发方向借用主转发的后台服务运行，请先在「设置 → 机器人令牌」保存主机器人令牌。</string>
+    <string name="second_route_state_running">正在转发。通知栏会显示同步状态，发送结果见「记录」页。</string>
+    <string name="second_route_state_stopped">后台同步已停止（例如在通知栏点了暂停）。点下面按钮重新开始。</string>
+    <string name="second_route_restart">重新开始转发</string>
+    <string name="second_route_edit_while_running">第二转发方向正在转发。请先关闭第 3 步的开关，再修改这里的设置。</string>
+    <string name="second_route_token_rejected">[TG-401] Telegram 已拒绝第二转发方向的机器人令牌，第二方向已停用，主方向不受影响。请在「高级功能 → 第二转发方向」换一个新令牌并重新核验频道。</string>
+    <string name="second_route_only_status">第二转发方向运行中</string>
+    <string name="second_route_switch_failed">无法保存开关状态，请稍后重试。</string>
+    <string name="second_route_need_token">请先填写并保存独立机器人令牌。</string>
+    <string name="second_route_need_notification">请先允许通知，才能在后台持续备份。</string>
+    <string name="second_route_need_media">请先授予完整的相册访问权限。</string>
+</resources>

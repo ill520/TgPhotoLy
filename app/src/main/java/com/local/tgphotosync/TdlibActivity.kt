@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.view.View
+import android.view.WindowManager
 import android.widget.Button
 import android.widget.EditText
 import android.widget.RadioGroup
@@ -37,6 +38,8 @@ internal class TdlibActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         Appearance.applyTheme(this)
         super.onCreate(savedInstanceState)
+        // 应用密钥和 MTProxy 密钥以明文显示：禁止截屏和录屏，最近任务缩略图也不显示内容（思路来自公开库 3 号修改请求）。
+        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         setContentView(R.layout.activity_tdlib)
         GlassWindowHelper.enableEdgeToEdge(this)
         bindPageNavigation(R.id.btnTdlibBack, R.id.tdlibContent)

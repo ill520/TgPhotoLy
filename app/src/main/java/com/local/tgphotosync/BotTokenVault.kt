@@ -1,11 +1,13 @@
 package com.local.tgphotosync
 
 import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import java.io.IOException
 import java.security.GeneralSecurityException
 import java.security.KeyStore
+import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -47,23 +49,53 @@ internal object BotTokenVault {
         }
     }
 
-    /** 旧版明文原样返回。密文无法解开（密钥被系统清除或数据损坏）时返回空字符串，等待用户重新填写。 */
-    fun open(stored: String?): String? {
-        if (stored == null || !isSealed(stored)) return stored
+    /**
+     * 读取结果分三种（思路来自公开库 3 号修改请求）：
+     * - [OpenResult.Plain]：解密成功，或旧版明文；
+     * - [OpenResult.Empty]：未设置、数据损坏，或密钥已被系统永久清除，需要用户重新填写；
+     * - [OpenResult.Unavailable]：安全存储暂时不可用（例如刚开机、系统密钥服务未就绪），稍后可能恢复，
+     *   调用方不得据此覆盖、继承或清空已保存的数据。
+     */
+    sealed interface OpenResult {
+        data class Plain(val value: String) : OpenResult
+        data object Empty : OpenResult
+        data object Unavailable : OpenResult
+    }
+
+    fun openDetailed(stored: String?): OpenResult {
+        if (stored.isNullOrEmpty()) return OpenResult.Empty
+        if (!isSealed(stored)) return OpenResult.Plain(stored)
+        val raw = try {
+            Base64.decode(stored.substring(PREFIX.length), Base64.NO_WRAP)
+        } catch (_: IllegalArgumentException) {
+            return OpenResult.Empty
+        }
+        if (raw.size <= IV_BYTES) return OpenResult.Empty
         return try {
-            val raw = Base64.decode(stored.substring(PREFIX.length), Base64.NO_WRAP)
-            if (raw.size <= IV_BYTES) return ""
-            val key = keyStore().getKey(ALIAS, null) as? SecretKey ?: return ""
+            val key = keyStore().getKey(ALIAS, null) as? SecretKey ?: return OpenResult.Empty
             val cipher = Cipher.getInstance(CIPHER)
             cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, raw, 0, IV_BYTES))
             cipher.updateAAD(associatedData)
-            cipher.doFinal(raw, IV_BYTES, raw.size - IV_BYTES).toString(Charsets.UTF_8)
+            OpenResult.Plain(cipher.doFinal(raw, IV_BYTES, raw.size - IV_BYTES).toString(Charsets.UTF_8))
+        } catch (_: KeyPermanentlyInvalidatedException) {
+            OpenResult.Empty
+        } catch (_: AEADBadTagException) {
+            OpenResult.Empty
         } catch (_: GeneralSecurityException) {
-            ""
+            OpenResult.Unavailable
         } catch (_: IOException) {
-            ""
+            OpenResult.Unavailable
         } catch (_: RuntimeException) {
-            ""
+            OpenResult.Unavailable
+        }
+    }
+
+    /** 旧版明文原样返回。解不开（无论永久还是暂时）时返回空字符串；需要区分时用 [openDetailed]。 */
+    fun open(stored: String?): String? {
+        if (stored == null || !isSealed(stored)) return stored
+        return when (val result = openDetailed(stored)) {
+            is OpenResult.Plain -> result.value
+            OpenResult.Empty, OpenResult.Unavailable -> ""
         }
     }
 

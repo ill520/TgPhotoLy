@@ -2,9 +2,9 @@
 <resources>
     <color name="pal_field_success">#15703A</color>
     <item name="tag_field_check" type="id" />
-    <string name="field_check_passed">校验通过</string>
-    <string name="token_field_empty">还没有填写机器人令牌。请从 Telegram 的 @BotFather 复制完整令牌并粘贴。</string>
-    <string name="token_field_invalid">令牌格式不正确。请复制 @BotFather 提供的完整令牌，包含数字、冒号和后面的密钥。</string>
-    <string name="token_field_valid_draft">令牌格式正确。请点击「保存机器人令牌」。</string>
-    <string name="token_field_valid_saved">令牌格式正确，已保存在本机。核验转发方向时会向 Telegram 检查令牌是否有效。</string>
+    <string name="field_check_passed">Looks good</string>
+    <string name="token_field_empty">No bot token yet. Copy the full token from @BotFather in Telegram and paste it here.</string>
+    <string name="token_field_invalid">This token doesn\'t look right. Copy the full token from @BotFather, including the digits, the colon and the key after it.</string>
+    <string name="token_field_valid_draft">The token format is correct. Tap \"Save bot token\".</string>
+    <string name="token_field_valid_saved">The token format is correct and it\'s saved on this phone. Telegram checks whether it works when you verify a destination.</string>
 </resources>

@@ -1,0 +1,472 @@
+# 代码里写死的中文提示 → 英文。由 RuntimeText 在界面为英文时使用；可变内容写作 {0}、{1}，换行写作 \n。
+# 新增或修改代码里的中文提示时，请同步在这里补一行，qa/test_runtime_text.py 会检查遗漏。
+Android 使用画布透明合成	Android canvas transparent compositing
+HTTP 代理	HTTP proxy
+JPEG 图像结构损坏	JPEG image structure is damaged
+PNG 图像数据异常	PNG image data error
+PNG 图像校验失败	PNG image checksum failed
+PNG 数据块异常	PNG chunk error
+QQ录音	QQ recording
+Telegram {0}（HTTP {1}）。请到目标会话核对。	Telegram: {0} (HTTP {1}). Check the destination chat.
+Telegram 不接受此请求，请检查频道配置或文件，修正后再重试	Telegram didn't accept this request. Check the channel settings or file, fix them and try again
+Telegram 回执未确认所选会话，请核对收件。	Telegram's receipt didn't confirm the selected chat. Check the received messages.
+Telegram 回执未确认消息类型，请核对收件。	Telegram's receipt didn't confirm the message type. Check the received messages.
+Telegram 回执的文件大小不符，请核对原件。	The file size in Telegram's receipt doesn't match. Check the original.
+Telegram 安全连接失败，请检查手机时间和当前网络	Secure connection to Telegram failed. Check the phone's time and the current network
+Telegram 找不到该会话或拒绝了检查。请核对会话、加入状态和 ID。	Telegram can't find this chat or rejected the check. Check the chat, membership and ID.
+Telegram 拒绝了机器人令牌，请检查凭据。	Telegram rejected the bot token. Please check the credentials.
+Telegram 拒绝了此文件大小	Telegram rejected this file size
+Telegram 拒绝了此文件大小。	Telegram rejected this file size.
+Telegram 拒绝了空文件，请检查相册原件。	Telegram rejected an empty file. Check the original in the gallery.
+Telegram 拒绝了空文件，请检查相册原文件是否可打开	Telegram rejected an empty file. Check whether the original opens in the gallery
+Telegram 拒绝了空文件，请等待原件保存完成。	Telegram rejected an empty file. Wait until the original finishes saving.
+Telegram 拒绝了请求，请在日志中查看详情。	Telegram rejected the request. See the log for details.
+Telegram 拒绝了请求，请核对接收目标和发帖权限。	Telegram rejected the request. Check the destination and posting permission.
+Telegram 拒绝了请求，请检查接收目标、发帖权限和文件。	Telegram rejected the request. Check the destination, posting permission and file.
+Telegram 拒绝了附件说明的格式，照片本身可能正常。	Telegram rejected the attachment caption format; the photo itself may be fine.
+Telegram 无法解析消息格式，请检查同步说明。	Telegram couldn't parse the message format. Check the sync caption settings.
+Telegram 无法解析消息的文字格式，请检查同步说明后重试	Telegram couldn't parse the message text format. Check the sync caption settings and try again
+Telegram 暂时不可用，请稍后重试。	Telegram is temporarily unavailable. Please try again later.
+Telegram 暂未提供可核验的消息编号（HTTP {0}），可能已安排稍后发送。请到目标会话核对。	Telegram hasn't provided a verifiable message ID yet (HTTP {0}); it may be scheduled for later. Check the destination chat.
+Telegram 暂未提供可核验的消息编号，请到原会话核对。	Telegram hasn't provided a verifiable message ID yet. Check the original chat.
+Telegram 服务或网关异常（HTTP {0}），未能确认是否收到。	Telegram service or gateway error (HTTP {0}); couldn't confirm delivery.
+Telegram 未找到该请求，请检查接口可用性后重试	Telegram couldn't find this request. Check the API availability and try again
+Telegram 未确认发送成功	Telegram didn't confirm the send
+Telegram 未能完成目标检查，请检查连接后重试。	Telegram couldn't finish the destination check. Check the connection and try again.
+Telegram 未返回可确认的发送回执（HTTP {0}）。	Telegram returned no confirmable send receipt (HTTP {0}).
+Telegram 机器人令牌或请求方法无效。	The Telegram bot token or request method is invalid.
+Telegram 没有提供可读取的机器人更新。可让对方再次私聊机器人，或输入个人数字 ID。	Telegram provided no readable bot updates. Ask the person to message the bot privately again, or enter their numeric ID.
+Telegram 请求超时，请检查当前网络能否访问 Telegram	Telegram request timed out. Check whether this network can reach Telegram
+Telegram 返回的会话类型与请求不符。请检查目标。	The chat type returned by Telegram doesn't match the request. Please check the destination.
+Telegram 返回的数字 ID 与请求不符。	The numeric ID returned by Telegram doesn't match the request.
+Telegram 返回的目标资料不完整，无法安全确认。	The destination details returned by Telegram are incomplete and can't be confirmed safely.
+Telegram 限制了发送频率，请稍后再试。	Telegram limited the sending rate. Please try again later.
+ZIP 分卷缺少成员记录	The ZIP split archive is missing member records
+[MEDIA-CHANGED] 未确认送达，原件已变化。请到原会话核对。	[MEDIA-CHANGED] Delivery not confirmed and the original changed. Check the original chat.
+[MEDIA-INDEX] 实时检测中断，请重新开启同步。	[MEDIA-INDEX] Live detection was interrupted. Please turn sync on again.
+[MEDIA-INDEX] 相册目录或本地记录暂不可读，5 秒后重新检测。	[MEDIA-INDEX] The gallery folders or local records can't be read right now; checking again in 5 seconds.
+[MEDIA-INDEX] 读取系统相册索引失败，5 秒后重试。	[MEDIA-INDEX] Failed to read the system gallery index; retrying in 5 seconds.
+[MEDIA-INDEX] 部分存储暂不可读，其余相册继续同步，稍后自动补扫。	[MEDIA-INDEX] Some storage can't be read right now. The rest of the gallery keeps syncing and will be rescanned automatically later.
+[MEDIA-PERMISSION] 相册读取权限已变化，请重新授权	[MEDIA-PERMISSION] Gallery access changed. Please grant it again
+[MEDIA-PERMISSION] 请检查完整相册权限。	[MEDIA-PERMISSION] Please check full gallery access.
+[NET-IO] 上传途中网络中断，Telegram 未收到完整文件	[NET-IO] The network was interrupted during upload; Telegram didn't receive the complete file
+[NET-TIMEOUT] {0}，请求可能已写完，尚未核实回执{1}。	[NET-TIMEOUT] {0}; the request may have been fully sent, but the receipt isn't verified yet{1}.
+[NET-TIMEOUT] 目标检查已超时，请稍后重试。	[NET-TIMEOUT] The destination check timed out. Please try again later.
+[SEND-UNKNOWN] Telegram 服务或网关异常	[SEND-UNKNOWN] Telegram service or gateway error
+[SEND-UNKNOWN] [MEDIA-CHANGED] 首次发送的回执未确认，原件已变化。已暂缓此件，其余文件继续。	[SEND-UNKNOWN] [MEDIA-CHANGED] The receipt of the first send wasn't confirmed and the original changed. This file is held back; other files continue.
+[SEND-UNKNOWN] 上次相册同步中断	[SEND-UNKNOWN] The last gallery sync was interrupted
+[SEND-UNKNOWN] 上次相册同步中断，未保存 Telegram 回执。恢复原任务时按原接收方补发，可能重复。	[SEND-UNKNOWN] The last gallery sync was interrupted and no Telegram receipt was saved. When the task resumes, it resends to the original destination, which may create duplicates.
+[SEND-UNKNOWN] 发送过程中同步停止	[SEND-UNKNOWN] Syncing stopped while sending
+[SEND-UNKNOWN] 未收到有效的 HTTP 状态码	[SEND-UNKNOWN] No valid HTTP status code received
+[SYNC-DB] 同步已暂停。无法读取或保存本地进度，请检查手机存储空间后重试。	[SYNC-DB] Syncing paused. Can't read or save local progress. Check the phone's storage space and try again.
+[SYNC-DB] 等待写入本地进度，请检查剩余空间。	[SYNC-DB] Waiting to write local progress. Check free space.
+[SYNC-INTERNAL] 同步遇到内部错误并已暂停。请重开应用后重试。	[SYNC-INTERNAL] Syncing hit an internal error and paused. Reopen the app and try again.
+[TG-400] 媒体上传失败（HTTP {0}，Telegram 400）：{1}	[TG-400] Media upload failed (HTTP {0}, Telegram 400): {1}
+[TG-401] Telegram 已拒绝此令牌，请从 @BotFather 复制新的令牌，保存后重新核验转发方向。	[TG-401] Telegram rejected this token. Copy a new token from @BotFather, save it and verify the destinations again.
+[TG-429] Telegram 检查请求仍在限流，请等待 {0} 秒。	[TG-429] Telegram is still rate limiting checks. Please wait {0} seconds.
+[TG-429] Telegram 检查请求限流{0}，请至少等 {1} 秒后重试。	[TG-429] Telegram is rate limiting checks{0}. Please wait at least {1} seconds and try again.
+[TG-429] Telegram 限流（HTTP {0}）。所有频道等待 {1} 秒后自动重试。	[TG-429] Telegram rate limit (HTTP {0}). All channels wait {1} seconds and then retry automatically.
+[{0}] {1} 等待自动补发，约 {2} 秒后重试。后续文件按序排队。	[{0}] {1} is waiting for automatic resend, retrying in about {2} seconds. Later files queue in order.
+[{0}] {1}（HTTP {2}，Telegram {3}）：{4}	[{0}] {1} (HTTP {2}, Telegram {3}): {4}
+[{0}] 分割线发送失败（HTTP {1}）{2}	[{0}] Failed to send the divider (HTTP {1}){2}
+[{0}] 媒体上传失败（HTTP {1}）{2}	[{0}] Media upload failed (HTTP {1}){2}
+[{0}] 无法解析节点主机名，请检查节点地址及手机网络	[{0}] Can't resolve the node host name. Check the node address and the phone's network
+\n有 {0} 个文件等待写入完成，下次历史补传会检查变化。	\n{0} files are waiting to finish writing; the next backfill will check for changes.
+{0} · 已同步 {1} / {2}	{0} · sent {1} / {2}
+{0} 下次历史补传或实时恢复时会重新打开。	{0} It will be reopened at the next backfill or when live sync resumes.
+{0} 个接收目标待修复	{0} destinations need fixing
+{0} 个频道并行同步	Syncing {0} channels in parallel
+{0} 年{1}	{0}: {1}
+{0} 暂不可读，稍后按序重试。	{0} can't be read yet; retrying in order later.
+{0}。{1} 秒后将自动重试。	{0}. Retrying automatically in {1} seconds.
+{0}。尚未确认送达。	{0}. Delivery not confirmed yet.
+{0}（{1} 年）	{0} ({1})
+{0}（历史补传）	{0} (backfill)
+{0}（已尝试：{1}）	{0} (tried: {1})
+{0}，未能确认 Telegram 是否收到。	{0}; couldn't confirm whether Telegram received it.
+{0}，请在相册中检查原件能否正常打开。	{0}. Check whether the original opens normally in the gallery.
+{0}，请求体未写完，将按序补发。	{0}; the request body wasn't fully sent and will be resent in order.
+{0}：图片 {1} · 视频 {2}	{0}: photos {1} · videos {2}
+{0}；无法保存令牌状态，请检查手机剩余空间。	{0}; can't save the token state. Check the phone's free space.
+「{0}」不是录音文件	"{0}" isn't a recording file
+「{0}」没有读取权限，请重新分享	No permission to read "{0}". Please share it again
+「{0}」读取失败，请重新分享	Couldn't read "{0}". Please share it again
+「{0}」超过 3.5 GiB，无法自动发送	"{0}" is over 3.5 GiB and can't be sent automatically
+上传中断，未能完整发送文件。请检查网络。	Upload interrupted; the file wasn't sent completely. Please check the network.
+上传中断，此目标未收到完整文件。	Upload interrupted; this destination didn't receive the complete file.
+上次历史相册同步尚未完成，请先核验历史转发方向。	The last backfill isn't finished. Verify the backfill destinations first.
+上次历史相册同步尚未完成，配置已变化。请从历史相册页面重新开始。	The last backfill isn't finished and the settings changed. Start again from the older photo backup page.
+上次发送未获回执，原件已变化，已跳过。	The last send got no receipt and the original changed, so it was skipped.
+上次错误	Last error
+不能选整个手机存储，请进入 MIUI → sound_recorder 文件夹后再点「使用此文件夹」。	You can't pick the whole phone storage. Open MIUI → sound_recorder, then tap "Use this folder".
+与 Telegram 的网络连接中断或未能读取回执，请检查当前网络	The network connection to Telegram was interrupted or the receipt couldn't be read. Please check the current network
+个人查找仅适用于个人会话的 @用户名。	Personal lookup only works with the @username of a private chat.
+仅同步照片	Photos only
+仅同步视频	Videos only
+仅将此文件加入{0}任务，手动开始后发送。	Only this file will be added to the {0} task and sent after you start it manually.
+传输连续无进展	The transfer made no progress
+保存失败，请重试	Save failed. Please try again
+保存失败，请重试。	Save failed. Please try again.
+保存时间 {0}	Saved {0}
+保存时间 {0}\n接收会话 {1}\n仅将此文件加入{2}任务，手动开始后发送。	Saved {0}\nReceiving chat {1}\nOnly this file will be added to the {2} task and sent after you start it manually.
+全局请求限流，等待允许重试	Global request rate limit; waiting until retry is allowed
+全部日期	All dates
+共享存储	Shared storage
+关闭	Close
+其他共享存储卷（{0}）	Other shared storage volume ({0})
+其他录音	Other recordings
+内置代理	Built-in proxy
+内置代理一分钟内多次启动失败，请检查节点后重试。	The built-in proxy failed to start several times within a minute. Check the nodes and try again.
+内置代理启动失败：{0}	The built-in proxy failed to start: {0}
+内置代理启动超时，请稍后重试。	The built-in proxy timed out while starting. Please try again later.
+内置代理控制接口没有回应。	The built-in proxy control interface didn't respond.
+内置代理控制接口返回 {0}	The built-in proxy control interface returned {0}
+内置代理没有运行。	The built-in proxy isn't running.
+准备按频道顺序投递	Preparing to deliver in channel order
+分割线发送失败	Failed to send the divider
+分割线被限流，媒体等待限流解除后发送。	The divider was rate limited; media will be sent after the limit lifts.
+分卷必须按顺序写出	Split parts must be written in order
+分卷期间原件发生变化，请等文件保存完成后重试。	The original changed while being split. Wait until the file finishes saving and try again.
+勾选了录音的接收窗口还没有确认接收方	The forwarding window with recordings ticked has no confirmed destination yet
+单次传输已到总时限	The single transfer reached its total time limit
+历史	backfill
+历史录音补传中	Backfilling older recordings
+历史补传	Backfill
+历史转发方向或规则已变化，请从历史相册页面重新开始。	The backfill destinations or rules changed. Start again from the older photo backup page.
+原件内容和首次发送时不同，已跳过。	The original differs from the first send, so it was skipped.
+原件在读取期间或两次发送之间发生变化，请检查保存后的文件。	The original changed while being read or between two sends. Check the saved file.
+原件已移除或发生变化，请重新预览。	The original was removed or changed. Please preview again.
+原件超过 49.5 MiB，已分成 {0} 卷。下载全部分卷后，用 7-Zip 或 ZArchiver 打开 .001 解压即可得到原件。	The original is over 49.5 MiB and was split into {0} parts. Download all parts, then open the .001 file with 7-Zip or ZArchiver to extract the original.
+原文件为空，请等待相册保存完成。	The original file is empty. Wait until the gallery finishes saving it.
+原文件已移除或相册索引已重建，此条记录无法重新备份。	The original was removed or the gallery index was rebuilt, so this record can't be backed up again.
+发现时，同一接收方已开始发送排在它后面的文件。为保持顺序，已跳过此件。	When found, this destination had already started sending files queued after it. Skipped to keep the order.
+发现过晚，早于本频道已经开始发送的照片。	Found too late, earlier than photos this channel has already started sending.
+发送前核对相册原件超时，稍后重新读取。	Timed out checking the gallery original before sending; will read again later.
+发送原件前缺少内容校验值	Missing a content checksum before sending the original
+发送太频繁，Telegram 要求稍等一会儿	Sending too often; Telegram asks you to wait a moment
+发送被中断	Sending was interrupted
+发送过程中同步停止，无法确认是否已发送	Syncing stopped while sending; can't confirm whether it was sent
+取消	Cancel
+只接受从录音机等 App 分享的录音	Only recordings shared from apps like the recorder are accepted
+同一接收方已确认收到相同原件，已跳过重复发送。	This destination already confirmed receiving the same original, so the duplicate send was skipped.
+同步照片和视频	Sync photos and videos
+同步规则未能保存到手机	Couldn't save the sync rules on the phone
+回执中的接收会话不符，请到原会话核对。	The chat in the receipt doesn't match. Check the original chat.
+回执中的文件大小不符，请到原会话核对。	The file size in the receipt doesn't match. Check the original chat.
+回执中的文档大小与实际上传的字节数不同	The document size in the receipt differs from the bytes actually uploaded
+回执中的消息类型或原件信息不符，请到原会话核对。	The message type or file details in the receipt don't match. Check the original chat.
+回执未确认本次发送的消息类型或原文件信息	The receipt didn't confirm the message type or original file details of this send
+回执未确认本次选定的会话	The receipt didn't confirm the selected chat
+图片内容无法解码	The image content can't be decoded
+图片文件头损坏或格式无法识别	Image header is damaged or the format isn't recognized
+增强通道出错（{0}）	Enhanced connection error ({0})
+增强通道客户端没有创建成功	The enhanced connection client couldn't be created
+增强通道已关闭，请重试	The enhanced connection was closed. Please try again
+增强通道本地数据库打不开，请重试（会自动重建）	The enhanced connection's local database can't be opened. Please try again (it will be rebuilt automatically)
+增强通道还没有连接	The enhanced connection isn't connected yet
+增强通道需要以机器人身份登录，请检查机器人令牌	The enhanced connection signs in as the bot. Please check the bot token
+多次读取仍未取得稳定原件，已跳过。	Couldn't get a stable original after several reads, so it was skipped.
+媒体上传失败	Media upload failed
+媒体数据不完整，请等文件保存或下载完成后重试。	The media data is incomplete. Wait until the file finishes saving or downloading and try again.
+媒体文件结构损坏	Media file structure is damaged
+媒体索引不可用	Media index unavailable
+存储卡	SD card
+实时	live
+实时同步	Live sync
+实时接收方或来源已改变，请在主页确认后重新开启。	The live destination or sources changed. Confirm on Home and turn it on again.
+实时监听中	Watching live
+密钥（secret）格式不正确	Invalid secret format
+对方屏蔽了机器人，请让对方解除屏蔽并给机器人发条消息	The person blocked the bot. Ask them to unblock it and send the bot a message
+将本任务中尚未成功且没有待核对回执的原文件读取失败项加入重试队列。	Queue the files in this task that couldn't be read, haven't succeeded and have no receipt to check, for retry.
+小红书	RedNote
+尚未取得该卷的实时基准	No live baseline for this volume yet
+屏幕录像	Screen recording
+屏幕录制	Screen recording
+已保存本次单文件补选，手动开始对应同步即可发送。	This single-file pick is saved. Start the matching sync manually to send it.
+已停止	Stopped
+已取消目标检查。	Destination check cancelled.
+已取消网络连接。	Network connection cancelled.
+已同步 {0}	Sent {0}
+已排入发送队列	Added to the send queue
+已排队，同一接收方前面还有 {0} 项	Queued; {0} items ahead for the same destination
+已有一次目标检查正在进行，请稍后重试。	A destination check is already in progress. Please try again later.
+已用完首发和一次补发机会，最终送达未确认。	The first send and one resend were used up; final delivery not confirmed.
+并行频道数必须在 1 至 6 之间	The number of parallel channels must be between 1 and 6
+应用编号或应用密钥不正确，请到 my.telegram.org 核对	The app ID or app key is wrong. Check them at my.telegram.org
+应用编号（api_id）应为一串数字	The app ID (api_id) should be a number
+开启	on
+开始检查	Checking
+归属待核对的照片与视频	Photos and videos awaiting destination check
+当前待处理更新里找不到这个个人用户名。请让对方刚刚私聊机器人后重试，或填写对方的数字 ID。Telegram 最多保留约 24 小时，且其他客户端可能已处理该更新。	This personal username isn't in the current pending updates. Ask the person to message the bot privately just now and try again, or enter their numeric ID. Telegram keeps updates for about 24 hours at most, and another client may have already consumed them.
+当前范围没有可补选的文件。	No files to pick in the current range.
+录屏	Screen recording
+录音	Recordings
+录音仍在写入，稍后自动重试	The recording is still being written; will retry automatically
+录音发送记录暂时无法写入，稍后自动重试	Can't write the recording send log right now; will retry automatically
+录音接收方暂时不可用：{0}	Recording destination temporarily unavailable: {0}
+录音文件夹授权已失效，请在主页点「录音」重新授权	Access to the recordings folder was lost. Tap "Recordings" on Home to grant it again
+录音文件夹授权已失效，请在主页重新授权	Access to the recordings folder was lost. Grant it again on Home
+录音文件夹暂时无法读取	The recordings folder can't be read right now
+录音文件夹暂时无法读取，稍后自动重试	The recordings folder can't be read right now; will retry automatically
+录音机录音	Recorder recording
+录音机录音已不存在或无法读取	The recorder recording no longer exists or can't be read
+录音机录音暂停：Shizuku 授权已取消，请重新授权	Recorder recordings paused: Shizuku permission was revoked, please grant it again
+录音机录音暂停：Shizuku 没有运行，手机重启后要在 Shizuku 里重新启动	Recorder recordings paused: Shizuku isn't running. Restart it in Shizuku after the phone reboots
+录音机录音暂停：Shizuku 版本太旧，请更新	Recorder recordings paused: Shizuku is too old, please update
+录音机录音暂时无法读取，稍后自动重试	Can't read recorder recordings right now; will retry automatically
+录音机录音暂时无法读取：{0}	Can't read recorder recordings right now: {0}
+录音机录音路径无效	Invalid recorder recording path
+录音机读取服务启动超时，稍后自动重试	The recorder reading service timed out while starting; will retry automatically
+录音机读取服务未能启动，稍后自动重试	The recorder reading service didn't start; will retry automatically
+待处理更新匹配了多个个人 ID。请向对方核对数字 ID。	The pending updates matched several personal IDs. Confirm the numeric ID with the person.
+微信	WeChat
+微信、QQ 录音	WeChat and QQ recordings
+微信录音	WeChat recording
+手动停止	Stopped manually
+手机共享存储	Phone shared storage
+手机存储	Phone storage
+手机当前未连接网络，请开启 Wi-Fi 或移动数据	The phone isn't connected to a network. Turn on Wi-Fi or mobile data
+手机没有网络，请连接网络后重试	The phone has no network. Connect and try again
+手机直连	Phone direct
+打包后超过 49.5 MiB，可切换为逐个发送原文件	Over 49.5 MiB after packing; you can switch to sending original files one by one
+扫描期间媒体索引已重建	The media index was rebuilt during the scan
+找不到接收方，请确认机器人已加入频道或群组	Destination not found. Make sure the bot has joined the channel or group
+找不到频道，请检查频道 ID 或用户名及机器人权限	Channel not found. Check the channel ID or username and the bot's permissions
+按保存日期筛选	Filter by saved date
+按保存时间从旧到新同步	Syncing from oldest to newest by saved time
+按年媒体规则无效	Invalid per-year media rule
+排除截图关闭	Exclude screenshots: off
+排除截图开启	Exclude screenshots: on
+接收会话 {0}	Receiving chat {0}
+文件 {0} 个，分享 {1} 个，接收方 {2} 个	{0} files, {1} shared, {2} destinations
+文件为空，请确认相册里能正常打开后再重试。	The file is empty. Make sure it opens in the gallery, then try again.
+文件内容不完整，可能还没写完。请等保存完成后检查原件。	The file content is incomplete and may still be writing. Check the original once it finishes saving.
+文件内容尚不完整，请等待相册里的原片保存完成后重试。	The file content is still incomplete. Wait until the original in the gallery finishes saving and try again.
+文件太大，超过 2 GB	The file is too large (over 2 GB)
+文件无法完整读取或超过发送上限。	The file can't be read completely or exceeds the sending limit.
+文件结构异常，可能已损坏。请在相册中打开原件，必要时重新保存。	The file structure is abnormal and may be damaged. Open the original in the gallery and save it again if needed.
+文件超过 3.5 GiB	The file is over 3.5 GiB
+文件超过分卷自动发送的 3.5 GiB 上限。	The file exceeds the 3.5 GiB limit for automatic split sending.
+文件还在写入，写完后自动发送	The file is still being written; it'll be sent automatically once finished
+新图片刚保存，确认写入完成后发送	New image just saved; sending once writing is confirmed complete
+无效的 JSON 格式	Invalid JSON format
+无法使用 Android 安全存储，请在手机解锁后重试。	Can't use Android secure storage. Unlock the phone and try again.
+无法使用安卓安全存储，请在手机解锁后重试	Can't use Android secure storage. Unlock the phone and try again
+无法保存 Telegram 请求限频	Can't save the Telegram request rate limit
+无法保存分卷进度，请检查手机剩余空间。	Can't save the split progress. Check the phone's free space.
+无法保存同步模式，请检查设备存储后重试	Can't save the sync mode. Check device storage and try again
+无法保存媒体同步记录	Can't save the media sync record
+无法保存实时同步的本机相册基准	Can't save the local gallery baseline for live sync
+无法启动录音机读取服务：{0}	Can't start the recorder reading service: {0}
+无法建立 Telegram 安全连接	Can't establish a secure connection to Telegram
+无法打开分卷暂存文件，请检查存储空间后重试。	Can't open the split archive staging file. Check storage space and try again.
+无法打开媒体	Can't open the media
+无法打开媒体。	Can't open the media.
+无法打开媒体，原文件可能已移动或移除	Can't open the media; the original may have been moved or removed
+无法打开实况照片。	Can't open the motion photo.
+无法打开本机媒体暂存文件，请检查存储空间后重试。	Can't open the local media staging file. Check storage space and try again.
+无法接续 Telegram 请求限频	Can't continue the Telegram request rate limit
+无法暂存分卷，请检查手机剩余空间。	Can't stage the split archive. Check the phone's free space.
+无法暂存原件，请检查手机剩余空间。	Can't stage the original. Check the phone's free space.
+无法暂存原件，请检查设备可用空间。	Can't stage the original. Check the device's free space.
+无法暂存媒体，请检查手机剩余空间后重试。	Can't stage the media. Check the phone's free space and try again.
+无法核对此图片是否写完，等保存满 10 秒后再发送。	Can't check whether this image is fully written; sending after it has been saved for 10 seconds.
+无法用 Telegram 当前资料重新确认该用户名。请核对名称，或使用数字 ID。	Can't re-confirm this username with Telegram's current data. Check the name, or use the numeric ID.
+无法确认上次同步模式，请手动重新启动	Can't confirm the last sync mode. Please restart it manually
+无法确认机器人可在此群发送文字和文件。请允许发送文字消息与文档后重试。	Can't confirm the bot can send text and files in this group. Allow sending text messages and documents and try again.
+无法确认机器人可在此频道发布。请将机器人设为管理员并授予发布消息权限。	Can't confirm the bot can post in this channel. Make the bot an administrator with permission to post messages.
+无法解析 Telegram 地址，请检查当前网络能否访问 api.telegram.org	Can't resolve Telegram's address. Check whether this network can reach api.telegram.org
+无法识别同步请求，请从应用内重新开始	Unrecognized sync request. Start again from inside the app
+无法识别实况照片的静态图片格式。	Can't recognize the still image format of the motion photo.
+无法读取原件，请检查文件是否已移动、被删除或仍在保存。	Can't read the original. Check whether the file was moved, deleted or is still saving.
+无法读取原文件，请在相册中检查能否打开。	Can't read the original file. Check whether it opens in the gallery.
+无法读取图片尺寸	Can't read the image size
+无法读取媒体	Can't read the media
+无法读取媒体内容	Can't read the media content
+无法读取媒体内容。	Can't read the media content.
+无法读取完整的实况照片。	Can't read the complete motion photo.
+无法读取实况照片内容。	Can't read the motion photo content.
+无法读取实时同步的本机相册基准	Can't read the local gallery baseline for live sync
+无法读取录音	Can't read the recording
+无法读取暂存的媒体，请重试。	Can't read the staged media. Please try again.
+无法读取本机同步规则	Can't read this phone's sync rules
+无法读取此媒体，文件可能尚未保存完成或已移除。	Can't read this media; the file may not be fully saved yet or was removed.
+无法读取视频时长	Can't read the video duration
+无法连接 Telegram 官方接口，请检查当前网络	Can't connect to Telegram's official API. Please check the current network
+日期分割线文字被拒绝（HTTP {0}，Telegram {1}）。	The date divider text was rejected (HTTP {0}, Telegram {1}).
+日期分隔线发送失败。	Failed to send the date divider.
+旧版公开用户名须在转发方向中重新核验	Public usernames from old versions must be re-verified in destinations
+暂停照片和视频	Pause photos and videos
+暂时无法核对原文件，请检查存储卷和相册权限。	Can't check the original right now. Check the storage volume and gallery permission.
+暂时无法核对系统媒体索引，请刷新后重试。	Can't check the system media index right now. Refresh and try again.
+暂时无法读取媒体索引版本	Can't read the media index version right now
+暂时无法读取相册目录，请检查存储和相册权限。	Can't read the gallery folders right now. Check storage and gallery permissions.
+暂时无法读取系统媒体索引，请刷新后重试。	Can't read the system media index right now. Refresh and try again.
+最多 {0} 路并行，默认{1}	Up to {0} in parallel, default {1}
+最多保存 64 项按年媒体规则	Up to 64 per-year media rules can be saved
+有 {0} 个文件仍在写入，检测到文件变化后会自动重试。	{0} files are still being written; they'll be retried automatically when changes are detected.
+服务或网关异常，未能确认是否送达。	Service or gateway error; couldn't confirm delivery.
+未加入队列。请检查任务已暂停、没有待核对回执，且此文件尚未加入队列，目标仍然有效。	Not queued. Make sure the task is paused, there are no receipts to check, the file isn't already queued and the destination is still valid.
+未开始	Not started
+未找到可读的视频轨道	No readable video track found
+未授权	Not granted
+未收到匹配的回执，请到原会话核对是否收到。	No matching receipt received. Check whether the original chat received it.
+未收到有效的 HTTP 状态码或发送回执。	No valid HTTP status code or send receipt received.
+未设置 Telegram 连接路线	No Telegram connection route set
+未运行	Not running
+未运行或未勾选	Not running or not ticked
+未配置 {0} 年转发目标	No destination set for {0}
+本文件已有发送待核对记录	This file already has a send record to check
+本机同步规则无效	This phone's sync rules are invalid
+本机文件尚未稳定可读，等待重新读取	The local file isn't stably readable yet; waiting to read again
+本轮完成	This round is done
+机器人不能向此目标发帖，请检查会话权限。	The bot can't post to this destination. Check the chat permissions.
+机器人令牌不可用，录音暂停发送	The bot token isn't available, so recordings are paused
+机器人令牌已更换，请重新核验转发方向	The bot token changed. Please verify the destinations again
+机器人令牌已被 Telegram 拒绝	The bot token was rejected by Telegram
+机器人令牌无效或已被撤销。	The bot token is invalid or has been revoked.
+机器人令牌无效或已被撤销，请检查 BotFather 中的令牌	The bot token is invalid or revoked. Check the token in BotFather
+机器人令牌无效，请在主页重新填写	The bot token is invalid. Enter it again on Home
+机器人令牌未通过验证，请检查令牌。	The bot token failed verification. Please check the token.
+机器人令牌格式不正确，请粘贴从 @BotFather 获取的完整令牌（本地仅检查格式）	Invalid bot token format. Paste the full token from @BotFather (only the format is checked locally)
+机器人已配置 Webhook，或其他程序正在读取更新。可直接输入个人数字 ID。	The bot has a webhook configured, or another program is reading its updates. You can enter the person's numeric ID directly.
+机器人无权发送消息，请核对接收方和发帖权限。	The bot isn't allowed to send messages. Check the destination and posting permission.
+机器人无权访问该会话，请检查添加、开通或封禁状态。	The bot can't access this chat. Check whether it was added, enabled or banned.
+机器人权限不足，请开启频道发布消息权限	The bot lacks permission. Allow it to post messages in the channel
+机器人没有向目标发送消息的权限，请核对入群状态或频道发帖权限	The bot isn't allowed to send to the destination. Check its group membership or channel posting permission
+机器人没有在接收方发消息的权限	The bot isn't allowed to send messages to the destination
+核心没有输出原因	The core gave no reason
+检查被中断	Check interrupted
+正在上传分卷 {0}/{1}	Uploading part {0}/{1}
+正在上传媒体	Uploading media
+正在准备媒体请求	Preparing the media request
+正在发送分享的录音	Sending shared recordings
+正在发送录音分卷 {0}/{1}	Sending recording part {0}/{1}
+正在发送（{0}）	Sending ({0})
+正在和 Telegram 同步，请稍后重试	Syncing with Telegram. Please try again shortly
+正在扫描相册	Scanning the gallery
+正在核对和读取本机原文件	Checking and reading the local original
+正在检查同步条件	Checking sync conditions
+正在检查相册新增	Checking for new gallery items
+正在补传历史录音（{0}）	Backfilling older recordings ({0})
+此件已在原目标结束自动发送，请查看已有跳过日志。	This file has finished automatic sending to its original destination. See the existing skip log.
+此接收方已确认收到相同原件，未重复发送。	This destination already confirmed receiving the same original, so it wasn't sent again.
+此格式无法核对文件结尾，等待满 10 秒确认写完	This format's file ending can't be checked; waiting a full 10 seconds to confirm it's written
+此次补选未完成：{0}	This pick didn't finish: {0}
+此次转发未能完成，请在日志中查看详情。	This forwarding couldn't be completed. See the log for details.
+没有可用的接收目标，请核对转发方向。	No usable destination. Check the destinations.
+没有可用的接收目标，请检查转发方向。	No usable destination. Check the destinations.
+没有收到录音文件	No recording file received
+没有识别出订阅链接或节点链接。支持：订阅链接（https://…）、节点链接（ss://、vmess://、vless://、trojan://、hysteria2://、tuic:// 等）和 Clash 配置文本。	No subscription link or node link recognized. Supported: subscription links (https://…), node links (ss://, vmess://, vless://, trojan://, hysteria2://, tuic:// and more) and Clash config text.
+没有读取原件的权限，请检查相册授权。	No permission to read the original. Check the gallery permission.
+照片说明附拍摄城市关闭、附来源关闭	Caption city: off, caption source: off
+照片说明附拍摄城市关闭、附来源开启	Caption city: off, caption source: on
+照片说明附拍摄城市开启、附来源关闭	Caption city: on, caption source: off
+照片说明附拍摄城市开启、附来源开启	Caption city: on, caption source: on
+王者荣耀	Honor of Kings
+疑似系统重新登记的旧文件，不自动发送。可在历史相册核对。	Looks like an old file re-indexed by the system; not sent automatically. You can check it in older photo backup.
+目前无法核对本机预览，请刷新相册后重试。	Can't check the local preview right now. Refresh the gallery and try again.
+目前无法读取原文件，请在相册核对能否打开。	Can't read the original right now. Check whether it opens in the gallery.
+直连	Direct
+相册中的文件仍在更新，请等手机保存完成后重试。	The file in the gallery is still updating. Wait until the phone finishes saving and try again.
+相册原件已经变化，请保留原回执并核对文件。	The gallery original has changed. Keep the original receipt and check the file.
+确认补选这一个文件	Pick this one file
+空文件	Empty file
+端口应为 1 到 65535 之间的数字	The port should be a number from 1 to 65535
+第 {0} 行应为 年份=频道 或 default=频道	Line {0} should be year=channel or default=channel
+第 {0} 行的年份或 default 重复	Line {0}: the year or default is duplicated
+第 {0} 行请填写 -100 开头的频道 ID 或 @公开频道名	Line {0}: enter a channel ID starting with -100 or a public @channel name
+第 {0} 行请填写四位年份或 default	Line {0}: enter a four-digit year or default
+等待 Telegram 回执超时，请核对是否收到。	Timed out waiting for Telegram's receipt. Check whether it arrived.
+等待发送下一次请求	Waiting to send the next request
+等待启动	Waiting to start
+等待录音写完	Waiting for the recording to finish
+等待相册新增照片或视频	Waiting for new photos or videos in the gallery
+等待网络	Waiting for network
+等待自动补发，此接收方后续文件按序排队	Waiting for automatic resend; later files to this destination queue in order
+系统不允许读取 Android/data 里的文件，请选 MIUI → sound_recorder 文件夹。	The system doesn't allow reading files in Android/data. Choose MIUI → sound_recorder.
+系统无法按所选方式提供此附件，请在设置中核对附件方式后重试。	The system can't provide this attachment the selected way. Check the attachment mode in Settings and try again.
+系统未允许按所选方式读取此文件，请检查相册授权。	The system didn't allow reading this file the selected way. Check the gallery permission.
+系统未返回媒体索引	The system returned no media index
+系统没有给出长期读取权限，请重新选择文件夹，并在最后一步点「允许」。	The system didn't grant long-term read access. Choose the folder again and tap "Allow" at the last step.
+系统没有返回文件夹信息，请重新选择。	The system returned no folder information. Please choose again.
+系统相册暂时无法打开此文件，请等待相册索引更新。	The system gallery can't open this file right now. Wait for the gallery index to update.
+系统相册暂时未能提供此文件，请等待保存完成。	The system gallery couldn't provide this file yet. Wait until saving finishes.
+系统禁止核对此媒体，请检查相册访问权限。	The system doesn't allow checking this media. Check the gallery permission.
+系统禁止读取此文件，请核对文件是否仍在共享相册。	The system doesn't allow reading this file. Check whether it's still in the shared gallery.
+缺少可核验的回执，可能已经收到，请勿直接重发。	No verifiable receipt; it may have arrived already. Don't resend directly.
+网络不可用，录音稍后自动发送	Network unavailable; recordings will be sent automatically later
+网络中断，恢复同步后按序补发，可能重复。	Network interrupted; files will be resent in order after syncing resumes, possibly creating duplicates.
+网络设置已变更，请按新设置重新连接。	Network settings changed. Reconnecting with the new settings.
+群已升级为超级群，请重新核验并保存转发方向	The group was upgraded to a supergroup. Verify and save the destinations again
+节点内容无法识别（{0}）	Node content not recognized ({0})
+节点地址只填域名、IPv4 或 IPv6。请去掉协议、账号密码、路径和端口，端口填在下一栏。	Enter only a domain, IPv4 or IPv6 as the node address. Remove the protocol, username, password, path and port; the port goes in the next field.
+补发	Resend
+补发前暂时无法读完相册原件，请等待文件保存完成。	Couldn't finish reading the gallery original before resending. Wait until the file finishes saving.
+补发前重新读取的相册原件与暂存内容不同。	The gallery original re-read before resending differs from the staged content.
+补选已取消：原件、授权或接收目标已变化。请重新预览。	Pick cancelled: the original, permission or destination changed. Please preview again.
+补选已取消：文件已移除、存储卷离线、规则或接收目标已变化。请重新预览。	Pick cancelled: the file was removed, the storage volume went offline, or the rules or destination changed. Please preview again.
+视频文件头损坏或格式无法识别	Video header is damaged or the format isn't recognized
+视频轨道信息损坏或无法读取	Video track information is damaged or unreadable
+订阅内容超过 8 MB，无法导入。	The subscription is larger than 8 MB and can't be imported.
+订阅内容里没有识别到节点，请确认链接是 Clash 或通用订阅。	No nodes found in the subscription. Make sure it's a Clash or generic subscription link.
+订阅服务器的跳转缺少地址。	The subscription server's redirect has no address.
+订阅服务器返回错误（HTTP {0}），请确认链接没有过期。	The subscription server returned an error (HTTP {0}). Make sure the link hasn't expired.
+订阅链接必须以 https:// 开头。	Subscription links must start with https://.
+订阅链接跳转次数过多。	The subscription link redirected too many times.
+该用户名无法作为公开频道或超级群核对。个人目标请使用数字 ID 或主动查找个人用户名。	This username can't be checked as a public channel or supergroup. For a person, use the numeric ID or look up the personal username.
+请先保存有效的 Telegram 机器人令牌。	Save a valid Telegram bot token first.
+请先在主页填写并验证机器人令牌	Enter and verify the bot token on Home first
+请先在系统设置授予相册读取权限。	Grant gallery access in system settings first.
+请先填写应用编号（api_id）和应用密钥（api_hash）	Enter the app ID (api_id) and app key (api_hash) first
+请先填写或导入 MTProxy	Enter or import an MTProxy first
+请先暂停同步，再确认单个文件与接收目标。	Pause syncing first, then confirm the single file and destination.
+请先核验对应年份的接收目标，并确认同步规则允许此文件。	Verify the destination for that year first and make sure the sync rules allow this file.
+请先检查并保存 Telegram 网络节点。	Check and save the Telegram network node first.
+请先粘贴订阅链接或节点链接，或者扫描二维码。	Paste a subscription link or node link first, or scan a QR code.
+请先让对方给机器人发一条私聊消息	Ask the person to send the bot a private message first
+请到「历史相册同步 → 转发方向」核验并保存目标	Verify and save a destination under "Older photo backup → Destinations"
+请填写 1 至 65535 的数字端口。	Enter a port number from 1 to 65535.
+请填写 HTTP CONNECT 节点的主机地址，例如域名或 IP 地址。	Enter the host of the HTTP CONNECT node, such as a domain name or IP address.
+请填写 Telegram 数字会话 ID 或 @用户名。	Enter a Telegram numeric chat ID or @username.
+请填写 Telegram 用户名、t.me/用户名或数字会话 ID。	Enter a Telegram username, t.me/username or numeric chat ID.
+请暂停同步，再核对相册清单。	Pause syncing, then check the gallery list.
+请核验并保存转发方向	Verify and save the destinations
+请检查机器人令牌	Please check the bot token
+请求体已写完，等待 Telegram 回执	Request body sent; waiting for Telegram's receipt
+请求体未完整写出，将在原接收方按序补发。	The request body wasn't fully sent; it will be resent in order to the original destination.
+请求未成功，请检查网络和转发设置。	The request didn't succeed. Check the network and forwarding settings.
+请至少填写一个年份频道或兜底频道	Enter at least one year channel or fallback channel
+请输入 Telegram 机器人令牌	Enter a Telegram bot token
+请重新核验接收目标的数字 ID。	Please verify the destination's numeric ID again.
+读取到空文件，请等原件保存完成。	The file read was empty. Wait until the original finishes saving.
+读取媒体没有进展，请重试。	Reading the media made no progress. Please try again.
+读取完整原件需要照片地点权限。请在设置中授权，或关闭「要求完整原件」。	Reading full originals needs the photo location permission. Allow it in Settings, or turn off "Require full originals".
+读取时文件仍在变化，请等系统保存完成。	The file was still changing while being read. Wait until the system finishes saving.
+读取期间实况照片大小发生变化，请等保存完成后重试。	The motion photo size changed while reading. Wait until it finishes saving and try again.
+读取期间文件大小发生变化，请等保存完成后重试。	The file size changed while reading. Wait until it finishes saving and try again.
+超过 3.5 GiB，分卷也无法自动发送，可在日志里选择手动发送。	Over 3.5 GiB and can't be sent automatically even when split. You can choose to send it manually in the log.
+超过 3.5 GiB，请在录音机里手动分享	Over 3.5 GiB. Please share it manually from the recorder
+超过 49.5 MiB	Over 49.5 MiB
+跟随默认规则	Follow default rules
+还没有导入内置代理的订阅或节点。	No subscription or nodes imported for the built-in proxy yet.
+这个一键导入链接里没有订阅地址。	This one-tap import link contains no subscription address.
+这台手机的处理器不支持内置代理（只支持 64 位 ARM 手机）。	This phone's processor doesn't support the built-in proxy (64-bit ARM only).
+这台手机的处理器不支持增强通道（只支持 64 位 ARM 手机）	This phone's processor doesn't support the enhanced connection (64-bit ARM only)
+这是 Telegram 专用的 MTProxy 链接，内置代理不能使用。请到「Telegram 网络」页的「增强通道」里导入。	This is a Telegram-only MTProxy link that the built-in proxy can't use. Import it under "Enhanced connection" on the "Telegram network" page.
+这条成功记录没有可比对的原件修订，或已被更新。已保留原回执。	This successful record has no comparable original revision, or it was updated. The original receipt is kept.
+连不上 Telegram 服务器，可能需要使用代理	Can't reach Telegram's servers; you may need a proxy
+连不上代理，请检查 MTProxy 或代理设置	Can't reach the proxy. Check the MTProxy or proxy settings
+连接超时，请稍后重试	Connection timed out. Please try again later
+连续 {0} 次在上传途中断开，Telegram 未收到此文件。请检查网络或节点后重试。	Disconnected during upload {0} times in a row, and Telegram didn't receive this file. Check the network or node and try again.
+选到了上一级的 MIUI 文件夹，请再点进 sound_recorder 后点「使用此文件夹」。	You picked the parent MIUI folder. Open sound_recorder, then tap "Use this folder".
+选到的不是手机存储里的文件夹。请在左上角菜单里选手机存储，再找到录音文件夹。	The selected folder isn't in phone storage. Choose phone storage from the menu at the top left, then find the recordings folder.
+通话录音	Call recording
+配置节点	Configured node
+重新读取后原件仍不完整或无法解码，未上传。	After re-reading, the original is still incomplete or can't be decoded, so it wasn't uploaded.
+需要完整相册读取权限	Full gallery access is required
+预览时文件发生变化，请重新打开。	The file changed during preview. Please open it again.
+首发	First send
+首发和一次补发机会已用完，仍无法确认送达。请到原会话核对是否收到。	The first send and one resend have been used up and delivery still can't be confirmed. Check whether the original chat received it.
+（分卷 {0}/{1}）	 (part {0}/{1})
+（补）	 (resent)

@@ -35,8 +35,8 @@ class BackupResumeReminder : JobService() {
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             val notice = NotificationCompat.Builder(context, SyncService.CHANNEL)
                 .setSmallIcon(android.R.drawable.stat_sys_upload)
-                .setContentTitle(context.getString(R.string.resume_reminder_title))
-                .setContentText(context.getString(R.string.resume_reminder_body))
+                .setContentTitle(AppLanguage.localized(context).getString(R.string.resume_reminder_title))
+                .setContentText(AppLanguage.localized(context).getString(R.string.resume_reminder_body))
                 .setContentIntent(open).setAutoCancel(true).setSilent(true).build()
             context.getSystemService(NotificationManager::class.java).notify(ID, notice)
         }

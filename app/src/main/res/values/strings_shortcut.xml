@@ -1,5 +1,5 @@
 <resources>
-    <string name="nav_customize">自定义</string>
-    <string name="shortcut_name_long">昵称最多可填写 12 个字符。</string>
-    <string name="shortcut_name_format">昵称可使用文字、数字、空格、短横线和下划线。</string>
+    <string name="nav_customize">Customize</string>
+    <string name="shortcut_name_long">The nickname can be up to 12 characters.</string>
+    <string name="shortcut_name_format">The nickname can use letters, numbers, spaces, hyphens and underscores.</string>
 </resources>

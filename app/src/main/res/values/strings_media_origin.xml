@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="origin_camera">拍摄</string>
-    <string name="origin_screenshot">截屏</string>
-    <string name="origin_download">下载</string>
-    <string name="origin_other">其他</string>
-    <string name="sources_save_failed">来源设置未保存，请检查可用空间后重试。</string>
-    <string name="realtime_sources_saved">来源已更新，新增文件将按新勾选发送。</string>
+    <string name="origin_camera">Camera</string>
+    <string name="origin_screenshot">Screenshots</string>
+    <string name="origin_download">Downloads</string>
+    <string name="origin_other">Other</string>
+    <string name="sources_save_failed">Source settings weren\'t saved. Check free space and try again.</string>
+    <string name="realtime_sources_saved">Sources updated. New files will be sent based on the new selection.</string>
 </resources>

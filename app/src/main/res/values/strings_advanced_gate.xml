@@ -1,7 +1,7 @@
 <resources>
-    <string name="dev_gate_title">进入开发者高级功能？</string>
-    <string name="dev_gate_body">普通备份无需开启。这里可以更改 Telegram 连接方式、设置第二转发方向、诊断设备权限和处理超限文件。错误的配置可能中断发送。只在了解这些设置时进入。可随时重新锁定，应用进程退出后也会自动锁定。</string>
-    <string name="dev_gate_confirm">了解并进入</string>
-    <string name="dev_gate_lock">锁定高级功能</string>
-    <string name="dev_gate_large">超限文件发送方式</string>
+    <string name="dev_gate_title">Open advanced developer features?</string>
+    <string name="dev_gate_body">Normal backup doesn\'t need these. Here you can change how the app connects to Telegram, set up a second destination, check device permissions and handle large files. Wrong settings may stop sending. Only continue if you understand these settings. You can lock this again at any time; it also locks when the app process exits.</string>
+    <string name="dev_gate_confirm">I understand, continue</string>
+    <string name="dev_gate_lock">Lock advanced features</string>
+    <string name="dev_gate_large">Large file sending</string>
 </resources>

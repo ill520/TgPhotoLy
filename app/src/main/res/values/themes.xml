@@ -1,6 +1,8 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
     <style name="TgPhotoLySystemBars" parent="Theme.AppCompat.DayNight.NoActionBar" />
     <style name="Theme.TgPhotoLy" parent="TgPhotoLyPalette">
+        <!-- 界面为英文时，把代码里写死的中文提示在显示前翻译（见 RuntimeText）。 -->
+        <item name="viewInflaterClass">com.local.tgphotosync.LocalizedViewInflater</item>
         <item name="android:soundEffectsEnabled">false</item>
         <item name="colorPrimary">?attr/c_app_flag_blue</item>
         <item name="colorPrimaryDark">@android:color/transparent</item>

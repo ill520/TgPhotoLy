@@ -19,7 +19,7 @@ internal fun bindLiveRouteSettings(
     )
 }
 
-internal class RealtimeSettingsActivity : AppCompatActivity() {
+internal class RealtimeSettingsActivity : AppCompatActivity(), PinEditor {
     private lateinit var routes: Map<LiveRouteSlot, HomeRealtimeTargetControl>
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -36,10 +36,18 @@ internal class RealtimeSettingsActivity : AppCompatActivity() {
         routes = bindLiveRouteSettings(this, findViewById(R.id.realtimeRouteCards)) {
             routes.values.forEach { it.reload() }
         }
+        refreshPinAccess()
+    }
+
+    override fun refreshPinAccess() {
+        if (!::routes.isInitialized) return
+        if (!PinAccess.mayEdit(this)) routes.values.forEach { it.cancel() }
+        renderRouteLock()
     }
 
     override fun onResume() {
         super.onResume()
+        refreshPinAccess()
         routes.values.forEach { it.reload() }
     }
 

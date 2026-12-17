@@ -14,14 +14,19 @@ TEST_APK = ROOT / "app/build/outputs/apk/androidTest/debug/app-debug-androidTest
 APP = "com.local.tgphotosync.preview"
 RUNNER = APP + ".test/com.local.tgphotosync.SyncRecoveryInstrumentation"
 PERMISSIONS = ("READ_MEDIA_IMAGES", "READ_MEDIA_VIDEO", "POST_NOTIFICATIONS")
+# 模拟器系统语言多为英文，而既有场景按中文界面断言：每个场景清空数据后按应用单独设定语言（Android 13 起支持）。
+ENGLISH_CASES = ("language-english",)
 # A successful am command alone also occurs when the test process reports failure.
 EXPECT = {
+    "password-locks": ("pin_token_guard", "pin_route_guard", "pin_history_guard", "pin_second_guard",
+                       "pin_app_lock", "pin_management", "pin_throttle", "pin_process_relocked"),
     "advanced-tools-handoff": ("advanced_tools_explicit_unlock", "manual_file_handoff", "advanced_tools_process_relocked"),
     "home-transfer-alerts": ("transfer_alert_identity", "transfer_alert_navigation", "historical_oversized_skip"),
     "live-route-ui": ("window_a_only", "window_b_sources_recreation_and_draft_guard",
                       "window_b_only_and_numeric_dedup", "target_review_stale_revision",
                       "friendly_target_labels_and_private_id_preserved", "second_route_hidden_and_gated"),
     "appearance": ("appearance", "navigation"),
+    "language-english": ("english_pages", "language_switch", "runtime_text"),
     "onboarding": ("onboarding_welcome", "onboarding_checklist", "onboarding_skip_reopen",
                    "onboarding_welcome_skip_back", "onboarding_existing_user"),
     "live-forward-routes": ("live_route_legacy_selection", "live_route_numeric_deduplication_and_second_only",
@@ -61,11 +66,17 @@ EXPECT = {
     "split-archive": ("split_archive_format", "split_archive_delivered", "split_archive_resume"),
     "recording-sync": ("recording_rules", "recording_realtime_delivery", "recording_access_lost"),
     "recording-locked": ("locked_recorder_delivery", "locked_shizuku_down", "recording_share_import"),
-    "tdlib-engine": ("tdlib_links", "tdlib_settings", "tdlib_offline_engine"),
+    "recording-share": ("share_consent", "share_identity", "share_source_changed", "share_destination_bound",
+                        "share_delivery", "share_legacy"),
+    "tdlib-engine": ("tdlib_links", "tdlib_settings", "tdlib_offline_engine", "tdlib_db_encryption",
+                     "tdlib_resume_cleanup"),
     "clash-proxy": ("clash_import_rules", "clash_core_nodes", "clash_forwarding", "clash_route_transport",
                     "clash_links_and_restart"),
     "photo-attachment-privacy": ("attachment_privacy", "gallery_retry_original", "gallery_retry_original_interrupt"),
-    "security-boundaries": ("gallery_only_package", "retired_folder_release", "bounded_diagnostics"),
+    "security-boundaries": ("gallery_only_package", "retired_folder_release", "bounded_diagnostics",
+                            "rate_wait_cap", "token_vault_states", "sensitive_screens_secure"),
+    "offline-bot-transfer": ("offline_bot_envelope", "offline_bot_locked", "offline_bot_qr", "offline_bot_ui",
+                             "offline_bot_no_network"),
     "launcher-icon": ("launcher_icon_toggle",),
     "telegram-routes": ("android_loopback_connect", "media_fallback_before_body_only", "idle_connection_reconnects",
                         "bot_api_message_receipts", "gallery_body_retry_limit", "gallery_transfer_inactivity",
@@ -212,6 +223,10 @@ def run_case(adb, case):
     print(f"RUN {case}", flush=True)
     if adb("shell", "pm", "clear", APP) != "Success":
         raise ValueError("无法清空上个场景的预览数据")
+    locale = "en" if case in ENGLISH_CASES else "zh-CN"
+    adb("shell", "cmd", "locale", "set-app-locales", APP, "--locales", locale)
+    if f"[{locale}]" not in adb("shell", "cmd", "locale", "get-app-locales", APP):
+        raise ValueError("无法设置预览版的应用语言")
     # MediaProvider can asynchronously orphan rows after a package-data clear.
     # Let the broadcast and the provider's queued work finish before inserting any fixture.
     adb("shell", "am", "wait-for-broadcast-idle", timeout=60)
@@ -249,12 +264,14 @@ def run_case(adb, case):
                 adb("shell", "locksettings", "set-disabled", "true")
                 if adb("shell", "locksettings", "get-disabled") != "true":
                     raise ValueError("临时模拟器未能恢复原有锁屏设置")
-        if case == "advanced-tools-handoff":
+        if case in ("advanced-tools-handoff", "password-locks"):
             verify(case, result, EXPECT[case][:-1])
             print(result, flush=True)
             adb("shell", "am", "force-stop", APP)
             foreground(adb)
-            result = adb("shell", "am", "instrument", "-w", "-e", "case", case + "-relaunch", RUNNER, timeout=60)
+            # The PIN check waits out a real 30-second cooldown before changing both locks.
+            result = adb("shell", "am", "instrument", "-w", "-e", "case", case + "-relaunch", RUNNER,
+                         timeout=150 if case == "password-locks" else 60)
             verify(case, result, EXPECT[case][-1:])
         else:
             verify(case, result)

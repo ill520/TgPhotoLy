@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="home_sync_photo_row">照片和视频</string>
-    <string name="home_sync_photo_camera">拍照</string>
+    <string name="home_sync_photo_row">Photos &amp; videos</string>
+    <string name="home_sync_photo_camera">Camera</string>
 
-    <string name="home_no_sources">请至少勾选一种照片或视频来源，再开启实时同步。</string>
+    <string name="home_no_sources">Tick at least one photo or video source before turning on live sync.</string>
 
     <style name="Widget.TgPhotoLy.HomeSourceOption" parent="Widget.TgPhotoLy.SourceOption">
         <item name="android:layout_width">wrap_content</item>

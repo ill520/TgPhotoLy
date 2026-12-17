@@ -27,6 +27,8 @@ internal data class TdlibConnection(val bot: String, val route: String, val ping
 internal object TdlibEngine {
     private const val READY_TIMEOUT_MS = 30_000L
     private const val QUERY_TIMEOUT_MS = 20_000L
+    /** 本地数据库总目录，按令牌分子目录存放。 */
+    private const val TDLIB_DIR = "tdlib"
 
     private class Session(val key: String) {
         /** 客户端创建后才赋值。TDLib 的首个状态更新可能早于创建函数返回，处理更新前先等它就位。 */
@@ -45,6 +47,9 @@ internal object TdlibEngine {
         val connection = AtomicReference<TdApi.ConnectionState?>(null)
         @Volatile var authError: TdlibFailure? = null
         @Volatile var closed = false
+        @Volatile var closing = false
+        /** 初始化参数（含数据库密钥）已有结果，无论成功或失败。 */
+        val parametersDone = CountDownLatch(1)
         val ready = CountDownLatch(1)
         val closedLatch = CountDownLatch(1)
     }
@@ -84,15 +89,18 @@ internal object TdlibEngine {
         val apiId = TdlibSettings.apiId(app)
         val apiHash = TdlibSettings.apiHash(app)
         val key = digest("$apiId:$apiHash:$token")
-        // 上次登录出错（如网络中断、请求过于频繁）时客户端停在等待登录的状态，不会自己再试；重新建立会话才能真正重试。
-        val current = session?.takeIf { !it.closed && it.key == key && (it.authError == null || it.ready.count == 0L) }
-            ?: open(app, key, apiId, apiHash, token)
-        val route = applyRoute(app, current)
+        val dbKey = TdlibSettings.databaseKey(app)
+            ?: throw TdlibFailure(0, "NO_VAULT", "无法使用安卓安全存储，请在手机解锁后重试")
+        val cacheReady = TdlibSettings.migrateCache(app) { clearLoginCache(File(app.filesDir, TDLIB_DIR)) }
+        if (!cacheReady) throw cacheError(app)
         val end = SystemClock.elapsedRealtime() + timeoutMs
-        while (!current.ready.await(200, TimeUnit.MILLISECONDS)) {
-            current.authError?.let { throw it }
-            if (current.closed) throw TdlibFailure(0, "CLOSED", "增强通道已关闭，请重试")
-            if (SystemClock.elapsedRealtime() > end) throw TdlibFailure(0, "TIMEOUT", timeoutReason(current.connection.get()))
+        val (current, route) = try {
+            login(app, key, apiId, apiHash, token, dbKey.bytes, end)
+        } catch (error: TdlibFailure) {
+            if (!databaseRejected(error)) throw error
+            // 本地数据库与密钥对不上（例如文件损坏）：清空这个令牌的数据库目录，重建一次。
+            if (!clearLoginCache(File(app.filesDir, "$TDLIB_DIR/${key.take(16)}"))) throw cacheError(app)
+            login(app, key, apiId, apiHash, token, dbKey.bytes, end)
         }
         val me = query(current, TdApi.GetMe(), QUERY_TIMEOUT_MS)
         val username = (me.usernames?.activeUsernames?.firstOrNull())?.let { "@$it" } ?: me.firstName
@@ -104,45 +112,96 @@ internal object TdlibEngine {
         return TdlibConnection(username, route.label, ping)
     }
 
+    private fun login(
+        app: Context, key: String, apiId: Int, apiHash: String, token: String, dbKey: ByteArray, end: Long
+    ): Pair<Session, RouteChoice> {
+        // 上次登录出错（如网络中断、请求过于频繁）时客户端停在等待登录的状态，不会自己再试；重新建立会话才能真正重试。
+        val current = session?.takeIf { !it.closed && !it.closing && it.key == key && (it.authError == null || it.ready.count == 0L) }
+            ?: open(app, key, apiId, apiHash, token, dbKey)
+        val route = applyRoute(app, current)
+        while (!current.ready.await(200, TimeUnit.MILLISECONDS)) {
+            current.authError?.let { throw it }
+            if (current.closed) throw TdlibFailure(0, "CLOSED", "增强通道已关闭，请重试")
+            if (SystemClock.elapsedRealtime() > end) throw TdlibFailure(0, "TIMEOUT", timeoutReason(current.connection.get()))
+        }
+        return current to route
+    }
+
+    /** 失败是否因为本地数据库打不开。代理设置可能先于初始化结果失败，这时再稍等初始化结果。 */
+    private fun databaseRejected(error: TdlibFailure): Boolean {
+        if (isDatabaseKeyError(error.raw)) return true
+        val current = session ?: return false
+        current.parametersDone.await(2, TimeUnit.SECONDS)
+        return current.authError?.raw?.let(::isDatabaseKeyError) == true
+    }
+
+    internal fun isDatabaseKeyError(raw: String): Boolean {
+        val message = raw.lowercase(Locale.ROOT)
+        // 存储空间不足、文件锁、权限异常均不能触发删除。
+        return "database encryption key" in message ||
+            (message.startsWith("failed to open database") &&
+                listOf("wrong password", "wrong key", "invalid key", "not a database").any { it in message })
+    }
+
+    private fun cacheError(context: Context) =
+        TdlibFailure(0, "CACHE-PENDING", context.getString(R.string.tdlib_cache_pending))
+
+    // 只处理 TDLib 登录缓存。旧客户端尚未关闭、清理部分失败时都不能启动新客户端。
+    private fun clearLoginCache(directory: File): Boolean {
+        close()
+        if (session != null) return false
+        return try {
+            !directory.exists() || (directory.deleteRecursively() && !directory.exists())
+        } catch (_: SecurityException) {
+            false
+        }
+    }
+
     /** 关闭客户端（例如更换令牌、清除设置）。 */
     @Synchronized
     fun close() {
         val current = session ?: return
-        session = null
         if (!current.closed) {
-            current.client.send(TdApi.Close()) {}
-            current.closedLatch.await(10, TimeUnit.SECONDS)
+            if (!current.closing) {
+                current.client.send(TdApi.Close()) {}
+                current.closing = true
+            }
+            if (!current.closedLatch.await(10, TimeUnit.SECONDS)) return
         }
+        session = null
     }
 
-    private fun open(context: Context, key: String, apiId: Int, apiHash: String, token: String): Session {
-        session?.let { old ->
-            session = null
-            if (!old.closed) {
-                old.client.send(TdApi.Close()) {}
-                old.closedLatch.await(10, TimeUnit.SECONDS)
-            }
-        }
-        val dir = File(context.filesDir, "tdlib/${key.take(16)}").apply { mkdirs() }
+    private fun open(context: Context, key: String, apiId: Int, apiHash: String, token: String, dbKey: ByteArray): Session {
+        close()
+        if (session != null) throw cacheError(context)
+        val dir = File(context.filesDir, "$TDLIB_DIR/${key.take(16)}").apply { mkdirs() }
         // 先建好会话再创建客户端：回调线程可能在创建函数返回前就送来「等待参数」状态，丢掉它会一直卡到超时。
         val created = Session(key)
-        created.attach(Client.create({ update -> onUpdate(created, update, context, apiId, apiHash, token, dir) }, null, null))
+        val encryptionKey = dbKey.copyOf()
+        created.attach(Client.create({ update -> onUpdate(created, update, context, apiId, apiHash, token, dir, encryptionKey) }, null, null))
         session = created
         return created
     }
 
-    private fun onUpdate(s: Session, update: TdApi.Object, context: Context, apiId: Int, apiHash: String, token: String, dir: File) {
+    private fun onUpdate(
+        s: Session, update: TdApi.Object, context: Context, apiId: Int, apiHash: String, token: String, dir: File,
+        encryptionKey: ByteArray
+    ) {
         when (update) {
             is TdApi.UpdateAuthorizationState -> {
                 val state = update.authorizationState
                 s.auth.set(state)
                 when (state) {
+                    // 本地数据库用随机密钥加密，密钥本身由安卓安全存储保护（见 TdlibSettings.databaseKey）。
                     is TdApi.AuthorizationStateWaitTdlibParameters -> s.client.send(TdApi.SetTdlibParameters(
-                        false, dir.path, File(dir, "files").path, null,
+                        false, dir.path, File(dir, "files").path, encryptionKey.copyOf(),
                         false, false, false, false, apiId, apiHash,
                         Locale.getDefault().language.ifEmpty { "zh" }, Build.MODEL ?: "Android", "Android ${Build.VERSION.RELEASE}",
                         appVersion(context)
-                    )) { result -> if (result is TdApi.Error) s.authError = failure(result) }
+                    )) { result ->
+                        if (result is TdApi.Error) s.authError = failure(result)
+                        s.parametersDone.countDown()
+                    }
                     is TdApi.AuthorizationStateWaitPhoneNumber -> s.client.send(TdApi.CheckAuthenticationBotToken(token)) { result ->
                         if (result is TdApi.Error) s.authError = failure(result)
                     }
@@ -151,7 +210,7 @@ internal object TdlibEngine {
                         s.closed = true
                         s.closedLatch.countDown()
                     }
-                    is TdApi.AuthorizationStateLoggingOut, is TdApi.AuthorizationStateClosing -> Unit
+                    is TdApi.AuthorizationStateLoggingOut, is TdApi.AuthorizationStateClosing -> s.closing = true
                     else -> s.authError = TdlibFailure(0, state.javaClass.simpleName, "增强通道需要以机器人身份登录，请检查机器人令牌")
                 }
             }
@@ -245,6 +304,7 @@ internal object TdlibEngine {
     internal fun failure(error: TdApi.Error): TdlibFailure {
         val raw = error.message.orEmpty()
         val text = when {
+            isDatabaseKeyError(raw) -> "增强通道本地数据库打不开，请重试（会自动重建）"
             "API_ID" in raw || "API_HASH" in raw || "api_id" in raw -> "应用编号或应用密钥不正确，请到 my.telegram.org 核对"
             "ACCESS_TOKEN" in raw || "BOT_TOKEN" in raw || error.code == 401 -> "机器人令牌无效，请在主页重新填写"
             "FLOOD_WAIT" in raw || error.code == 429 -> "发送太频繁，Telegram 要求稍等一会儿"

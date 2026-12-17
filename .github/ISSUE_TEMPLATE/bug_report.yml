@@ -1,0 +1,77 @@
+name: 问题反馈 / Bug report
+description: 照片没发出去、闪退、设置异常等问题 / Photos not sent, crashes, settings problems
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈！请勿粘贴机器人令牌、换机恢复码、二维码、密码或验证码。截图请遮住会话标识和私人内容。令牌或未加密的恢复码泄露后，请立即在 @BotFather 撤销旧令牌并生成新令牌。
+        Keep bot tokens, transfer codes, QR codes, PINs, passwords and login codes private. Hide chat IDs and personal content in screenshots. If you exposed a token or an unencrypted transfer code, revoke the old token and issue a new one in @BotFather.
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: 隐私确认 / Privacy check
+      options:
+        - label: 我已移除令牌、恢复码、二维码、密码、验证码和私人内容 / I removed tokens, transfer codes, QR codes, passwords, PINs, login codes and private content
+          required: true
+  - type: input
+    id: app_version
+    attributes:
+      label: TgPhotoLy 版本 / App version
+      description: "请填写设置页底部或安装包文件名中的版本号 / Look at the bottom of Settings or in the APK file name"
+      placeholder: "26.12.16"
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: 手机型号和系统版本 / Phone model and Android version
+      placeholder: "小米 14，Android 15（HyperOS 2） / Pixel 8, Android 15"
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: 哪个功能出了问题 / Which feature
+      options:
+        - 实时同步照片和视频 / Real-time photo & video sync
+        - 补传以前的照片 / Backfill older photos
+        - 录音同步 / Recording sync
+        - 大文件分卷 / Split archives for large files
+        - 网络和代理 / Network & proxy
+        - 第二转发方向 / Second destination
+        - 增强通道 / Enhanced channel (TDLib)
+        - 界面和设置 / Interface & settings
+        - 其他 / Other
+    validations:
+      required: true
+  - type: dropdown
+    id: network
+    attributes:
+      label: 网络方式 / Network mode
+      options:
+        - 直连 / Direct
+        - 系统 VPN / System VPN
+        - 内置代理 / Built-in proxy
+        - HTTP 代理 / HTTP proxy
+        - 不确定 / Not sure
+  - type: textarea
+    id: what_happened
+    attributes:
+      label: 发生了什么 / What happened
+      description: "越具体越好，例如哪张照片、什么时间、看到什么提示 / Be specific — which photo, when, what message you saw"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 怎样重现 / Steps to reproduce
+      placeholder: |
+        1. 打开…… / Open ...
+        2. 点…… / Tap ...
+        3. 看到…… / See ...
+  - type: textarea
+    id: records
+    attributes:
+      label: 记录页截图或错误代码 / Records screenshot or error code
+      description: 请在「记录」页打开对应条目，优先抄下 MEDIA-、SEND- 开头的报错码。如需截图请遮住敏感内容 / Open the entry in Records and copy its MEDIA- or SEND- error code. Redact any screenshot before attaching it.

@@ -195,6 +195,25 @@ internal class HomeRealtimeTargetControl(
 
     fun hasPendingChangedInput(): Boolean = draft.text != null
 
+    /** 只带走一个实时方向。已确认的会话固定用数字编号，避免用户名易主。 */
+    fun transferAddress(): String? {
+        check(first)
+        draft.text?.let { return it }
+        val route = RealtimeSyncSettings.load(activity, slot)
+        if (!route.useHistory) return route.target
+        return verifiedHistory()?.takeIf { it.unified }?.historyTarget(0)
+    }
+
+    fun fillTransferDraft(address: String) {
+        if (!PinAccess.mayEdit(activity)) return
+        check(first)
+        cancel()
+        val value = if (address.startsWith('@')) "t.me/" + address.drop(1) else address
+        draft.text = value.takeIf { it != savedDisplay }
+        replaceInput(value)
+        renderIdleStatus()
+    }
+
     fun discardDraft() {
         cancel()
         draft.text = null
@@ -235,6 +254,7 @@ internal class HomeRealtimeTargetControl(
     )
 
     private fun readyToEdit(): Boolean {
+        if (!PinAccess.mayEdit(activity)) return false
         if (!liveRouteEditBlocked(activity, slot)) return true
         showStatus(activity.getString(liveRouteEditBlockedMessage(slot)), FieldFeedback.ERROR)
         return false
@@ -288,6 +308,7 @@ internal class HomeRealtimeTargetControl(
     }
 
     private fun review(target: RealtimeTarget, token: String, previous: Revision) {
+        if (!PinAccess.mayEdit(activity)) return
         val id = target.chatId.toString()
         val address = target.homeDisplayAddress()
         val otherSlot = if (first) LiveRouteSlot.SECOND else LiveRouteSlot.FIRST

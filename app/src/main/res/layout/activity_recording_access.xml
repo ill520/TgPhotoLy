@@ -83,6 +83,15 @@
                 android:text="@string/recording_access_go" />
 
             <Button
+                android:id="@+id/btnReviewSharedRecordings"
+                style="@style/Widget.TgPhotoLy.Primary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/ui_space_12"
+                android:text="@string/recording_share_legacy"
+                android:visibility="gone" />
+
+            <Button
                 android:id="@+id/btnRecordingAccessDone"
                 style="@style/Widget.TgPhotoLy.Primary"
                 android:layout_width="match_parent"

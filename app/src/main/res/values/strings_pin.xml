@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pin_locks">PIN locks</string>
+    <string name="pin_app_title">App lock</string>
+    <string name="pin_routes_title">Bot and destination lock</string>
+    <string name="pin_app_description">Require 6 digits when opening the app, returning from the background or after screen off. Sync continues and can still be paused.</string>
+    <string name="pin_routes_description">Require 4 digits to view or edit bot tokens, change destinations, or import or export recovery codes. Access ends when you leave the page.</string>
+    <string name="pin_warning">These PINs are local and cannot be recovered. Clearing app data loses settings and sync history. Transfer codes do not include either PIN.</string>
+    <string name="pin_enabled">%1$s · On</string>
+    <string name="pin_disabled">%1$s · Off</string>
+    <string name="pin_change">Change PIN</string>
+    <string name="pin_enable">Set PIN</string>
+    <string name="pin_disable">Turn off lock</string>
+    <string name="pin_current">Enter your current %1$d-digit PIN</string>
+    <string name="pin_confirm_disable">Enter your current %1$d-digit PIN to turn off this lock</string>
+    <string name="pin_verify">Enter your %1$d-digit PIN</string>
+    <string name="pin_set">Choose a %1$d-digit PIN</string>
+    <string name="pin_confirm">Re-enter the new PIN</string>
+    <string name="pin_mismatch">The PINs did not match. Choose a new PIN.</string>
+    <string name="pin_wrong">Incorrect PIN. Attempts left before timeout: %1$d.</string>
+    <plurals name="pin_blocked">
+        <item quantity="one">Too many attempts. Try again in %1$d second.</item>
+        <item quantity="other">Too many attempts. Try again in %1$d seconds.</item>
+    </plurals>
+    <string name="pin_busy">Checking…</string>
+    <string name="pin_unavailable">Could not check or save the PIN. Unlock your device, check free storage and try again.</string>
+    <string name="pin_progress">Digits entered %1$d of %2$d</string>
+    <string name="pin_delete">Delete</string>
+    <string name="pin_close">Exit</string>
+    <string name="pin_pause">Pause all sync</string>
+    <string name="pin_unlock_token">Unlock bot token and recovery codes</string>
+    <string name="pin_unlock_history">Unlock history bot token</string>
+    <string name="pin_unlock_routes">Unlock to edit destination</string>
+    <string name="pin_unlock_second">Unlock second bot and destination</string>
+    <string name="pin_destination">Current destination  %1$s\n%2$s</string>
+    <string name="pin_no_target">Not set</string>
+    <string name="pin_history_target">Use history settings</string>
+    <string name="pin_updated">%1$s updated</string>
+    <string name="pin_off">%1$s turned off</string>
+</resources>

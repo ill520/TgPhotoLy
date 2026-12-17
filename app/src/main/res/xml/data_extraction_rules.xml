@@ -1,5 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 安卓 12 起，换机直传不受 allowBackup="false" 约束，只看这里。令牌、代理节点、增强通道数据库等都不随备份或换机带走。 -->
 <data-extraction-rules>
-    <cloud-backup><exclude domain="sharedpref" path="."/><exclude domain="database" path="."/></cloud-backup>
-    <device-transfer><exclude domain="sharedpref" path="."/><exclude domain="database" path="."/></device-transfer>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="."/>
+        <exclude domain="database" path="."/>
+        <exclude domain="file" path="."/>
+        <exclude domain="root" path="."/>
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="."/>
+        <exclude domain="database" path="."/>
+        <exclude domain="file" path="."/>
+        <exclude domain="root" path="."/>
+    </device-transfer>
 </data-extraction-rules>

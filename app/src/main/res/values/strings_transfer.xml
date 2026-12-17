@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="transfer_export">Create transfer code</string>
+    <string name="transfer_import">Import transfer code</string>
+    <string name="transfer_caption">Offline transfer · Main bot and live destination only</string>
+    <string name="transfer_scope">Only import from your own device. This fills the main token and one live destination without saving, connecting or starting sync.</string>
+    <string name="transfer_missing">Enter the main token and one live destination first. Yearly routes, history and the second bot are excluded.</string>
+    <string name="transfer_ready">Pause sync and try again on the bot token page.</string>
+    <string name="transfer_confirm_unlock">Unlock this device to create a code with access to the bot.</string>
+    <string name="transfer_locked">Protect with a password (recommended)</string>
+    <string name="transfer_warning">No password protection. Anyone with the code or QR can use your bot. Keep it private.</string>
+    <string name="transfer_info">Use 12–128 characters, ideally several random words. Store the password separately. A forgotten password cannot be recovered.</string>
+    <string name="transfer_pw">Transfer password</string>
+    <string name="transfer_pw_again">Repeat the password</string>
+    <string name="transfer_mismatch">Passwords differ. Enter the same password twice.</string>
+    <string name="transfer_bad_pw">Use 12–128 characters, not just spaces.</string>
+    <string name="transfer_paste">Enter the code or scan the QR on the old phone</string>
+    <string name="transfer_check">Preview details</string>
+    <string name="transfer_fill">Fill both fields</string>
+    <string name="transfer_invalid">Invalid code or password. Check both and try again.</string>
+    <string name="transfer_problem">Could not create a code. Reopen and try again.</string>
+    <string name="transfer_scan">Scan transfer QR</string>
+    <string name="transfer_stop_scan">Stop scanning</string>
+    <string name="transfer_camera">Camera unavailable. Allow camera access or type the code.</string>
+    <string name="transfer_qr">Scan with TgPhotoLy on your new phone. The text below is equivalent. No copy is saved here.</string>
+    <string name="transfer_preview">Bot ID %1$s\nLive destination %2$s</string>
+    <string name="transfer_note">This replaces both input fields. Check the bot and destination. Identity, token validity and posting rights cannot be verified offline.</string>
+    <string name="transfer_done">Both fields filled. Save the token, then verify and confirm the live destination.</string>
+    <string name="transfer_close">Close</string>
+    <string name="transfer_qr_description">Private transfer QR code</string>
+    <string name="transfer_unlock_error">Could not verify the device lock. Unlock the phone and retry.</string>
+    <string name="transfer_copy">Copy encrypted code</string>
+    <string name="transfer_copied">Copied. Your clipboard may sync across devices. Keep the code private.</string>
+    <string name="transfer_copy_failed">Could not copy. Scan the QR with your new phone.</string>
+</resources>

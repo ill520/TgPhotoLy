@@ -16,12 +16,12 @@ import offline_avd as runner
 
 GROUPS = {
     "settings": ("advanced-tools-handoff", "live-route-ui", "live-forward-routes", "second-route",
-                 "launcher-icon", "retired-provider-cleanup"),
-    "appearance": ("appearance", "onboarding"),
+                 "launcher-icon", "retired-provider-cleanup", "offline-bot-transfer", "password-locks"),
+    "appearance": ("appearance", "onboarding", "language-english"),
     "navigation": ("home-transfer-alerts", "home-sync-counts", "history-wait-notice"),
     "media": ("gallery-integrity", "gallery-integrity-flow", "motion-photo",
               "motion-photo-realtime", "photo-attachment-privacy", "media-sources", "split-archive",
-              "recording-sync", "recording-locked"),
+              "recording-sync", "recording-locked", "recording-share"),
     "permissions": ("notice-denied", "source-revocation", "gallery-locked", "security-boundaries",
                     "realtime-sources-all", "budget-timeout"),
     "queue": ("default", "dual-gallery-history", "second-route-pause", "gallery-item-retry", "bounded-live-retry"),

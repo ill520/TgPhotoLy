@@ -34,7 +34,20 @@
             android:shadowRadius="8"
             android:text="@string/nav_bot_token" />
 
+        <Button
+            android:id="@+id/btnUnlockToken"
+            style="@style/Widget.TgPhotoLy.Secondary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="@dimen/ui_space_12"
+            android:drawableStart="@drawable/ic_row_lock"
+            android:drawablePadding="@dimen/ui_space_8"
+            android:maxLines="3"
+            android:text="@string/pin_unlock_token"
+            android:visibility="gone" />
+
         <com.local.tgphotosync.FrostedGlassLayout
+            android:id="@+id/primaryTokenEditor"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
@@ -132,6 +145,31 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/ui_space_12"
             android:text="@string/token_next_routes" />
+
+        <TextView
+            android:id="@+id/transferCaption"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/ui_space_16"
+            android:text="@string/transfer_caption"
+            android:textColor="@color/app_ink"
+            android:textSize="@dimen/ui_body_text" />
+
+        <Button
+            android:id="@+id/btnBotExport"
+            style="@style/Widget.TgPhotoLy.Secondary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/ui_space_8"
+            android:text="@string/transfer_export" />
+
+        <Button
+            android:id="@+id/btnBotImport"
+            style="@style/Widget.TgPhotoLy.Secondary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/ui_space_8"
+            android:text="@string/transfer_import" />
 
     </LinearLayout>
 </ScrollView>

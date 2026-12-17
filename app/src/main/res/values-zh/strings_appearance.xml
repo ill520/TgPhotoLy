@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 简体中文界面文字（中文手机显示）。英文默认文字在 values/ 同名文件里，两边条目需保持一致。 -->
+<resources>
+    <string name="theme_light">浅色</string>
+    <string name="theme_dark">深色</string>
+    <string name="theme_flag">蓝粉白</string>
+    <string name="theme_starry">星空</string>
+    <string name="theme_switch">切换主题</string>
+    <string name="theme_switch_description">当前主题为%1$s，点按切换为%2$s</string>
+</resources>

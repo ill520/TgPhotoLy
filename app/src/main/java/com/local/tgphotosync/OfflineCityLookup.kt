@@ -14,7 +14,9 @@ internal class OfflineCityLookup(context: Context) {
         val longitude: Double,
         val radiusKm: Double,
         val name: String,
-        val displayName: String
+        val displayName: String,
+        /** 英文名（Natural Earth 的 NAME_EN），界面为英文时用于配文。 */
+        val englishName: String?
     ) {
         val latitudeCosine = cos(Math.toRadians(latitude))
     }
@@ -48,8 +50,9 @@ internal class OfflineCityLookup(context: Context) {
                 alternativeKm = distanceKm
             }
         }
-        return nearest?.takeIf { bestKm <= it.radiusKm && alternativeKm - bestKm >= MIN_SEPARATION_KM }
-            ?.displayName
+        val city = nearest?.takeIf { bestKm <= it.radiusKm && alternativeKm - bestKm >= MIN_SEPARATION_KM }
+            ?: return null
+        return if (RuntimeText.prefersChinese()) city.displayName else city.englishName ?: city.displayName
     }
 
     private fun readCities(): List<City> = try {
@@ -61,7 +64,8 @@ internal class OfflineCityLookup(context: Context) {
     }
 
     private fun parseCity(line: String): City? {
-        val fields = line.split('\t', limit = 5)
+        // 列：纬度、经度、半径、中文名、中文显示名（可空）、英文名（可空）
+        val fields = line.split('\t', limit = 6)
         if (fields.size < 4) return null
         val latitude = fields[0].toDoubleOrNull()?.takeIf { it in -90.0..90.0 } ?: return null
         val longitude = fields[1].toDoubleOrNull()?.takeIf { it in -180.0..180.0 } ?: return null
@@ -69,7 +73,9 @@ internal class OfflineCityLookup(context: Context) {
         val name = fields[3].takeIf { it.isNotBlank() && it.length <= 100 && it.none(Char::isISOControl) } ?: return null
         val displayName = fields.getOrNull(4)
             ?.takeIf { it.isNotBlank() && it.length <= 120 && it.none(Char::isISOControl) } ?: name
-        return City(latitude, longitude, radius, name, displayName)
+        val englishName = fields.getOrNull(5)
+            ?.takeIf { it.isNotBlank() && it.length <= 120 && it.none(Char::isISOControl) }
+        return City(latitude, longitude, radius, name, displayName, englishName)
     }
 
     private companion object {

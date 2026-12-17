@@ -33,6 +33,16 @@ class SyncRecoveryInstrumentation : Instrumentation() {
             check(targetContext.packageName == "com.local.tgphotosync.preview")
             // 每个场景前数据都会清空；除新手向导场景外，先把向导标为已完成，避免欢迎页挡住其他界面检查。
             if (scenario != "onboarding") Onboarding.set(targetContext, Onboarding.State.DONE)
+            if (scenario == "password-locks" || scenario == "password-locks-relaunch") {
+                checkPinLocks(this, output, relaunch = scenario == "password-locks-relaunch")
+                finish(Activity.RESULT_OK, output)
+                return
+            }
+            if (scenario == "offline-bot-transfer") {
+                checkOfflineBotTransfer(this, output)
+                finish(Activity.RESULT_OK, output)
+                return
+            }
             if (scenario == "onboarding") {
                 checkOnboarding(this, output)
                 finish(Activity.RESULT_OK, output)
@@ -101,6 +111,7 @@ class SyncRecoveryInstrumentation : Instrumentation() {
             if (scenario == "security-boundaries") {
                 val isolated = RecoveryTestContext(targetContext)
                 try { checkSecurityBoundaries(isolated, output) } finally { isolated.cleanUp() }
+                checkHardening(this, output)
                 finish(Activity.RESULT_OK, output)
                 return
             }
@@ -198,6 +209,11 @@ class SyncRecoveryInstrumentation : Instrumentation() {
                 finish(Activity.RESULT_OK, output)
                 return
             }
+            if (scenario == "recording-share") {
+                checkRecordingShare(this, output)
+                finish(Activity.RESULT_OK, output)
+                return
+            }
             if (scenario == "recording-sync") {
                 checkRecordingSync(this, output)
                 finish(Activity.RESULT_OK, output)
@@ -258,6 +274,11 @@ class SyncRecoveryInstrumentation : Instrumentation() {
                 } finally {
                     isolated.cleanUp()
                 }
+                finish(Activity.RESULT_OK, output)
+                return
+            }
+            if (scenario == "language-english") {
+                checkEnglishInterface(this, output)
                 finish(Activity.RESULT_OK, output)
                 return
             }

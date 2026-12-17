@@ -54,9 +54,8 @@ internal class RealtimePhotoSourceControls(
         }
         boxes.forEach { (origin, box) -> box.setOnClickListener { changeSource(origin, box.isChecked) } }
         recordingBox?.setOnClickListener { changeRecording(recordingBox.isChecked) }
-        recordingStatus?.setOnClickListener {
-            if (RecordingAccess.state(context) != RecordingAccessState.READY) openRecordingGuide()
-        }
+        // 已经授权的设备也可以进入管理页，核对升级前留下的分享副本。
+        recordingStatus?.setOnClickListener { openRecordingGuide() }
     }
 
     fun reload() {

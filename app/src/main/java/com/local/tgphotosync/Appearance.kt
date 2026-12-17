@@ -12,6 +12,9 @@ import androidx.appcompat.app.AppCompatDelegate
 class TgPhotoLyApplication : Application() {
     override fun onCreate() {
         super.onCreate()
+        PinAccess.install(this)
+        RuntimeText.init(this)
+        AppLanguage.restore(this)
         AppCompatDelegate.setDefaultNightMode(Appearance.current(this).nightMode)
         Thread({
             releaseRetiredFolderAccess(this)

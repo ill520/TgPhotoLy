@@ -41,6 +41,7 @@
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
+        android:localeConfig="@xml/locales_config"
         android:theme="@style/Theme.TgPhotoLy">
 
         <!-- 使用系统内置表情字体，不自动请求可下载字体。 -->
@@ -51,6 +52,10 @@
             tools:node="merge">
             <meta-data android:name="androidx.emoji2.text.EmojiCompatInitializer" tools:node="remove" />
         </provider>
+
+        <activity android:name=".AppUnlockActivity"
+            android:exported="false"
+            android:launchMode="singleTop" />
 
         <activity
             android:name=".MainActivity"
@@ -135,6 +140,10 @@
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
         </receiver>
+        <!-- 旧版待发副本只可从应用内部核对。 -->
+        <activity android:name=".LegacyRecordingReviewActivity"
+            android:exported="false"
+            android:theme="@style/Theme.TgPhotoLy.Share" />
         <!-- 从录音机等 App 分享录音到本软件发送，不需要 Shizuku。 -->
         <activity
             android:name=".RecordingShareActivity"

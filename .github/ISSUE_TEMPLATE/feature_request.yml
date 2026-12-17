@@ -1,0 +1,31 @@
+name: 功能建议 / Feature request
+description: 希望增加或改进的功能 / Something you would like added or improved
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        TgPhotoLy 的原则是**只读、透明**：不修改、不删除手机里和 Telegram 里的照片，后台运行时通知栏和记录页照常显示。与这两点冲突的建议可能无法采纳，敬请理解。
+        TgPhotoLy is **read-only and transparent**: it never edits or deletes photos on your phone or in Telegram, and background work always stays visible in the notification and Records tab. Requests that conflict with these principles may be declined.
+  - type: textarea
+    id: problem
+    attributes:
+      label: 遇到了什么不方便 / What problem are you facing
+      description: "先说场景，再说想法 / Describe the situation first, then your idea"
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: 希望怎样改进 / What would you like
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: 现在是怎么凑合的 / Current workaround
+  - type: input
+    id: app_version
+    attributes:
+      label: TgPhotoLy 版本 / App version
+      placeholder: "26.12.16"

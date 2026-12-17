@@ -10,13 +10,22 @@ import java.util.Locale
 /**
  * 同一接收方两次请求的最小间隔，依据 Telegram 机器人 FAQ：同一会话尽量每秒不超过 1 条；群组每分钟最多 20 条。
  * 正数 ID 是与个人的私聊，按 1.1 秒；负数 ID（群组、超级群、频道）及无法识别的目标按 3.05 秒。
- * 遇到 429 时仍由 deferAll 按服务器给出的秒数全局让路。
+ * 遇到 429 时仍由 deferAll 按服务器给出的秒数全局让路（最多 1 小时，见 clampRetryAfter）。
  */
 internal fun telegramSendIntervalMs(target: String): Long =
     if ((target.trim().toLongOrNull() ?: 0L) > 0L) PRIVATE_CHAT_INTERVAL_MS else GROUP_CHAT_INTERVAL_MS
 
 internal const val PRIVATE_CHAT_INTERVAL_MS = 1_100L
 internal const val GROUP_CHAT_INTERVAL_MS = 3_050L
+
+/** 服务器要求的等待最多按 1 小时处理，避免异常的超长 retry_after 让发送长时间停住。 */
+internal const val MAX_SERVER_WAIT_SECONDS = 3_600
+/** 等待期间每隔 1 秒检查一次是否已暂停或停止。 */
+internal const val RATE_WAIT_SLICE_MS = 1_000L
+
+/** 统一换算 Telegram 的 retry_after：缺失按 15 秒，限制在 1 秒到 1 小时之间。 */
+internal fun clampRetryAfter(seconds: Int?, fallback: Int = 15): Int =
+    (seconds ?: fallback).coerceIn(1, MAX_SERVER_WAIT_SECONDS)
 
 internal class TelegramRateGate(context: Context) {
     private val state by lazy {
@@ -37,7 +46,8 @@ internal class TelegramRateGate(context: Context) {
             checkActive()
             val delay = synchronized(gate) { gate.remaining(key) }
             if (delay <= 0L) return
-            Thread.sleep(delay)
+            // 分段等待：暂停或停止后最多 1 秒内响应，不必睡满服务器要求的全部时间。
+            Thread.sleep(delay.coerceAtMost(RATE_WAIT_SLICE_MS))
         }
     }
 
@@ -75,7 +85,7 @@ internal class TelegramRateGate(context: Context) {
     fun deferAll(seconds: Int) {
         val gate = state
         synchronized(gate) {
-            val until = SystemClock.elapsedRealtime() + seconds.coerceAtLeast(1).toLong() * 1000L
+            val until = SystemClock.elapsedRealtime() + clampRetryAfter(seconds).toLong() * 1000L
             if (until > gate.globalDeadline) {
                 gate.globalDeadline = until
                 gate.save(GLOBAL_KEY, until)
@@ -126,11 +136,14 @@ internal class TelegramRateGate(context: Context) {
         private fun restore(key: String): Long {
             val wall = prefs.getLong("${key}wall", 0L)
             if (wall == 0L) return 0L
-            return if (boot >= 0 && prefs.getInt("${key}boot", -2) == boot) {
+            val now = SystemClock.elapsedRealtime()
+            val restored = if (boot >= 0 && prefs.getInt("${key}boot", -2) == boot) {
                 prefs.getLong("${key}elapsed", 0L)
             } else {
-                SystemClock.elapsedRealtime() + (wall - System.currentTimeMillis()).coerceAtLeast(0L)
+                now + (wall - System.currentTimeMillis()).coerceAtLeast(0L)
             }
+            // 系统时间被往回调或保存值异常时，恢复出的等待同样不超过 1 小时。
+            return restored.coerceAtMost(now + MAX_SERVER_WAIT_SECONDS * 1000L)
         }
     }
 

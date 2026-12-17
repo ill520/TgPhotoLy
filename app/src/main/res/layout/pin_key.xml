@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Button xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/Widget.TgPhotoLy.Secondary"
+    android:layout_width="0dp"
+    android:layout_height="wrap_content"
+    android:layout_weight="1"
+    android:layout_margin="@dimen/ui_space_4"
+    android:minHeight="56dp"
+    android:minWidth="@dimen/ui_touch_target"
+    android:filterTouchesWhenObscured="true"
+    android:saveEnabled="false"
+    android:paddingHorizontal="@dimen/ui_space_4"
+    android:paddingVertical="@dimen/ui_space_8"
+    android:textColor="@color/app_ink"
+    android:textSize="23sp" />

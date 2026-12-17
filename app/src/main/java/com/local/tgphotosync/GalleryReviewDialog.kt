@@ -24,7 +24,7 @@ internal class GalleryReviewDialog(private val activity: MainActivity, private v
     private var picker: DatePickerDialog? = null
     private var closed = false
 
-    private fun message(text: String) = Toast.makeText(activity, text, Toast.LENGTH_LONG).show()
+    private fun message(text: String) = Toast.makeText(activity, RuntimeText.display(text), Toast.LENGTH_LONG).show()
 
     private fun <T> read(load: (CancellationSignal) -> T, show: (T) -> Unit) {
         if (closed) return
@@ -71,7 +71,7 @@ internal class GalleryReviewDialog(private val activity: MainActivity, private v
     private fun showCandidates(all: List<MediaItem>, day: LocalDate?) {
         val zone = ZoneId.systemDefault()
         val items = if (day == null) all else all.filter { Instant.ofEpochSecond(it.modified).atZone(zone).toLocalDate() == day }
-        val builder = AlertDialog.Builder(activity).setTitle(day?.toString() ?: "归属待核对的照片与视频")
+        val builder = AlertDialog.Builder(activity).setTitle(day?.toString() ?: RuntimeText.display("归属待核对的照片与视频"))
             .setNegativeButton("关闭", null)
             .setPositiveButton("按保存日期筛选") { _, _ ->
                 val initial = day ?: LocalDate.now()
@@ -122,8 +122,9 @@ internal class GalleryReviewDialog(private val activity: MainActivity, private v
                         ViewGroup.LayoutParams.MATCH_PARENT, 10 * pad)
                 }
                 addView(TextView(activity).apply {
-                    text = "保存时间 " + formatTime(selected.item.modified) + "\n接收会话 " + selected.destination.target +
-                        "\n仅将此文件加入" + (if (scope == LogMediaScope.HISTORY) "历史" else "实时") + "任务，手动开始后发送。"
+                    // 代码创建的控件不经过 LocalizedViewInflater，这里显式翻译。
+                    text = RuntimeText.display("保存时间 " + formatTime(selected.item.modified) + "\n接收会话 " + selected.destination.target +
+                        "\n仅将此文件加入" + (if (scope == LogMediaScope.HISTORY) "历史" else "实时") + "任务，手动开始后发送。")
                 })
             }
             dialog(AlertDialog.Builder(activity).setTitle(selected.item.name).setView(info)

@@ -46,7 +46,20 @@
             android:textSize="@dimen/ui_body_text" />
 
         <!-- 独立机器人令牌 -->
+        <Button
+            android:id="@+id/btnUnlockDestination"
+            style="@style/Widget.TgPhotoLy.Secondary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="@dimen/ui_space_12"
+            android:drawableStart="@drawable/ic_row_lock"
+            android:drawablePadding="@dimen/ui_space_8"
+            android:maxLines="3"
+            android:text="@string/pin_unlock_second"
+            android:visibility="gone" />
+
         <com.local.tgphotosync.FrostedGlassLayout
+            android:id="@+id/secondTokenEditor"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"

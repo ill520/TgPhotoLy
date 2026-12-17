@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 简体中文界面文字（中文手机显示）。英文默认文字在 values/ 同名文件里，两边条目需保持一致。 -->
+<resources>
+    <string name="nav_customize">自定义</string>
+    <string name="shortcut_name_long">昵称最多可填写 12 个字符。</string>
+    <string name="shortcut_name_format">昵称可使用文字、数字、空格、短横线和下划线。</string>
+</resources>

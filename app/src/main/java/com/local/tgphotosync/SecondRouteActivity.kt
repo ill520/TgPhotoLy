@@ -5,6 +5,7 @@ import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.view.View
+import android.view.WindowManager
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.EditText
@@ -22,7 +23,7 @@ import androidx.core.widget.doAfterTextChanged
  * 配独立开关，可单独勾选转发哪些来源（拍照/截屏/下载/其他）。只有进入高级功能页才能打开，
  * 常规界面不出现、不提示。开启后即使主页暂停也会继续备份，发送记录与通知栏照常显示。
  */
-internal class SecondRouteActivity : AppCompatActivity() {
+internal class SecondRouteActivity : AppCompatActivity(), PinEditor {
     private lateinit var tokenInput: EditText
     private lateinit var tokenStatus: TextView
     private lateinit var clearButton: Button
@@ -36,6 +37,8 @@ internal class SecondRouteActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         Appearance.applyTheme(this)
         super.onCreate(savedInstanceState)
+        // 这里填写第二个机器人令牌：禁止截屏和录屏，最近任务缩略图也不显示内容（思路来自公开库 3 号修改请求）。
+        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         // 不进入高级功能页就打不开本页，也就不会有任何提示。
         if (!AdvancedToolsGate.enabled) {
             finish()
@@ -79,14 +82,29 @@ internal class SecondRouteActivity : AppCompatActivity() {
         clearButton.setOnClickListener { clearToken() }
         enableSwitch.setOnCheckedChangeListener { _, checked -> if (!updatingSwitch) onToggle(checked) }
         restartButton.setOnClickListener {
-            if (canStart()) ensureRealtimeSession()
-            renderRouteStateSoon()
+            PinAccess.requestEdit(this) {
+                if (canStart()) ensureRealtimeSession()
+                renderRouteStateSoon()
+            }
         }
+        refreshPinAccess()
+    }
+
+    override fun refreshPinAccess() {
+        if (!::target.isInitialized) return
+        val editorOpen = PinAccess.mayEdit(this)
+        if (!editorOpen) {
+            target.cancel()
+            tokenInput.text.clear()
+        }
+        findViewById<View>(R.id.secondTokenEditor).isVisible = editorOpen
+        renderRouteLock(LiveRouteSlot.SECOND)
     }
 
     override fun onResume() {
         super.onResume()
         if (!::target.isInitialized) return
+        refreshPinAccess()
         refreshState()
         target.reload()
     }
@@ -163,6 +181,7 @@ internal class SecondRouteActivity : AppCompatActivity() {
     }
 
     private fun saveToken() {
+        if (!PinAccess.mayEdit(this)) return
         val value = tokenInput.text.toString().trim()
         if (value.isEmpty()) {
             tokenStatus.renderFieldFeedback(getString(R.string.second_route_token_missing), FieldFeedback.ERROR)
@@ -188,6 +207,7 @@ internal class SecondRouteActivity : AppCompatActivity() {
     }
 
     private fun clearToken() {
+        if (!PinAccess.mayEdit(this)) return
         if (!ForwardingRoutes.clearSecondBotToken(this)) {
             tokenStatus.renderFieldFeedback(getString(R.string.second_route_token_save_failed), FieldFeedback.ERROR)
             return
@@ -201,6 +221,11 @@ internal class SecondRouteActivity : AppCompatActivity() {
     }
 
     private fun onToggle(checked: Boolean) {
+        if (checked && !PinAccess.mayEdit(this)) {
+            restoreSwitch(false)
+            PinAccess.requestEdit(this) { enableSwitch.isChecked = true }
+            return
+        }
         if (checked && !canStart()) {
             restoreSwitch(false)
             return

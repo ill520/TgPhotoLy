@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 简体中文界面文字（中文手机显示）。英文默认文字在 values/ 同名文件里，两边条目需保持一致。 -->
+<resources>
+    <string name="token_guide_link">如何获取令牌？查看图解</string>
+    <string name="token_reveal_action">显示机器人令牌</string>
+    <string name="token_mask_action">隐藏机器人令牌</string>
+</resources>

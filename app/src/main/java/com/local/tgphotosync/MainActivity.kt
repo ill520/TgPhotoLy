@@ -59,7 +59,7 @@ internal class SyncSettingsDraft : ViewModel() {
     var historyToken: String? = null
 }
 
-class MainActivity : AppCompatActivity() {
+class MainActivity : AppCompatActivity(), PinEditor {
     // 底部导航三个入口：主页、记录、设置。其余页面挂在它们下面，页眉显示「返回」。
     private enum class Page(val root: Int, val tab: Int? = null, val parent: Page? = null) {
         HOME(R.id.homeScreen, R.id.navHome),
@@ -157,7 +157,24 @@ class MainActivity : AppCompatActivity() {
     private lateinit var recordScreen: SyncRecordsScreen
     private lateinit var homeTargets: Map<LiveRouteSlot, HomeRealtimeTargetControl>
     private val homeTarget get() = homeTargets.getValue(LiveRouteSlot.FIRST)
+    private val botTransfer = OfflineTransferDialog(this,
+        available = {
+            PinAccess.mayEdit(this) && currentPage == Page.BOT_TOKEN &&
+                !SyncService.snapshot.running && !waitingForPermission
+        },
+        source = {
+            BotDraft.from(ForwardingRoutes.usableToken(this, etToken.text.toString()),
+                requireNotNull(homeTarget.transferAddress()))
+        },
+        fill = { incoming ->
+            showToken(false)
+            etToken.setText(incoming.token)
+            homeTarget.fillTransferDraft(incoming.address)
+            toast(R.string.transfer_done)
+        }
+    )
     private lateinit var draft: SyncSettingsDraft
+    private var changingTokenFields = false
 
     private val prefs by lazy { getSharedPreferences(SyncConfig.PREFS_NAME, MODE_PRIVATE) }
     private val uiHandler = Handler(Looper.getMainLooper())
@@ -252,9 +269,10 @@ class MainActivity : AppCompatActivity() {
         savedToken = ForwardingRoutes.botToken(this)
         savedHistoryToken = ForwardingRoutes.historyBotToken(this)
         refreshConfig()
-        etToken.setText(draft.token ?: savedToken)
-        etHistoryToken.setText(draft.historyToken ?: savedHistoryToken)
-        refreshDraft()
+        if (draft.token == null) draft.token = savedToken
+        if (draft.historyToken == null) draft.historyToken = savedHistoryToken
+        needsSave = draft.token?.trim() != savedToken
+        populateTokenFields()
         recordScreen = SyncRecordsScreen(this, findViewById(R.id.recordsScreen),
             onPendingReviewChanged = { homeTransferAlerts.refresh() })
         val embeddedRecords = layoutInflater.inflate(R.layout.screen_records, historyRecordsHost, false)
@@ -298,7 +316,6 @@ class MainActivity : AppCompatActivity() {
         val visit = savedInstanceState?.getBundle("currentVisit")?.let(PageVisit::restore)
             ?: savedInstanceState?.let(PageVisit::restore) ?: PageVisit(Page.HOME)
         renderPage(visit, scanOverview = false)
-        handleNavigationIntent(intent)
     }
 
     private fun bindViews() {
@@ -389,6 +406,14 @@ class MainActivity : AppCompatActivity() {
             saveSettings()
         }
         btnToggleToken.setOnClickListener { showToken(!tokenVisible) }
+        findViewById<View>(R.id.btnBotExport).setOnClickListener {
+            showToken(false)
+            botTransfer.export()
+        }
+        findViewById<View>(R.id.btnBotImport).setOnClickListener {
+            showToken(false)
+            botTransfer.restore()
+        }
         findViewById<View>(R.id.btnRealtimeTokenGuide).setOnClickListener { openTokenGuide(Page.BOT_TOKEN) }
         findViewById<View>(R.id.btnHistoryTokenGuide).setOnClickListener { openTokenGuide(Page.OVERVIEW) }
         ViewCompat.setAccessibilityHeading(findViewById(R.id.tokenGuideHeading), true)
@@ -473,11 +498,21 @@ class MainActivity : AppCompatActivity() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
             findViewById<TextView>(R.id.attachmentPrivacyHelp).setText(R.string.attachment_privacy_legacy)
         }
-        findViewById<View>(R.id.btnSettingsBotToken).setOnClickListener { showPage(Page.BOT_TOKEN) }
+        findViewById<View>(R.id.btnSettingsLocks).setOnClickListener { PinPrompts.settings(this) }
+        findViewById<View>(R.id.btnUnlockToken).setOnClickListener { PinAccess.requestEdit(this) }
+        findViewById<View>(R.id.btnUnlockHistory).setOnClickListener { PinAccess.requestEdit(this) }
+        findViewById<View>(R.id.btnSettingsBotToken).setOnClickListener {
+            showPage(Page.BOT_TOKEN)
+            PinAccess.requestEdit(this)
+        }
         findViewById<View>(R.id.btnSettingsCustomize).setOnClickListener {
             startActivity(Intent(this, CustomizeActivity::class.java))
         }
         findViewById<View>(R.id.btnSettingsAppIcon).setOnClickListener { chooseAppIcon() }
+        findViewById<Button>(R.id.btnSettingsLanguage).apply {
+            text = getString(R.string.language_row, getString(AppLanguage.current(this@MainActivity).label))
+            setOnClickListener { chooseLanguage() }
+        }
         findViewById<View>(R.id.btnSettingsAdvanced).setOnClickListener {
             AdvancedToolsGate.open(this) { showPage(Page.ADVANCED) }
         }
@@ -552,9 +587,11 @@ class MainActivity : AppCompatActivity() {
         showPage(Page.OVERVIEW, scanOverview = false)
         hideKeyboard()
         showToken(false)
-        historyForwardingHost.isVisible = true
-        historyForwardingForm.refresh()
-        scrollToHistorySection(historyForwardingHost)
+        PinAccess.requestEdit(this) {
+            historyForwardingHost.isVisible = true
+            historyForwardingForm.refresh()
+            scrollToHistorySection(historyForwardingHost)
+        }
     }
 
     private fun openHistoryRecords(failures: Boolean = false, pending: Boolean = false) {
@@ -568,7 +605,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun openRealtimeTargetSettings(slot: LiveRouteSlot) {
         showPage(Page.SETTINGS)
-        homeTargets.getValue(slot).focusTarget()
+        PinAccess.requestEdit(this) { homeTargets.getValue(slot).focusTarget() }
     }
 
     private fun openTransferLog(alert: TransferAlert) {
@@ -645,9 +682,12 @@ class MainActivity : AppCompatActivity() {
         val page = tokenGuideOrigin ?: Page.OVERVIEW
         if (tokenGuideOrigin != null) navigateUp() else showPage(page, scanOverview = false)
         val field = if (page == Page.OVERVIEW) etHistoryToken else etToken
-        field.post {
-            field.requestFocus()
-            field.requestRectangleOnScreen(Rect(0, 0, field.width, field.height), true)
+        PinAccess.requestEdit(this) {
+            field.post {
+                if (!PinAccess.mayEdit(this)) return@post
+                field.requestFocus()
+                field.requestRectangleOnScreen(Rect(0, 0, field.width, field.height), true)
+            }
         }
     }
 
@@ -694,9 +734,11 @@ class MainActivity : AppCompatActivity() {
             else -> R.string.token_guide_go_to_field
         })
         val animateSwitch = pageInitialized && page != currentPage
+        if (animateSwitch) PinAccess.leavePage(this)
         pageInitialized = true
         if (page != Page.SETTINGS) homeTargets.values.forEach { it.cancel() }
         if (page != Page.BOT_TOKEN) {
+            botTransfer.dismiss()
             showToken(false)
             hideKeyboard()
         }
@@ -723,6 +765,7 @@ class MainActivity : AppCompatActivity() {
             target.tab?.let { findViewById<View>(it).isSelected = target == tabPage }
         }
         currentVisit = visit
+        if (PinStore.any()) renderPinControls()
         if (page == Page.BOT_TOKEN) renderTokenFeedback()
         if (page == Page.SETTINGS) renderSettingsTokenStatus()
         if (page == Page.OVERVIEW) renderTokenFeedback(realtimeOnly = false)
@@ -762,7 +805,9 @@ class MainActivity : AppCompatActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        handleNavigationIntent(intent)
+        if (PinAccess.appOpen && lifecycle.currentState == androidx.lifecycle.Lifecycle.State.RESUMED) {
+            handleNavigationIntent(intent)
+        }
     }
 
     private fun handleNavigationIntent(intent: Intent?) {
@@ -797,13 +842,65 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun primaryAllowed() = PinAccess.mayEdit(this) &&
+        (!PinStore.enabled(PinKind.ROUTES) || currentPage == Page.BOT_TOKEN)
+
+    private fun historyAllowed() = PinAccess.mayEdit(this) &&
+        (!PinStore.enabled(PinKind.ROUTES) || currentPage == Page.OVERVIEW)
+
+    // A locked EditText must have no secret to select, copy, autofill or restore.
+    private fun populateTokenFields() {
+        changingTokenFields = true
+        try {
+            val primary = if (primaryAllowed()) draft.token.orEmpty() else ""
+            val history = if (historyAllowed()) draft.historyToken.orEmpty() else ""
+            if (etToken.text.toString() != primary) etToken.setText(primary)
+            if (etHistoryToken.text.toString() != history) etHistoryToken.setText(history)
+        } finally {
+            changingTokenFields = false
+        }
+    }
+
+    override fun refreshPinAccess() {
+        if (!::homeTargets.isInitialized) return
+        renderPinControls()
+        if (!PinAccess.appOpen || isFinishing || isDestroyed) return
+        if (primaryAllowed()) renderTokenFeedback()
+        if (historyAllowed()) renderTokenFeedback(realtimeOnly = false)
+        refreshUi()
+    }
+
+    private fun renderPinControls() {
+        val primary = primaryAllowed()
+        val history = historyAllowed()
+        if (!primary) {
+            showToken(false)
+            botTransfer.dismiss()
+        }
+        if (!history) {
+            showHistoryToken(false)
+            historyForwardingHost.isVisible = false
+            historyForwardingForm.lock()
+        }
+        if (!PinAccess.mayEdit(this)) homeTargets.values.forEach { it.cancel() }
+        populateTokenFields()
+        listOf(R.id.primaryTokenEditor, R.id.btnRealtimeSettings, R.id.transferCaption,
+            R.id.btnBotExport, R.id.btnBotImport).forEach { findViewById<View>(it).isVisible = primary }
+        findViewById<View>(R.id.btnUnlockToken).isVisible = !primary
+        findViewById<View>(R.id.historyTokenEditor).isVisible = history
+        findViewById<View>(R.id.btnUnlockHistory).isVisible = !history
+        renderRouteLock()
+        updateTokenWindowSecurity()
+    }
+
     private fun refreshDraft() {
-        draft.token = etToken.text.toString()
+        if (primaryAllowed()) draft.token = etToken.text.toString()
         needsSave = draft.token?.trim() != savedToken
-        draft.historyToken = etHistoryToken.text.toString()
+        if (historyAllowed()) draft.historyToken = etHistoryToken.text.toString()
     }
 
     private fun onDraftEdited(realtimeOnly: Boolean = true) {
+        if (changingTokenFields || !PinAccess.mayEdit(this)) return
         refreshDraft()
         renderTokenFeedback(realtimeOnly)
         if (!realtimeOnly) historyForwardingForm.refresh()
@@ -811,9 +908,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun renderTokenFeedback(realtimeOnly: Boolean = true) {
-        val input = if (realtimeOnly) etToken else etHistoryToken
         val status = if (realtimeOnly) settingsMessage else historyTokenMessage
-        val text = input.text.toString().trim()
+        val text = (if (realtimeOnly) draft.token else draft.historyToken).orEmpty().trim()
         val rejected = ForwardingRoutes.credentialRejection(this, text)
         if (rejected != null) {
             status.renderFieldFeedback(rejected, FieldFeedback.ERROR)
@@ -843,6 +939,11 @@ class MainActivity : AppCompatActivity() {
 
     private fun saveSettings(quiet: Boolean = false, realtimeOnly: Boolean = true): Boolean {
         if (SyncService.snapshot.running || waitingForPermission) return false
+        if (!(if (realtimeOnly) primaryAllowed() else historyAllowed())) {
+            showPage(if (realtimeOnly) Page.BOT_TOKEN else Page.OVERVIEW, scanOverview = false)
+            PinAccess.requestEdit(this) { saveSettings(quiet, realtimeOnly) }
+            return false
+        }
         val input = if (realtimeOnly) etToken else etHistoryToken
         val token = try { ForwardingRoutes.usableToken(this, input.text.toString()) }
         catch (_: IllegalArgumentException) {
@@ -873,6 +974,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showToken(show: Boolean) {
+        if (show && !primaryAllowed()) return
         if (show == tokenVisible) return
         tokenVisible = show
         val position = etToken.selectionEnd.coerceAtLeast(0)
@@ -884,6 +986,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showHistoryToken(show: Boolean) {
+        if (show && !historyAllowed()) return
         if (show == historyTokenVisible) return
         historyTokenVisible = show
         val position = etHistoryToken.selectionEnd.coerceAtLeast(0)
@@ -896,7 +999,7 @@ class MainActivity : AppCompatActivity() {
 
     // 令牌以明文显示时禁止截屏，最近任务缩略图也不会留下令牌。
     private fun updateTokenWindowSecurity() {
-        if (tokenVisible || historyTokenVisible) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        if (tokenVisible || historyTokenVisible || PinStore.any()) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
     }
 
@@ -946,7 +1049,8 @@ class MainActivity : AppCompatActivity() {
         showGuardDialog(
             title, getString(R.string.live_route_edit_pending, editor.windowName),
             R.string.start_guard_confirm_realtime, onPositive = { openRealtimeTargetSettings(slot) },
-            neutralLabel = R.string.live_route_discard_draft, onNeutral = editor::discardDraft
+            neutralLabel = R.string.live_route_discard_draft,
+            onNeutral = { PinAccess.requestEdit(this) { editor.discardDraft() } }
         )
         return false
     }
@@ -1038,16 +1142,15 @@ class MainActivity : AppCompatActivity() {
                 onPositive = { showPage(Page.SETTINGS) })
             return false
         }
-        val input = if (realtimeOnly) etToken else etHistoryToken
+        val edited = (if (realtimeOnly) draft.token else draft.historyToken).orEmpty().trim()
         val savedForMode = if (realtimeOnly) savedToken else savedHistoryToken
         val tokenPage = getString(if (realtimeOnly) R.string.token_page_realtime else R.string.token_page_history)
-        ForwardingRoutes.credentialRejection(this, input.text.toString().trim())?.let { reason ->
+        ForwardingRoutes.credentialRejection(this, edited)?.let { reason ->
             showGuardDialog(title, reason, R.string.start_guard_go_settings,
                 onPositive = { openSettingsForToken(realtimeOnly, reason, error = true) })
             return false
         }
         if (if (realtimeOnly) needsSave else historyNeedsSave) {
-            val edited = input.text.toString().trim()
             val tokenCheck = runCatching { SyncConfig.validateToken(edited) }
             when {
                 edited.isEmpty() -> showGuardDialog(
@@ -1136,7 +1239,7 @@ class MainActivity : AppCompatActivity() {
                         neutralLabel = R.string.start_guard_use_history,
                         onNeutral = {
                             showPage(Page.SETTINGS)
-                            homeTarget.confirmUseHistory()
+                            PinAccess.requestEdit(this) { homeTarget.confirmUseHistory() }
                         }
                     )
                     else -> showGuardDialog(
@@ -1196,11 +1299,14 @@ class MainActivity : AppCompatActivity() {
 
     private fun openSettingsForToken(realtimeOnly: Boolean, message: String, error: Boolean = false) {
         showPage(if (realtimeOnly) Page.BOT_TOKEN else Page.OVERVIEW, scanOverview = false)
-        setSettingsMessage(message, error = error, realtimeOnly = realtimeOnly)
-        val input = if (realtimeOnly) etToken else etHistoryToken
-        input.post {
-            input.requestFocus()
-            input.setSelection(input.length())
+        PinAccess.requestEdit(this) {
+            setSettingsMessage(message, error = error, realtimeOnly = realtimeOnly)
+            val input = if (realtimeOnly) etToken else etHistoryToken
+            input.post {
+                if (!PinAccess.mayEdit(this)) return@post
+                input.requestFocus()
+                input.setSelection(input.length())
+            }
         }
     }
 
@@ -1333,18 +1439,20 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.btnEndHistoryPriority).isVisible = currentPage == Page.OVERVIEW &&
             ((editable && SyncContinuity.unfinishedHistory(this) != null) || SyncService.realtimeWaitingForHistory)
         if (currentPage == Page.HOME) renderRealtimeButton(state)
-        if (etToken.isEnabled != editable) {
-            etToken.isEnabled = editable
-            if (!editable) showToken(false)
+        val editPrimary = editable && primaryAllowed()
+        val editHistory = editable && historyAllowed()
+        if (etToken.isEnabled != editPrimary) {
+            etToken.isEnabled = editPrimary
+            if (!editPrimary) showToken(false)
         }
-        if (etHistoryToken.isEnabled != editable) {
-            etHistoryToken.isEnabled = editable
-            if (!editable) showHistoryToken(false)
+        if (etHistoryToken.isEnabled != editHistory) {
+            etHistoryToken.isEnabled = editHistory
+            if (!editHistory) showHistoryToken(false)
         }
-        btnSaveHistoryToken.isEnabled = editable
-        btnToggleHistoryToken.isEnabled = editable
-        btnSave.isEnabled = editable
-        btnToggleToken.isEnabled = editable
+        btnSaveHistoryToken.isEnabled = editHistory
+        btnToggleHistoryToken.isEnabled = editHistory
+        btnSave.isEnabled = editPrimary
+        btnToggleToken.isEnabled = editPrimary
         btnMediaLocation.isEnabled = !waitingForPermission
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             btnMediaLocation.updateText(getString(
@@ -1846,8 +1954,26 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
+    /** 语言：跟随系统、简体中文、English。选中后已打开的页面由系统重建为新语言。 */
+    private fun chooseLanguage() {
+        val languages = AppLanguage.entries
+        val current = AppLanguage.current(this)
+        AlertDialog.Builder(this)
+            .setTitle(R.string.language_title)
+            .setSingleChoiceItems(languages.map { getString(it.label) }.toTypedArray(), languages.indexOf(current)) { dialog, which ->
+                dialog.dismiss()
+                if (languages[which] != current) AppLanguage.select(this, languages[which])
+            }
+            .setNegativeButton(R.string.cancel_action, null)
+            .show()
+    }
+
     override fun onResume() {
         super.onResume()
+        if (!PinAccess.appOpen) return
+        if (PinStore.any()) refreshPinAccess()
+        handleNavigationIntent(intent)
+        botTransfer.resumeExport()
         BackupResumeReminder.dismiss(this)
         homeAlertsResumed = true
         nextCountRead = 0
@@ -1879,6 +2005,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onPause() {
+        botTransfer.pauseCamera()
         homeAlertsResumed = false
         uiHandler.removeCallbacks(refreshTask)
         homeTargets.values.forEach { it.cancel() }
@@ -1887,7 +2014,13 @@ class MainActivity : AppCompatActivity() {
         super.onPause()
     }
 
+    override fun onStop() {
+        botTransfer.dismiss()
+        super.onStop()
+    }
+
     override fun onDestroy() {
+        botTransfer.close()
         guardDialog?.dismiss()
         diagnosticsExecutor.shutdownNow()
         mediaScan?.cancel()

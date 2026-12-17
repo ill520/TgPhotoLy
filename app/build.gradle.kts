@@ -76,8 +76,8 @@ android {
         minSdk = 26
         targetSdk = 34
         testInstrumentationRunner = "com.local.tgphotosync.SyncRecoveryInstrumentation"
-        versionCode = 26121603
-        versionName = "26.12.16"
+        versionCode = 26121701
+        versionName = "26.12.17"
     }
     // 录音机读取服务通过 AIDL 与 Shizuku 进程通信。
     buildFeatures {
@@ -124,6 +124,12 @@ android {
     packaging {
         jniLibs {
             useLegacyPackaging = true
+        }
+    }
+    // 应用内可随时切换中英文：打成应用包（AAB）时不按语言拆分，免得切换后缺少另一种语言的文字。
+    bundle {
+        language {
+            enableSplit = false
         }
     }
 }

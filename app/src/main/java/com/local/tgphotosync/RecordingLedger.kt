@@ -26,6 +26,21 @@ internal data class RecordingDelivery(val state: String, val attempts: Int, val 
 
 internal data class RecordingSummary(val sent: Int, val lastSentAt: Long?, val skipped: Int, val unconfirmed: Int)
 
+/** 旧记录缺少指纹时不能仅凭文件名和长度判定为相同内容。 */
+internal fun SyncDbHelper.recorderAlreadySent(file: RecordingDocument, key: String, hash: String): Boolean =
+    readableDatabase.rawQuery(
+        "SELECT 1 FROM recording_deliveries WHERE document_id=? AND channel_key=? AND state='sent' AND detail=?",
+        arrayOf(recorderDocumentId(file.name, file.size), key, "sha256:$hash")
+    ).use { it.moveToFirst() }
+
+/** 先手动分享、后自动同步时，只有同名同大小的候选才需要额外核对内容。 */
+internal fun SyncDbHelper.hasSharedCandidate(file: RecordingDocument, key: String): Boolean =
+    readableDatabase.rawQuery(
+        """SELECT 1 FROM recording_deliveries WHERE channel_key=? AND file_name=? AND size=?
+           AND state='sent' AND document_id GLOB 'shared:sha256:*' LIMIT 1""",
+        arrayOf(key, file.name, file.size.toString())
+    ).use { it.moveToFirst() }
+
 internal fun SyncDbHelper.recordingDelivery(documentId: String, channelKey: String): RecordingDelivery? =
     readableDatabase.rawQuery(
         "SELECT state, attempts, size, modified FROM recording_deliveries WHERE document_id=? AND channel_key=?",

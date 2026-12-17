@@ -75,6 +75,7 @@ internal object ForwardingRoutes {
         }
         if (raw == null || !BotTokenVault.isSealed(raw)) return@synchronized raw
         opened[raw]?.let { return@synchronized it }
+        // 暂时不可用与永久失效在读取端都按空令牌处理；保存时再用 openForSave 区分，避免误写。
         BotTokenVault.open(raw).also { token ->
             // 解不开时不缓存，系统恢复安全存储后可以再次读取。实时与历史两个令牌各占一项。
             if (!token.isNullOrEmpty()) {
@@ -86,6 +87,21 @@ internal object ForwardingRoutes {
     }
 
     fun botToken(context: Context): String = storedToken(context, SyncConfig.KEY_TOKEN).orEmpty()
+
+    /** 保存新令牌前读到的旧值；[busy] 表示安全存储暂时不可用，本次保存应放弃、保留原有数据。 */
+    private class OldToken(val value: String?, val busy: Boolean = false)
+
+    /** 未设置时值为 null，已永久失效时为空串；暂时读不出来时标记为 busy，避免把误读的空值写进去。 */
+    private fun openForSave(raw: String?): OldToken {
+        if (raw == null) return OldToken(null)
+        // 读取端已经成功解开过的同一份密文，直接使用缓存的明文。
+        opened[raw]?.let { return OldToken(it) }
+        return when (val result = BotTokenVault.openDetailed(raw)) {
+            is BotTokenVault.OpenResult.Plain -> OldToken(result.value)
+            BotTokenVault.OpenResult.Empty -> OldToken("")
+            BotTokenVault.OpenResult.Unavailable -> OldToken(null, busy = true)
+        }
+    }
 
     fun historyBotToken(context: Context): String =
         storedToken(context, SyncConfig.KEY_HISTORY_TOKEN) ?: botToken(context)
@@ -99,11 +115,14 @@ internal object ForwardingRoutes {
      */
     fun saveSecondBotToken(context: Context, token: String): Boolean =
         SyncService.withPausedSync {
+            if (!PinAccess.mayEdit(context)) return@withPausedSync false
             if (credentialRejection(context, token) != null) return@withPausedSync false
             synchronized(tokenLock) {
                 val prefs = context.getSharedPreferences(SyncConfig.PREFS_NAME, Context.MODE_PRIVATE)
                 val oldRaw = prefs.getString(SyncConfig.KEY_SECOND_TOKEN, null)
-                val oldToken = BotTokenVault.open(oldRaw)
+                val old = openForSave(oldRaw)
+                if (old.busy) return@withPausedSync false
+                val oldToken = old.value
                 val oldRevision = secondCredentialRevision(context)
                 val sealed = try { BotTokenVault.seal(token) } catch (_: BotTokenVault.VaultUnavailable) {
                     return@withPausedSync false
@@ -120,6 +139,7 @@ internal object ForwardingRoutes {
 
     /** 移除第二转发方向令牌（用户在高级功能页清空窗口 2 时调用）。 */
     fun clearSecondBotToken(context: Context): Boolean = SyncService.withPausedSync {
+        if (!PinAccess.mayEdit(context)) return@withPausedSync false
         synchronized(tokenLock) {
             val prefs = context.getSharedPreferences(SyncConfig.PREFS_NAME, Context.MODE_PRIVATE)
             val oldRevision = secondCredentialRevision(context)
@@ -130,13 +150,18 @@ internal object ForwardingRoutes {
 
     fun saveBotToken(context: Context, token: String, history: Boolean): Boolean =
         SyncService.withPausedSync {
+            if (!PinAccess.mayEdit(context)) return@withPausedSync false
             if (credentialRejection(context, token) != null) return@withPausedSync false
             synchronized(tokenLock) {
                 val prefs = context.getSharedPreferences(SyncConfig.PREFS_NAME, Context.MODE_PRIVATE)
                 val oldRealtimeRaw = prefs.getString(SyncConfig.KEY_TOKEN, null)
                 val oldHistoryRaw = prefs.getString(SyncConfig.KEY_HISTORY_TOKEN, null)
-                val oldRealtime = BotTokenVault.open(oldRealtimeRaw)
-                val oldHistory = BotTokenVault.open(oldHistoryRaw)
+                // 旧令牌暂时读不出来时放弃保存：否则可能把空值继承给历史令牌，或无故让已核验的目标失效。
+                val realtimeOld = openForSave(oldRealtimeRaw)
+                val historyOld = openForSave(oldHistoryRaw)
+                if (realtimeOld.busy || historyOld.busy) return@withPausedSync false
+                val oldRealtime = realtimeOld.value
+                val oldHistory = historyOld.value
                 val oldLegacyBot = prefs.getString(LEGACY_BOT, null)
                 val oldToken = if (history) oldHistory ?: oldRealtime else oldRealtime
                 val revisionKey = if (history) HISTORY_CREDENTIAL_REVISION else LIVE_CREDENTIAL_REVISION
@@ -209,6 +234,7 @@ internal object ForwardingRoutes {
 
     fun save(context: Context, options: ForwardingOptions, verifiedToken: String): Boolean =
         SyncService.withPausedSync {
+            if (!PinAccess.mayEdit(context)) return@withPausedSync false
             val bot = botId(verifiedToken) ?: return@withPausedSync false
             if (historyBotToken(context) != verifiedToken || credentialRejection(context, verifiedToken) != null ||
                 !validate(options)) return@withPausedSync false
@@ -225,6 +251,7 @@ internal object ForwardingRoutes {
                 .put("unified", trusted.unified?.let(::encode) ?: JSONObject.NULL)
             val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             val old = prefs.getString(KEY, null)
+            if (!PinAccess.mayEdit(context)) return@withPausedSync false
             if (prefs.edit().putString(KEY, value.toString()).commit()) true
             else { prefs.edit().putString(KEY, old).commit(); false }
         } == true

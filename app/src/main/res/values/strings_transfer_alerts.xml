@@ -1,19 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="home_transfer_alert_failed">%1$s发送失败</string>
-    <string name="home_transfer_alert_oversized">%1$s有超限文件已跳过</string>
-    <string name="home_transfer_alert_pending">%1$s有待核对的发送</string>
-    <string name="home_transfer_alert_retry">%1$s等待自动补发</string>
-    <string name="home_transfer_alert_review">核对发送</string>
-    <string name="home_transfer_alert_details">查看日志</string>
-    <string name="home_transfer_alert_more">最近显示 3 项 · 查看其余异常日志</string>
-    <string name="home_transfer_alert_log_choice">要查看哪份日志？</string>
-    <string name="home_transfer_alert_load_error">无法读取日志，请稍后再试。</string>
-    <string name="home_transfer_alert_dismiss">关闭提醒</string>
-    <string name="home_transfer_alert_dismiss_error">提醒未能关闭，请稍后再试。</string>
-    <string name="home_transfer_history_gallery">历史相册</string>
-    <string name="home_transfer_live_gallery">实时相册</string>
-    <string name="home_transfer_legacy_gallery">旧版相册</string>
-    <string name="transfer_oversized_reason">[MEDIA-SIZE] 文件超过 3.5 GiB，分卷也无法自动发送，已跳过。可用官方 Telegram 手动发送。</string>
-    <string name="transfer_oversized_manual">手动发送</string>
+    <string name="home_transfer_alert_failed">%1$s: sending failed</string>
+    <string name="home_transfer_alert_oversized">%1$s: oversized files skipped</string>
+    <string name="home_transfer_alert_pending">%1$s: sends to check</string>
+    <string name="home_transfer_alert_retry">%1$s: waiting for automatic resend</string>
+    <string name="home_transfer_alert_review">Check sends</string>
+    <string name="home_transfer_alert_details">View log</string>
+    <string name="home_transfer_alert_more">Showing the latest 3 · view other issue logs</string>
+    <string name="home_transfer_alert_log_choice">Which log do you want to view?</string>
+    <string name="home_transfer_alert_load_error">Can\'t read the log. Please try again later.</string>
+    <string name="home_transfer_alert_dismiss">Dismiss alert</string>
+    <string name="home_transfer_alert_dismiss_error">Couldn\'t dismiss the alert. Please try again later.</string>
+    <string name="home_transfer_history_gallery">Older photo backup</string>
+    <string name="home_transfer_live_gallery">Live gallery</string>
+    <string name="home_transfer_legacy_gallery">Old-version gallery</string>
+    <string name="transfer_oversized_reason">[MEDIA-SIZE] The file is over 3.5 GiB and can\'t be sent automatically even when split, so it was skipped. You can send it manually with official Telegram.</string>
+    <string name="transfer_oversized_manual">Send manually</string>
 </resources>

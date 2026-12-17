@@ -314,6 +314,8 @@ internal class ForwardingForm(
         }
     }
 
+    fun lock() = invalidateVerification()
+
     private fun invalidateVerification() {
         if (saving) return
         generation++
@@ -352,6 +354,7 @@ internal class ForwardingForm(
     private fun validYear(value: String): Boolean = YEAR.matches(value) && value != "0000"
 
     private fun verifyDraft() {
+        if (!PinAccess.mayEdit(activity)) return
         if (task != null) return
         historyTokenIssue()?.let {
             setStatus(it, FieldFeedback.ERROR)
@@ -459,6 +462,7 @@ internal class ForwardingForm(
     }
 
     private fun confirmSave(verification: Verification) {
+        if (!PinAccess.mayEdit(activity)) return
         if (task != null || pending !== verification) return
         prompt?.dismiss()
         val message = getString(R.string.forwarding_confirm_body, describe(verification.options))
@@ -472,6 +476,7 @@ internal class ForwardingForm(
     }
 
     private fun saveVerified(verification: Verification) {
+        if (!PinAccess.mayEdit(activity)) return
         if (task != null || pending !== verification) return
         historyTokenIssue()?.let {
             setStatus(it, FieldFeedback.ERROR)
@@ -494,7 +499,7 @@ internal class ForwardingForm(
                             ForwardingRoutes.load(context) != verification.baseline ||
                             (verification.baseline == null && ForwardingRoutes.legacyDraft(context) != verification.legacy) ->
                             SaveResult.STALE
-                        ForwardingRoutes.save(context, verification.options, verification.token) -> SaveResult.SAVED
+                        ForwardingRoutes.save(activity, verification.options, verification.token) -> SaveResult.SAVED
                         else -> SaveResult.FAILED
                     }
                 } ?: SaveResult.BUSY

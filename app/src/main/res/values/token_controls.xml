@@ -1,7 +1,7 @@
 <resources>
-    <string name="token_guide_link">如何获取令牌？查看图解</string>
-    <string name="token_reveal_action">显示机器人令牌</string>
-    <string name="token_mask_action">隐藏机器人令牌</string>
+    <string name="token_guide_link">How do I get a token? See the illustrated guide</string>
+    <string name="token_reveal_action">Show bot token</string>
+    <string name="token_mask_action">Hide bot token</string>
     <style name="TokenEyeButton">
         <item name="android:layout_width">@dimen/ui_touch_target</item>
         <item name="android:layout_height">@dimen/ui_touch_target</item>
