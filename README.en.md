@@ -24,9 +24,11 @@
   <a href="README.md">简体中文</a>
 </p>
 
-## What's new on main
+## What's new in 26.12.21
 
-These changes are in the source tree and are not included in the [26.12.17 APK](../../releases/tag/26.12.17).
+[Download the signed APK](https://github.com/ill520/TgPhotoLy/releases/download/26.12.21/TgPhotoLy-26.12.21.apk) · [Release notes and checksum](https://github.com/ill520/TgPhotoLy/releases/tag/26.12.21)
+
+Install it over the official 26.12.17 app to keep your settings and backup history. Preview builds use a separate app ID and store their data separately.
 
 <p align="center">
   <img src="docs/images/starry-welcome.png" width="30%" alt="Starry welcome screen with setup and skip options">

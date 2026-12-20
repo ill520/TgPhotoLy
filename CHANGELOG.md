@@ -1,8 +1,8 @@
 # 更新记录
 
-## 未发布
+## 26.12.21
 
-以下是 [26.12.17 之后的源码改动](https://github.com/ill520/TgPhotoLy/compare/26.12.17...main)。[查看星空版界面截图](README.md#主分支更新)。
+正式版的内部版本码为 `26122101`，沿用 26.12.17 的应用包名和签名，可直接覆盖升级。[下载安装包](https://github.com/ill520/TgPhotoLy/releases/download/26.12.21/TgPhotoLy-26.12.21.apk) · [查看界面截图](README.md#星空主题与同步队列) · [对比源码](https://github.com/ill520/TgPhotoLy/compare/26.12.17...26.12.21)
 
 ### 历史补传和实时同步
 

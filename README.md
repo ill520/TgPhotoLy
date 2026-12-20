@@ -17,9 +17,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/ill520/TgPhotoLy/releases/download/26.12.17/TgPhotoLy-26.12.17.apk"><b>下载 26.12.17 正式版 APK</b></a> ·
-  <a href="https://github.com/ill520/TgPhotoLy/releases/tag/26.12.17">正式版说明</a> ·
-  <a href="#主分支更新">主分支更新</a> ·
+  <a href="https://github.com/ill520/TgPhotoLy/releases/download/26.12.21/TgPhotoLy-26.12.21.apk"><b>下载 26.12.21 正式版 APK</b></a> ·
+  <a href="https://github.com/ill520/TgPhotoLy/releases/tag/26.12.21">正式版说明</a> ·
+  <a href="#星空主题与同步队列">本次更新</a> ·
   <a href="#下载安装">安装与升级</a> ·
   <a href="#快速上手">快速上手</a> ·
   <a href="#常见问题">常见问题</a> ·
@@ -27,12 +27,9 @@
   <a href="README.en.md">English</a>
 </p>
 
-> **26.12.17 正式版** · Android 8.0 及以上 · 64 位 ARM · 34.6 MiB
+> **26.12.21 正式版** · Android 8.0 及以上 · 64 位 ARM · 34.7 MiB
 >
-> - [密码锁](#给应用和机器人设置密码)可分别保护应用入口和转发设置，支持 6 位应用密码和 4 位配置密码。
-> - [离线换机](#离线换机)可通过二维码或文字恢复码填入主机器人令牌和一个实时转发方向。建议开启恢复码密码。
-> - 界面和媒体配文支持简体中文、英文，可在「设置 → 语言」切换。
-> - 手动分享录音时可先核对接收方。修复了同名录音漏发、部分换机二维码难以识别和窄屏英文显示不全的问题。
+> 已安装 26.12.17 正式版的用户可直接覆盖升级。请保留原应用，卸载会清除本机配置和同步记录。
 >
 > [完整更新记录](CHANGELOG.md) · [历次正式版](https://github.com/ill520/TgPhotoLy/releases)
 
@@ -40,9 +37,9 @@
   <sub><b>English</b>: TgPhotoLy automatically backs up new photos, screenshots, downloads and call recordings from your Android phone to your own Telegram channel, group or private chat — in original quality through a bot you create. TgPhotoLy runs no file relay and collects no analytics. Interface in Simplified Chinese and English — <a href="README.en.md">read the English README</a>.</sub>
 </p>
 
-## 主分支更新
+## 星空主题与同步队列
 
-**星空主题与同步队列** · 以下改动已进入 `main`，尚未包含在上方的 26.12.17 正式版 APK 中。[查看修改说明](CHANGELOG.md#未发布)
+26.12.21 新增星空引导，优化历史补传与实时同步的发送顺序。[查看完整修改说明](CHANGELOG.md#261221)
 
 <p align="center">
   <img src="docs/images/starry-welcome.png" width="30%" alt="星空欢迎页，可以开始设置或跳过">
@@ -92,16 +89,16 @@ flowchart LR
 
 ## 下载安装
 
-1. **下载安装包**　用手机点 [TgPhotoLy-26.12.17.apk](https://github.com/ill520/TgPhotoLy/releases/download/26.12.17/TgPhotoLy-26.12.17.apk)。如果从发布页下载，请在 Assets 中选择以 `.apk` 结尾的文件。
-2. **安装或升级**　打开下载的文件，按系统提示点「安装」或「更新」。已安装 26.12.16 正式版的用户可直接覆盖升级，保留本机设置和记录。预览版与正式版可同时安装，各自保存数据。
+1. **下载安装包**　用手机点 [TgPhotoLy-26.12.21.apk](https://github.com/ill520/TgPhotoLy/releases/download/26.12.21/TgPhotoLy-26.12.21.apk)。如果从发布页下载，请在 Assets 中选择以 `.apk` 结尾的文件。
+2. **安装或升级**　打开下载的文件，按系统提示点「安装」或「更新」。从 26.12.17 正式版升级可保留本机设置和记录。预览版与正式版可同时安装，各自保存数据。
 3. **核对待发录音**　如果升级前还有手动分享的录音等待发送，点主页录音状态行，选择「核对旧版待发录音」，确认文件和接收方后再继续。
 
 | 项目 | 说明 |
 |---|---|
 | 系统要求 | Android 8.0 及以上 |
 | 处理器 | 仅 64 位 ARM 手机（近几年的主流手机基本都是；少数入门机系统是 32 位，无法安装） |
-| 版本号 | 正式版 `26.12.17`，内部版本码 `26121704`，对应[本版源码](https://github.com/ill520/TgPhotoLy/tree/26.12.17) |
-| 文件核对 | 下载 [SHA256SUMS.txt](https://github.com/ill520/TgPhotoLy/releases/download/26.12.17/SHA256SUMS.txt)，与安装包的 SHA-256 比对 |
+| 版本号 | 正式版 `26.12.21`，内部版本码 `26122101`，对应[本版源码](https://github.com/ill520/TgPhotoLy/tree/26.12.21) |
+| 文件核对 | 下载 [SHA256SUMS.txt](https://github.com/ill520/TgPhotoLy/releases/download/26.12.21/SHA256SUMS.txt)，与安装包的 SHA-256 比对 |
 | 后续更新 | 在[最新发布页](https://github.com/ill520/TgPhotoLy/releases/latest)查看新版本，手动下载升级 |
 
 ## 快速上手
