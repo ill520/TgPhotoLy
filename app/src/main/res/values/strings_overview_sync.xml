@@ -31,7 +31,14 @@
     <string name="history_unverified_count">%1$d items have an unconfirmed index order or old send record and are held back.</string>
     <string name="sync_boundary_error">Can\'t read this phone\'s gallery baseline. Please start syncing again.</string>
     <string name="overview_start_history">Start backfill</string>
+    <string name="overview_pause_history">Pause backfill</string>
+    <string name="overview_pause_live">Pause live sync</string>
+    <string name="overview_history_running">Backfill in progress</string>
+    <string name="overview_history_live_waiting">Live items waiting for backfill · %1$d</string>
+    <string name="overview_history_live_checking">Counting live items waiting for backfill…</string>
+    <string name="overview_pause_live_hint">Pausing live sync lets backfill continue.</string>
+    <string name="overview_pause_history_hint">Pausing backfill keeps sent records and gives live sync priority. If a transfer to the same destination is in progress, live sync waits for its receipt.</string>
     <string name="overview_history_idle">Not running</string>
     <string name="overview_history_waiting">Waiting to start</string>
-    <string name="overview_history_wait_for_realtime">You can start backfill now. New photos and videos taken meanwhile are queued and sent after the backfill queue finishes.</string>
+    <string name="overview_history_wait_for_realtime">You can start backfill now. Only live items going to the same destination wait. Other destinations can receive files in parallel.</string>
 </resources>

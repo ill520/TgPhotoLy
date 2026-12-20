@@ -98,18 +98,29 @@ internal object RealtimeSyncSettings {
     }
 
     @Synchronized
-    fun activeConfig(context: Context, restoring: Boolean = false): SyncConfig {
-        val token = ForwardingRoutes.usableToken(context, ForwardingRoutes.botToken(context))
+    fun activeConfig(context: Context, restoring: Boolean = false, forStart: Boolean = false): SyncConfig {
+        val raw = ForwardingRoutes.botToken(context)
+        val token = try {
+            ForwardingRoutes.usableToken(context, raw)
+        } catch (issue: IllegalArgumentException) {
+            // 主凭据被拒绝时，只有已经独立开启并核验的第二方向可以继续。
+            if (!secondActive(context)) throw issue
+            return SyncConfig(raw, emptyMap())
+        }
         return try {
             primaryConfig(context, token, load(context), restoring)
         } catch (primaryIssue: IllegalArgumentException) {
-            // 窗口 1 不可用但窗口 2 已配置独立令牌与目标时，仍以主令牌为载体让实时会话运行，
-            // 实际窗口 2 的发送在发送通道上改用其独立令牌。
-            val secondToken = runCatching {
-                ForwardingRoutes.usableToken(context, ForwardingRoutes.secondBotToken(context))
-            }.getOrNull()
-            if (secondToken == null ||
-                load(context, LiveRouteSlot.SECOND).verifiedDedicatedTarget(secondToken, null) == null) throw primaryIssue
+            // 设置页允许检查保存好但尚未开启的方向。真正启动时还要检查开关和来源。
+            if (forStart || restoring) {
+                if (!secondActive(context)) throw primaryIssue
+            } else {
+                val secondToken = runCatching {
+                    ForwardingRoutes.usableToken(context, ForwardingRoutes.secondBotToken(context))
+                }.getOrNull()
+                if (secondToken == null ||
+                    load(context, LiveRouteSlot.SECOND).verifiedDedicatedTarget(secondToken, null) == null) throw primaryIssue
+            }
+            // 空路由仅保留主凭据版本比对。routes() 独立验证每个窗口，禁止用备用令牌接管主目标。
             SyncConfig(token, emptyMap())
         }
     }

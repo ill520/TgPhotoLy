@@ -41,5 +41,7 @@
         android:textColor="@color/app_ink"
         android:textSize="@dimen/ui_body_text" />
 
+    <include android:id="@+id/homeGallerySchedule" layout="@layout/gallery_schedule_status" />
+
     <include layout="@layout/home_sync_content" />
 </LinearLayout>

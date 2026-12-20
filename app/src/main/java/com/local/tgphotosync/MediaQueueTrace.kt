@@ -48,8 +48,8 @@ internal class MediaQueueTraceIndex(capacity: Int = 0) {
     fun head(active: Map<String, MediaQueueTrace>, rateUntil: Long): MediaQueueTrace? =
         ordered.keys.firstOrNull()?.let { current(it, active, rateUntil) }
 
-    fun targetHeads(active: Map<String, MediaQueueTrace>, rateUntil: Long): Map<String, MediaQueueTrace> {
-        if (byTarget.size < 2) return emptyMap()
+    fun targetHeads(active: Map<String, MediaQueueTrace>, rateUntil: Long, includeSingle: Boolean = false): Map<String, MediaQueueTrace> {
+        if (!includeSingle && byTarget.size < 2) return emptyMap()
         return byTarget.mapValues { (_, ids) -> current(ids.first(), active, rateUntil) }
     }
 }

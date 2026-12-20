@@ -55,10 +55,11 @@ private fun checkHistoryWaitNoticeFlow(gallery: GalleryRoutingFixture, output: B
     await("历史同步正在等待第二份回执") { requests == firstRequests }
     start(realtime = true)
     await("历史运行中启动实时监听") { SyncService.snapshot.mode == SyncMode.COMBINED }
+    await("首次实时盘点完成，尚无照片等待历史") { SyncService.snapshot.historyWaitingLiveCount == 0 }
     val live = publish("wait-live", PhotoOrigin.CAMERA)
     checkScopes(listOf(first, unknown, untouched), listOf(live))
-    // 正在等待网络回执的请求仍属本轮历史任务。通知允许用户结束其余历史补传。
-    check(requests == firstRequests)
+    awaitOnlyB(live)
+    checkRequests(firstRequests, listOf(realtime(live, CHAT_B)))
 
     val manager = context.getSystemService(NotificationManager::class.java)
     fun syncNotice(): Notification? = manager.activeNotifications.firstOrNull { it.id == 1001 }?.notification
@@ -71,16 +72,17 @@ private fun checkHistoryWaitNoticeFlow(gallery: GalleryRoutingFixture, output: B
             notice.actions.orEmpty().any { it.title.toString() == endLabel }
     }
     check(SyncService.realtimeWaitingForHistory)
-    output.putString("history_wait_notice", "PASS: combined history pass shows the waiting title and a one-tap action")
+    output.putString("history_wait_notice", "PASS: only the shared target is waiting, with a one-tap action")
 
     checkNotNull(syncNotice()).actions.first { it.title.toString() == endLabel }.actionIntent.send()
     await("通知按钮结束历史优先并转入实时") {
         SyncService.snapshot.mode == SyncMode.REALTIME_ONLY && SyncContinuity.unfinishedHistory(context) == null
     }
     delayedReply.countDown()
-    await("被跳过的历史回执不拦截两个实时目标") { receiptsConfirmed(listOf(live)) }
-    check(requests.toList().take(2) == firstRequests)
-    check(requests.drop(2).let { it.size == 2 && it.toSet() == setOf(realtime(live, CHAT_A), realtime(live, CHAT_B)) })
+    await("历史回执超时后 A 继续实时发送，B 不重发") {
+        receiptsConfirmed(listOf(live)) && SyncService.snapshot.historyWaitingLiveCount == 0
+    }
+    checkRequests(firstRequests + realtime(live, CHAT_A), listOf(realtime(live, CHAT_B)))
     val unresolved = pending(LogMediaScope.HISTORY).single()
     check(unresolved.fileName == unknown.name && unresolved.diagnostic.orEmpty().contains("NET-TIMEOUT"))
     check(SyncService.snapshot.running && !SyncService.realtimeWaitingForHistory)
@@ -92,6 +94,18 @@ private fun checkHistoryWaitNoticeFlow(gallery: GalleryRoutingFixture, output: B
     }
     output.putString("end_history_priority_from_notice",
         "PASS: live photo reached both targets, earlier history checkpoint retained until history resumes")
+
+    // A 的历史发帖权限被撤回，不能放行同目标实时队列，也不能拦截 B。
+    rejectHistory = true
+    start(realtime = false)
+    await("历史 A 被拒，实时仍在运行") {
+        SyncService.realtimeWaitingForHistory && SyncService.snapshot.rejectedTargets == 1
+    }
+    val photo = publish("history-forbidden", PhotoOrigin.CAMERA)
+    awaitOnlyB(photo)
+    check(requests.none { it.name == photo.name && it.chat == CHAT_A })
+    check(requests.count { it == realtime(photo, CHAT_B) } == 1)
+    output.putString("history_rejection_isolated", "PASS")
 }
 
 internal fun checkSecondRoutePause(test: Instrumentation, output: Bundle) {
@@ -180,21 +194,27 @@ private fun checkRealtimeFirst(gallery: GalleryRoutingFixture, output: Bundle) =
     val download = publish("a-download", PhotoOrigin.DOWNLOAD)
     val live = listOf(camera, screenshot, download)
     checkScopes(listOf(oldest, next), live)
-    check(requests == historyRequests.take(1))
+    val toB = listOf(realtime(camera, CHAT_B), realtime(screenshot, CHAT_B))
+    await("A 等第一份历史回执时，B 已收到同一张相机照片和后续截图") {
+        SyncService.snapshot.historyWaitingLiveCount == 2 &&
+            recipients(camera) == mapOf(CHAT_A to false, CHAT_B to true) &&
+            recipients(download) == mapOf(CHAT_A to false) && receiptsConfirmed(listOf(screenshot))
+    }
+    check(SyncService.realtimeWaitingForHistory)
+    checkRequests(historyRequests.take(1), toB)
+    check(SyncService.snapshot.uploaded == 0) { "B 的实时回执不能记入 A 的历史进度" }
+    checkScheduleOnHome(2)
     check(pending(LogMediaScope.HISTORY).single().fileName == oldest.name)
     check(pending(LogMediaScope.REALTIME).isEmpty())
     firstReply.countDown()
 
     // 独立目标可以并行。共享 A 必须严格先收历史，再收排队的实时原文件。
-    val expectedLive = listOf(realtime(camera, CHAT_A), realtime(camera, CHAT_B),
-        realtime(screenshot, CHAT_B), realtime(download, CHAT_A))
-    val initialRequests = historyRequests + expectedLive
+    val toA = historyRequests + realtime(camera, CHAT_A) + realtime(download, CHAT_A)
     await("历史和实时使用各自令牌完成回执") {
-        requests.size == initialRequests.size && SyncContinuity.unfinishedHistory(context) == null &&
-            receiptsConfirmed(live)
+        SyncContinuity.unfinishedHistory(context) == null && SyncService.snapshot.historyWaitingLiveCount == 0 &&
+            !SyncService.realtimeWaitingForHistory && receiptsConfirmed(live)
     }
-    check(requests.toList().take(2) == historyRequests)
-    check(requests.toList().groupBy { it.chat } == initialRequests.groupBy { it.chat })
+    checkRequests(toA, toB)
     check(recipients(camera) == mapOf(CHAT_A to true, CHAT_B to true))
     check(recipients(screenshot) == mapOf(CHAT_B to true))
     check(recipients(download) == mapOf(CHAT_A to true))
@@ -208,51 +228,106 @@ private fun checkRealtimeFirst(gallery: GalleryRoutingFixture, output: Bundle) =
     val duplicateCheck = realtime(sameTarget, CHAT_A)
     await("两个展示地址只有一个数字目标回执") { receiptsConfirmed(listOf(sameTarget)) }
     check(recipients(sameTarget) == mapOf(CHAT_A to true))
-    check(requests.toList().drop(initialRequests.size) == listOf(duplicateCheck))
+    checkRequests(toA + duplicateCheck, toB)
     output.putString("gallery_same_numeric_target_once", "PASS")
 
     setSecondTarget(CHAT_C)
     val afterSwitch = publish("new-destination", PhotoOrigin.SCREENSHOT)
     await("改目标后只发送新照片") { receiptsConfirmed(listOf(afterSwitch)) }
-    check(requests.toList().drop(initialRequests.size) == listOf(duplicateCheck, realtime(afterSwitch, CHAT_C)))
+    checkRequests(toA + duplicateCheck, toB, listOf(realtime(afterSwitch, CHAT_C)))
     check(recipients(camera) == mapOf(CHAT_A to true, CHAT_B to true))
     check(recipients(sameTarget) == mapOf(CHAT_A to true))
     checkLogs(LogMediaScope.HISTORY, listOf(oldest, next))
     check(pending(LogMediaScope.HISTORY).isEmpty() && pending(LogMediaScope.REALTIME).isEmpty())
     output.putString("gallery_route_switch_no_backfill", "PASS")
+
+    rejectPrimary = true
+    val denied = publish("primary-rejected", PhotoOrigin.DOWNLOAD)
+    await("窗口 1 被拒后不停止窗口 2") {
+        ForwardingRoutes.credentialRejection(context, ForwardingRoutes.botToken(context)) != null
+    }
+    val stillAllowed = publish("independent-after-401", PhotoOrigin.SCREENSHOT)
+    await("已核验的第二个机器人仍可发往 C") { receiptsConfirmed(listOf(stillAllowed)) }
+    check(SyncService.realtimeSessionActive)
+    check(requests.none { it.name == denied.name && it.chat != CHAT_A })
+    check(recipients(stillAllowed) == mapOf(CHAT_C to true))
+    stop()
+    start(realtime = true)
+    val afterRestart = publish("second-after-restart", PhotoOrigin.SCREENSHOT)
+    await("重启后仍只用窗口 2 的已核验令牌发送") { receiptsConfirmed(listOf(afterRestart)) }
+    check(recipients(afterRestart) == mapOf(CHAT_C to true))
+    check(requests.count { it.name == stillAllowed.name } == 1)
+    output.putString("primary_rejection_isolated", "PASS")
 }
 
 private fun checkHistoryFirst(gallery: GalleryRoutingFixture, output: Bundle) = with(gallery) {
     val first = publish("history-confirmed", PhotoOrigin.CAMERA, historical = true)
     val unknown = publish("history-pending", PhotoOrigin.CAMERA, historical = true)
+    val inFlight = publish("history-in-flight", PhotoOrigin.CAMERA, historical = true)
     val last = publish("history-resume", PhotoOrigin.CAMERA, historical = true)
     val firstRequests = listOf(history(first), history(unknown))
+    val firstReply = hold(history(first))
     val delayedReply = hold(firstRequests.last(), timeout = true)
+    val inFlightReply = hold(history(inFlight))
     start(realtime = false)
-    await("先启动的历史同步正在等待第二份回执") { requests == firstRequests }
+    await("先启动的历史同步正在等待第一份回执") { requests == firstRequests.take(1) }
     check(SyncService.snapshot.mode == SyncMode.HISTORY_ONLY)
-    check(SyncContinuity.unfinishedHistory(context) != null)
+    val binding = checkNotNull(SyncContinuity.unfinishedHistory(context))
     start(realtime = true)
     await("历史运行中启动实时监听") { SyncService.snapshot.mode == SyncMode.COMBINED }
-    val live = publish("live-waiting", PhotoOrigin.CAMERA)
-    checkScopes(listOf(first, unknown, last), listOf(live))
-    delayedReply.countDown()
-    await("历史照片先自动补发，再完成其余历史和实时照片") {
-        SyncContinuity.unfinishedHistory(context) == null && receiptsConfirmed(listOf(live))
+    check(RealtimeSyncSettings.setSecondEnabled(context, false))
+    check(RealtimeSyncSettings.setEnabled(context, false))
+    SyncService.pauseRealtime(context)
+    await("暂停两路实时，保留历史会话和续传标记") {
+        SyncService.snapshot.mode == SyncMode.HISTORY_ONLY && !SyncService.realtimeSessionActive &&
+            SyncContinuity.restoreMode(context) == SyncMode.HISTORY_ONLY && SyncContinuity.unfinishedHistory(context) == binding
     }
-    val sent = requests.toList()
-    check(sent.take(4) == firstRequests + history(unknown) + history(last))
-    val expectedLive = setOf(realtime(live, CHAT_A), realtime(live, CHAT_B))
-    check(sent.drop(4).let { it.size == 2 && it.toSet() == expectedLive })
-    checkLogs(LogMediaScope.HISTORY, listOf(first, unknown, last))
+    firstReply.countDown()
+    await("实时暂停期间历史继续发送第二张") { requests == firstRequests }
+    check(RealtimeSyncSettings.setEnabled(context, true))
+    check(RealtimeSyncSettings.setSecondEnabled(context, true))
+    start(realtime = true)
+    await("历史运行中恢复实时监听") { SyncService.snapshot.mode == SyncMode.COMBINED }
+    val live = publish("live-waiting", PhotoOrigin.CAMERA)
+    checkScopes(listOf(first, unknown, inFlight, last), listOf(live))
+    awaitOnlyB(live)
+    val toB = listOf(realtime(live, CHAT_B))
+    checkRequests(firstRequests, toB)
+    delayedReply.countDown()
+    val beforePause = firstRequests + history(unknown) + history(inFlight)
+    await("第二份回执超时后自动补发，第三张历史仍先于 A 的实时照片") {
+        requests.filter { it.chat == CHAT_A } == beforePause
+    }
+    checkRequests(beforePause, toB)
+    SyncService.pauseHistory(context)
+    inFlightReply.countDown()
+    await("暂停历史后收完在途回执，继续向 A 发送实时照片") {
+        SyncService.snapshot.mode == SyncMode.REALTIME_ONLY && SyncService.snapshot.running &&
+            SyncContinuity.restoreMode(context) == SyncMode.REALTIME_ONLY && SyncContinuity.unfinishedHistory(context) == null &&
+            SyncService.snapshot.historyWaitingLiveCount == 0 && !SyncService.realtimeWaitingForHistory &&
+            receiptsConfirmed(listOf(live))
+    }
+    val toA = beforePause + realtime(live, CHAT_A)
+    checkRequests(toA, toB)
+    checkLogs(LogMediaScope.HISTORY, listOf(first, unknown, inFlight))
     stop()
     start(realtime = true)
     val another = publish("after-history-retry", PhotoOrigin.DOWNLOAD)
     await("重建后只发新照片") { receiptsConfirmed(listOf(another)) }
-    check(requests.toList() == sent + realtime(another, CHAT_A))
+    val afterRestart = toA + realtime(another, CHAT_A)
+    checkRequests(afterRestart, toB)
+    check(SyncService.snapshot.mode == SyncMode.REALTIME_ONLY && SyncContinuity.unfinishedHistory(context) == null)
+    output.putString("gallery_history_first_pause_and_resume", "PASS")
+
+    start(realtime = false)
+    await("明确恢复历史后只补最后一张") {
+        history(last) in requests && SyncContinuity.unfinishedHistory(context) == null &&
+            SyncService.snapshot.mode == SyncMode.REALTIME_ONLY
+    }
+    checkRequests(afterRestart + history(last), toB)
+    checkLogs(LogMediaScope.HISTORY, listOf(first, unknown, inFlight, last))
     checkLogs(LogMediaScope.REALTIME, listOf(live, another))
     check(pending(LogMediaScope.HISTORY).isEmpty() && pending(LogMediaScope.REALTIME).isEmpty())
-    output.putString("gallery_history_first_pause_and_resume", "PASS")
     output.putString("gallery_history_receipt_checkpoint", "PASS")
 }
 
@@ -354,6 +429,8 @@ internal class GalleryRoutingFixture(private val test: Instrumentation, beforeDo
     val requests = CopyOnWriteArrayList<Request>()
     /** 置为 true 后，窗口 2 独立机器人的请求一律收到 Telegram 的 401。 */
     @Volatile var rejectSecond = false
+    @Volatile var rejectHistory = false
+    @Volatile var rejectPrimary = false
     fun secondRejected(): Boolean = ForwardingRoutes.credentialRejection(context, secondToken) != null
 
     init {
@@ -379,12 +456,21 @@ internal class GalleryRoutingFixture(private val test: Instrumentation, beforeDo
         val rules = SyncRules(includeVideos = false, includeLocation = false, includeSource = false)
         check(SyncRulesStore.saveIfUnchanged(context, SyncRulesStore.load(context), rules))
         fun botOf(url: java.net.URL) = url.path.substringBeforeLast('/').removePrefix("/bot")
+        fun replyStatus(url: java.net.URL) = when {
+            rejectHistory && botOf(url) == historyToken -> 403
+            rejectPrimary && botOf(url) == realtimeToken -> 401
+            rejectSecond && botOf(url) == secondToken -> 401
+            else -> 200
+        }
         interceptOfflineTelegram(connectAttempt = { nextConnect.getAndSet(null)?.invoke() },
             beforeDocumentHeader = beforeDocumentHeader,
-            status = { url -> if (rejectSecond && botOf(url) == secondToken) 401 else 200 },
+            status = ::replyStatus,
             receipt = { url, _ ->
-                if (rejectSecond && botOf(url) == secondToken) """{"ok":false,"error_code":401,"description":"Unauthorized"}"""
-                else null
+                when (replyStatus(url)) {
+                    403 -> """{"ok":false,"error_code":403,"description":"Forbidden: bot is not a member of the channel chat"}"""
+                    401 -> """{"ok":false,"error_code":401,"description":"Unauthorized"}"""
+                    else -> null
+                }
             }) { url, _, body ->
             val wire = body.toString(Charsets.ISO_8859_1.name())
             val bot = url.path.substringBeforeLast('/').removePrefix("/bot")
@@ -409,9 +495,14 @@ internal class GalleryRoutingFixture(private val test: Instrumentation, beforeDo
                         check(actual.toByteArray(Charsets.ISO_8859_1).contentEquals(photo.bytes)) { "$name 原文件字节不一致" }
                         val request = Request(name, chat, if (bot == historyToken) "history" else "realtime")
                         requests.add(request)
-                        replyGates.remove(request)?.let {
-                            check(it.release.await(45, TimeUnit.SECONDS))
-                            if (it.timeout) throw SocketTimeoutException("synthetic history response timeout")
+                        // 等待期间保留闸门，断言失败退出时 close() 也能立即释放在途请求。
+                        replyGates[request]?.let { gate ->
+                            try {
+                                check(gate.release.await(45, TimeUnit.SECONDS))
+                                if (gate.timeout) throw SocketTimeoutException("synthetic history response timeout")
+                            } finally {
+                                replyGates.remove(request, gate)
+                            }
                         }
                     }
                     else -> error("意外的离线相册请求")
@@ -428,6 +519,51 @@ internal class GalleryRoutingFixture(private val test: Instrumentation, beforeDo
     fun history(photo: Photo) = Request(photo.name, CHAT_A, "history")
 
     fun realtime(photo: Photo, chat: String) = Request(photo.name, chat, "realtime")
+
+    fun checkRequests(toA: List<Request>, toB: List<Request>, toC: List<Request> = emptyList()) {
+        val actual = requests.toList().groupBy { it.chat }
+        val expected = (toA + toB + toC).groupBy { it.chat }
+        check(actual == expected) { "各接收方发送顺序不符，预期 $expected，实际 $actual" }
+    }
+
+    fun checkScheduleOnHome(expected: Int) {
+        val activity = test.startActivitySync(Intent(context, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(MainActivity.EXTRA_OPEN_HOME, true)) as MainActivity
+        try {
+            await("主页显示实际排队数和独立暂停实时入口", 8_000L) {
+                var ready = false
+                test.runOnMainSync {
+                    val message = activity.findViewById<android.widget.TextView>(R.id.homeGallerySchedule)
+                    val pause = activity.findViewById<android.widget.Button>(R.id.btnOverviewRealtime)
+                    ready = message.isShown && message.text.contains(activity.getString(R.string.overview_history_live_waiting, expected)) &&
+                        pause.isEnabled && pause.text.contains(activity.getString(R.string.overview_pause_live))
+                }
+                ready
+            }
+            test.runOnMainSync { activity.findViewById<android.view.View>(R.id.navOverview).performClick() }
+            await("历史页只显示一个暂停入口，等待数与主页一致", 8_000L) {
+                var ready = false
+                test.runOnMainSync {
+                    val schedule = activity.findViewById<android.widget.TextView>(R.id.historyGallerySchedule)
+                    val pause = activity.findViewById<android.widget.Button>(R.id.btnStop)
+                    val release = activity.findViewById<android.view.View>(R.id.btnEndHistoryPriority)
+                    ready = schedule.isShown && schedule.text.contains(activity.getString(R.string.overview_history_live_waiting, expected)) &&
+                        pause.isShown && pause.isEnabled && pause.text == activity.getString(R.string.overview_pause_history) &&
+                        release.visibility == android.view.View.GONE
+                }
+                ready
+            }
+        } finally {
+            test.runOnMainSync { activity.finish() }
+        }
+    }
+
+    fun awaitOnlyB(photo: Photo) {
+        await("同一张实时照片已送达 B，只有 A 还在等历史") {
+            SyncService.snapshot.historyWaitingLiveCount == 1 && SyncService.realtimeWaitingForHistory &&
+                recipients(photo) == mapOf(CHAT_A to false, CHAT_B to true)
+        }
+    }
 
     fun setSecondTarget(chat: String, address: String? = null) {
         check(RealtimeSyncSettings.setTarget(context, chat, secondToken, address, slot = LiveRouteSlot.SECOND))

@@ -45,6 +45,9 @@ internal fun checkLiveForwardRoutes(base: Context, output: Bundle) {
         check(LiveForwardRoutes.photoTargets(context, screenshot, 2026) == listOf(chatB))
         check(RealtimeSyncSettings.setTarget(context, null))
         check(RealtimeSyncSettings.activeConfig(context).token == token)
+        check(!RealtimeSyncSettings.secondActive(context))
+        check(runCatching { SyncMode.REALTIME_ONLY.startupConfig(context, restoring = false) }
+            .exceptionOrNull() is IllegalArgumentException) { "已保存但未开启的方向不能独自启动服务" }
         check(LiveForwardRoutes.photoTargets(context, camera, 2026) == listOf(chatB))
         output.putString("live_route_numeric_deduplication_and_second_only", "PASS")
 

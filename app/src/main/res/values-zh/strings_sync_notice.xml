@@ -4,8 +4,8 @@
     <string name="sync_notice_settings">打开同步通知设置</string>
     <string name="sync_notice_required">请开启同步通知后再开始备份</string>
     <string name="sync_notice_help">请允许本软件发通知，并打开「相册同步」这一类通知。同步时会显示一条静音通知，可以从通知里暂停。</string>
-    <string name="sync_notice_waiting_history_title">实时照片正在等历史备份</string>
-    <string name="sync_notice_waiting_history">新拍的照片会在历史备份完成后发送。</string>
+    <string name="sync_notice_waiting_history_title">历史补传与实时同步进行中</string>
+    <string name="sync_notice_waiting_history">发往同一接收方时历史优先，发往不同接收方可并行。</string>
     <string name="sync_notice_end_history_action">先发实时照片</string>
     <string name="sync_notice_active">备份正在运行，可随时暂停。</string>
     <string name="sync_upload_permission_changed">备份已暂停。请检查相册读取权限和同步通知，再打开应用继续。</string>

@@ -33,7 +33,9 @@ import java.util.concurrent.ExecutorCompletionService
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
 import java.util.concurrent.FutureTask
+import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.locks.ReentrantLock
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
@@ -51,6 +53,7 @@ internal data class SyncSnapshot(
     val realtimeUploadedVideos: Int = 0,
     val realtimeScanSummary: String = "",
     val backfillCount: Int = 0,
+    val historyWaitingLiveCount: Int = 0,
     val pendingReviewTargets: Int = 0,
     val waitingForReceiptReview: Boolean = false,
     val rejectedTargets: Int = 0,
@@ -145,8 +148,14 @@ class SyncService : BackupForegroundService() {
             val service = activeService ?: return
             synchronized(startLock) {
                 when (service.sessionMode) {
-                    mode -> pause(context)
-                    SyncMode.COMBINED -> if (mode == SyncMode.HISTORY_ONLY) pause(context)
+                    mode -> {
+                        if (mode == SyncMode.HISTORY_ONLY && !SyncContinuity.recordHistoryCompleted(context)) {
+                            service.change { it.copy(detail = context.getString(R.string.end_history_priority_failed)) }
+                            return
+                        }
+                        pause(context)
+                    }
+                    SyncMode.COMBINED -> if (mode == SyncMode.HISTORY_ONLY) service.endHistoryPriorityNow()
                         else service.updateMode(SyncMode.HISTORY_ONLY)
                     else -> Unit
                 }
@@ -175,7 +184,7 @@ class SyncService : BackupForegroundService() {
         fun requestGalleryScan() {
             activeService?.let { service ->
                 service.liveFeed?.refresh(inventory = true)
-                service.events.offer(Unit)
+                service.signalBoth()
             }
         }
 
@@ -193,65 +202,94 @@ class SyncService : BackupForegroundService() {
 
         fun requestRescan() {
             activeService?.let { service ->
-                service.rebuildQueue.set(true)
+                service.live.rebuild.set(true)
+                service.history.rebuild.set(true)
                 service.liveFeed?.refresh()
-                service.events.offer(Unit)
+                service.signalBoth()
             }
         }
     }
 
-    private val events = ArrayBlockingQueue<Unit>(1)
+    private class Phase(val mode: SyncMode) {
+        val events = ArrayBlockingQueue<Unit>(1)
+        val rebuild = AtomicBoolean()
+        var queue = MediaQueueTraceIndex()
+        val senders = ConcurrentHashMap.newKeySet<TelegramSender>()
+        @Volatile var epoch = 0L
+        fun wake() { events.offer(Unit) }
+    }
+    private val live = Phase(SyncMode.REALTIME_ONLY)
+    private val history = Phase(SyncMode.HISTORY_ONLY)
+    private val control = ArrayBlockingQueue<Unit>(1)
+    private val targetLocks = ConcurrentHashMap<String, ReentrantLock>()
+    private lateinit var permits: Semaphore
     @Volatile private var liveFeed: RealtimeGalleryFeed? = null
     @Volatile private var sessionMode: SyncMode? = null
-
-    private fun updateMode(mode: SyncMode, historyBinding: String? = null): Boolean {
+    // null 指历史首轮盘点未结束，此时不能假设任何频道没有旧文件。
+    @Volatile private var priority: Set<String>? = emptySet()
+    // 历史凭据失效时只保留原目标的优先权，等待用户明确暂停，不允许同目标自动越过它。
+    private var historyFailure: String? = null
+    private fun waitsForHistory(target: String?): Boolean {
+        val targets = priority ?: return true
+        return target in targets || (targets.isNotEmpty() && (target?.startsWith('@') == true || targets.any { it.startsWith('@') }))
+    }
+    private fun enabled(phase: Phase) = sessionMode == phase.mode || sessionMode == SyncMode.COMBINED
+    private fun signalBoth() {
+        live.wake()
+        history.wake()
+    }
+    private fun setMode(mode: SyncMode, startingHistory: SyncConfig?) {
+        if (mode == SyncMode.REALTIME_ONLY) {
+            history.epoch++
+            priority = emptySet()
+            historyFailure = null
+        } else if (sessionMode == null || sessionMode == SyncMode.REALTIME_ONLY) {
+            priority = startingHistory?.channels?.values?.toSet()
+        }
+        if (mode == SyncMode.HISTORY_ONLY) live.epoch++
+        sessionMode = mode
+    }
+    private fun updateMode(mode: SyncMode, historyBinding: String? = null, startingHistory: SyncConfig? = null): Boolean {
         if (finishing || stopped) return false
-        if (!SyncContinuity.recordStarted(this, mode, historyBinding)) {
+        if (!SyncContinuity.recordStarted(this, mode, historyBinding, releaseHistory = mode == SyncMode.REALTIME_ONLY)) {
             finishWith("无法保存同步模式，请检查设备存储后重试")
             return false
         }
-        sessionMode = mode
+        setMode(mode, startingHistory)
+        val firstEnabled = mode != SyncMode.HISTORY_ONLY && RealtimeSyncSettings.load(this).enabled
         change { state ->
-            state.copy(mode = mode, realtimeStartedAtElapsedMs =
-                if (mode != SyncMode.HISTORY_ONLY) state.realtimeStartedAtElapsedMs ?: SystemClock.elapsedRealtime() else null)
+            val switched = mode == SyncMode.REALTIME_ONLY || state.mode == SyncMode.REALTIME_ONLY
+            val stats = if (switched) state.copy(scanned = false, scanComplete = false, uploaded = 0,
+                skipped = 0, failed = 0, total = 0, filtered = 0, rejectedTargets = 0) else state
+            stats.copy(mode = mode, historyWaitingLiveCount = if (mode == SyncMode.COMBINED) -1 else 0,
+                realtimeStartedAtElapsedMs = if (firstEnabled) state.realtimeStartedAtElapsedMs ?: SystemClock.elapsedRealtime() else null)
         }
-        events.offer(Unit)
+        signalBoth()
+        control.offer(Unit)
         return true
     }
-
     private fun endHistoryPriorityNow() = synchronized(startLock) {
         if (finishing || stopped || sessionMode != SyncMode.COMBINED) return@synchronized
-        // 与历史自然完成时的切换相同：先清除历史优先标记，再转入实时；正在发送的请求照常收取回执。
-        if (!SyncContinuity.recordHistoryCompleted(this)) {
-            change { it.copy(detail = getString(R.string.end_history_priority_failed)) }
-            notifyStatus(force = true)
-            return@synchronized
-        }
         if (updateMode(SyncMode.REALTIME_ONLY)) {
             change { it.copy(detail = getString(R.string.end_history_priority_done)) }
             notifyStatus(force = true)
         }
     }
-
-    private fun requestedPhase(): SyncMode =
-        if (sessionMode == SyncMode.REALTIME_ONLY) SyncMode.REALTIME_ONLY else SyncMode.HISTORY_ONLY
-
     private fun galleryChanged() {
-        val feed = liveFeed
-        if (feed != null) feed.refresh() else events.offer(Unit)
+        liveFeed?.refresh()
+        history.wake()
     }
-    private val rebuildQueue = AtomicBoolean()
     private val rejectedTextDividers = ConcurrentHashMap.newKeySet<Pair<String, String>>()
     private val stateLock = Any()
-    // Scheduler order is already oldest first (including stable tie breaking). Parallel workers update only their own row.
-    private var queueItems = MediaQueueTraceIndex()
     private val workerStages = HashMap<String, MediaQueueTrace>()
     private var serverLimitUntil = 0L
 
     private fun publishQueueHead() {
         if (stopped) return
-        snapshot = snapshot.copy(queueHead = queueItems.head(workerStages, serverLimitUntil),
-            targetHeads = queueItems.targetHeads(workerStages, serverLimitUntil))
+        val all = live.queue.targetHeads(workerStages, serverLimitUntil, true) +
+            history.queue.targetHeads(workerStages, serverLimitUntil, true)
+        snapshot = snapshot.copy(queueHead = history.queue.head(workerStages, serverLimitUntil)
+            ?: live.queue.head(workerStages, serverLimitUntil), targetHeads = if (all.size > 1) all else emptyMap())
     }
 
     private fun stage(entry: RoutedItem, reason: String, connecting: Boolean = false) = synchronized(stateLock) {
@@ -261,14 +299,20 @@ class SyncService : BackupForegroundService() {
 
     private fun leaveQueue(id: String, completed: Boolean) = synchronized(stateLock) {
         workerStages.remove(id)
-        if (completed) queueItems.remove(id)
+        if (completed) {
+            live.queue.remove(id)
+            history.queue.remove(id)
+        }
         publishQueueHead()
     }
     private val cancelScan = CancellationSignal()
     @Volatile private var stopped = false
     @Volatile private var finishing = false
     private var task: Future<*>? = null
-    private val senders = ConcurrentHashMap.newKeySet<TelegramSender>()
+    private fun cancelAllTransfers() {
+        history.senders.forEach { it.cancel() }
+        live.senders.forEach { it.cancel() }
+    }
     private val recentFailureNotices = HashMap<Pair<LogMediaScope, String>, Long>()
     private var nextProgressNotification = 0L
     private var lastNoticeRealtime = false
@@ -320,7 +364,7 @@ class SyncService : BackupForegroundService() {
                 }
                 wasOffline = false
                 connectionRetry.retryNow()
-                events.offer(Unit)
+                signalBoth()
             }
         }
     }
@@ -373,7 +417,8 @@ class SyncService : BackupForegroundService() {
                         SyncContinuity.historyPassBinding(config, rules)
                     } else null
                     // 任务可能仍在长时间等待上一个文件的回执；模式入口不能等工作线程下一轮才出现。
-                    if (updateMode(SyncMode.COMBINED, historyBinding)) notifyStatus(force = true)
+                    if (updateMode(SyncMode.COMBINED, historyBinding, config.takeIf { requested == SyncMode.HISTORY_ONLY }))
+                        notifyStatus(force = true)
                 }
             }
             return START_STICKY
@@ -449,8 +494,8 @@ class SyncService : BackupForegroundService() {
             if (!SyncContinuity.recordStarted(this, mode, historyBinding)) {
                 return finishSync("无法保存同步模式，请检查设备存储后重试")
             }
-            sessionMode = mode
-            snapshot = SyncSnapshot(status = "正在扫描相册",
+            setMode(mode, historyConfig)
+            snapshot = SyncSnapshot(historyWaitingLiveCount = if (mode == SyncMode.COMBINED) -1 else 0, status = "正在扫描相册",
                 detail = if (mode == SyncMode.REALTIME_ONLY) "正在检查相册新增" else "按保存时间从旧到新同步",
                 running = true, mode = mode,
                 // 主页计时只代表窗口 1；会话仅为第二转发方向运行时主页仍显示未开启。
@@ -473,7 +518,7 @@ class SyncService : BackupForegroundService() {
         manager.notify(NOTIFICATION, notification(snapshot.status))
         lastNoticeRealtime = sessionMode == SyncMode.REALTIME_ONLY
         main.post(checkBackgroundAccess)
-        events.offer(Unit)
+        signalBoth()
         task = queue.submit {
             activeSessions.incrementAndGet()
             try {
@@ -516,7 +561,7 @@ class SyncService : BackupForegroundService() {
 
     override fun onDataSyncTimeout() {
         finishing = true
-        senders.forEach { it.cancel() }
+        cancelAllTransfers()
         stopForeground(STOP_FOREGROUND_REMOVE)
         finishSync(getString(R.string.sync_system_timeout))
     }
@@ -577,7 +622,7 @@ class SyncService : BackupForegroundService() {
             checkActive()
             val remaining = deadline - SystemClock.elapsedRealtime()
             if (remaining <= 0L) throw EarlierLiveItemQueued()
-            events.offer(Unit)
+            live.wake()
             liveOrderLock.wait(remaining)
         }
     }
@@ -680,52 +725,125 @@ class SyncService : BackupForegroundService() {
 
     private fun runSession(db: SyncDbHelper, rules: SyncRules, restoring: Boolean) {
         persist { db.describeInterruptedDeliveries() }
-        var resume = restoring
-        while (true) {
-            checkActive()
-            val phase = requestedPhase()
-            val config = try { phase.startupConfig(this, resume) } catch (error: IllegalArgumentException) {
-                finishWith(error.message ?: getString(R.string.realtime_target_required))
-                return
-            }
-            if (phase == SyncMode.HISTORY_ONLY &&
-                SyncContinuity.unfinishedHistory(this) != SyncContinuity.historyPassBinding(config, rules)) {
-                finishWith("历史转发方向或规则已变化，请从历史相册页面重新开始。")
-                return
-            }
-            change { it.copy(scanned = false, scanComplete = false, uploaded = 0, skipped = 0,
-                total = 0, failed = 0, filtered = 0, pendingReviewTargets = 0, waitingForReceiptReview = false) }
-            events.offer(Unit)
-            val result = sync(db, config, rules, phase, resume)
-            checkActive()
-            synchronized(startLock) {
-                if (result != PhaseResult.CHANGED && requestedPhase() == phase) {
-                    if (result == PhaseResult.HISTORY_FINISHED && !SyncContinuity.recordHistoryCompleted(this)) {
-                        finishWith(getString(R.string.background_pause_write_failed))
-                        return
+        OriginalMediaStage.prune(cacheDir)
+        val boundary = try { RealtimeMediaBoundary.loadOrCapture(this) } catch (_: IllegalStateException) { null }
+        if (boundary == null) {
+            finishWith(getString(R.string.sync_boundary_error))
+            return
+        }
+        permits = Semaphore(rules.maxChannels, true)
+        val pool = Executors.newFixedThreadPool(2)
+        val running = mutableMapOf<Phase, FutureTask<Unit>>()
+        val initial = listOf(history, live).filterTo(mutableSetOf()) { restoring && enabled(it) }
+        try {
+            while (true) {
+                checkActive()
+                for (phase in listOf(history, live)) {
+                    val previous = running[phase]
+                    if (previous != null) {
+                        if (!previous.isDone) continue
+                        try { previous.get() } catch (e: ExecutionException) { throw e.cause ?: e }
+                        running.remove(phase)
                     }
-                    if (sessionMode == SyncMode.COMBINED && result == PhaseResult.HISTORY_FINISHED) {
-                        if (!updateMode(SyncMode.REALTIME_ONLY)) return
-                        resume = false
-                    } else if (sessionMode != SyncMode.COMBINED) {
-                        finishWith(snapshot.status)
-                        return
+                    synchronized(startLock) {
+                        val failed = historyFailure
+                        if (phase === history && failed != null) {
+                            if (sessionMode == SyncMode.HISTORY_ONLY) finishWith(failed)
+                            return@synchronized
+                        }
+                        if (enabled(phase) && !finishing && !stopped) {
+                            val epoch = phase.epoch
+                            val resume = initial.remove(phase)
+                            val job = object : FutureTask<Unit>({
+                                runPhase(db, rules, phase, epoch, boundary, resume)
+                            }, Unit) {
+                                override fun done() { control.offer(Unit) }
+                            }
+                            running[phase] = job
+                            pool.execute(job)
+                        }
                     }
                 }
+                if (finishing || stopped) return
+                control.take()
+            }
+        } finally {
+            pool.shutdownNow()
+            awaitWorkers(pool)
+        }
+    }
+
+    private fun awaitWorkers(workers: java.util.concurrent.ExecutorService) {
+        var interrupted = Thread.interrupted()
+        while (!workers.isTerminated) {
+            try { workers.awaitTermination(1, TimeUnit.SECONDS) } catch (_: InterruptedException) {
+                interrupted = true
+            }
+        }
+        if (interrupted) Thread.currentThread().interrupt()
+    }
+
+    private fun runPhase(db: SyncDbHelper, rules: SyncRules, phase: Phase, epoch: Long,
+                         boundary: RealtimeMediaBoundary, restoring: Boolean) {
+        val config = synchronized(startLock) {
+            if (!enabled(phase) || phase.epoch != epoch || finishing) return
+            val value = try { phase.mode.startupConfig(this, restoring) }
+            catch (error: IllegalArgumentException) {
+                failPhase(phase, error.message ?: getString(R.string.realtime_target_required))
+                return
+            }
+            if (phase === history && SyncContinuity.unfinishedHistory(this) != SyncContinuity.historyPassBinding(value, rules)) {
+                failPhase(phase, "历史转发方向或规则已变化，请从历史相册页面重新开始。")
+                return
+            }
+            value
+        }
+        phase.wake()
+        val result = try {
+            sync(db, config, rules, phase, epoch, boundary, restoring)
+        } finally {
+            synchronized(stateLock) {
+                phase.queue.ids.forEach(workerStages::remove)
+                phase.queue = MediaQueueTraceIndex()
+                publishQueueHead()
+            }
+        }
+        synchronized(startLock) {
+            if (finishing || stopped || phase.epoch != epoch || !enabled(phase)) return
+            if (result == PhaseResult.HISTORY_FINISHED && sessionMode == SyncMode.COMBINED) {
+                updateMode(SyncMode.REALTIME_ONLY)
+                notifyStatus(force = true)
+            } else if (result != PhaseResult.CHANGED && sessionMode != SyncMode.COMBINED) {
+                if (result == PhaseResult.HISTORY_FINISHED && !SyncContinuity.recordHistoryCompleted(this)) {
+                    finishWith(getString(R.string.background_pause_write_failed))
+                } else finishWith(snapshot.status)
             }
         }
     }
 
-    private fun sync(db: SyncDbHelper, config: SyncConfig, rules: SyncRules, mode: SyncMode, restoring: Boolean): PhaseResult {
+    private fun failPhase(phase: Phase, reason: String) {
+        if (sessionMode != SyncMode.COMBINED) {
+            finishWith(reason)
+            return
+        }
+        if (phase === history) {
+            historyFailure = reason
+            change { it.copy(detail = reason, status = getString(R.string.history_pass_unfinished)) }
+            notifyStatus(force = true)
+        } else if (updateMode(SyncMode.HISTORY_ONLY)) {
+            change { it.copy(detail = reason) }
+            notifyStatus(force = true)
+        }
+    }
+
+    private fun sync(db: SyncDbHelper, config: SyncConfig, rules: SyncRules, phase: Phase, epoch: Long,
+                     boundary: RealtimeMediaBoundary, restoring: Boolean): PhaseResult {
+        val mode = phase.mode
+        val events = phase.events
+        val rebuildQueue = phase.rebuild
         val historyOnly = mode == SyncMode.HISTORY_ONLY
         val realtimeOnly = mode == SyncMode.REALTIME_ONLY
-        val boundary = try { RealtimeMediaBoundary.loadOrCapture(this) } catch (_: IllegalStateException) { null }
-        if (boundary == null) {
-            finishWith(getString(R.string.sync_boundary_error))
-            return PhaseResult.CHANGED
-        }
         val scanner = GalleryScanner(this)
-        rejectedTextDividers.clear()
         val changing = ConcurrentHashMap<String, ChangingFile>()
         val networkRetries = ConcurrentHashMap<String, ChangingFile>()
         var observedConnection = connectionGeneration.get()
@@ -752,7 +870,6 @@ class SyncService : BackupForegroundService() {
         var resumeBacklog: Set<String>? = null
         val historicalKeys = config.channels.filterKeys { config.unified || it != "default" }
             .values.associateWith(::telegramChannelKey)
-        OriginalMediaStage.prune(cacheDir)
         var lastRealtimeTargets = emptySet<String>()
         var lastRealtimeRevision: Long? = null
         var lastScanAt = 0L
@@ -770,7 +887,8 @@ class SyncService : BackupForegroundService() {
                 !rules.allows(year, it.image, screenshot = false) || routes.targetsFor(it.origin, year).isEmpty()
             }
             val summary = getString(R.string.realtime_scan_summary, images, frame.live.size - images, excluded, frame.uncertain)
-            change { it.copy(scanned = true, total = if (realtimeOnly) frame.live.size else it.total, realtimeScanSummary = summary,
+            change { it.copy(scanned = it.scanned || it.mode == SyncMode.REALTIME_ONLY,
+                total = if (it.mode == SyncMode.REALTIME_ONLY) frame.live.size else it.total, realtimeScanSummary = summary,
                 backfillCount = frame.backfillCount,
                 imageCount = frame.gallery.volumes.sumOf { v -> v.images },
                 videoCount = frame.gallery.volumes.sumOf { v -> v.videos }) }
@@ -780,7 +898,7 @@ class SyncService : BackupForegroundService() {
             finishWith(if (error is SecurityException) "[MEDIA-PERMISSION] 请检查完整相册权限。"
                 else "[MEDIA-INDEX] 实时检测中断，请重新开启同步。")
         }, publicationLock = liveOrderLock) else null
-        liveFeed = feed
+        if (feed != null) liveFeed = feed
         try {
             feed?.start()
             while (true) {
@@ -798,7 +916,7 @@ class SyncService : BackupForegroundService() {
                     try { it.task.get() } catch (e: ExecutionException) { throw e.cause ?: e }
                 }
                 activeUploads.removeAll(finished.toSet())
-                if (requestedPhase() != mode) {
+                if (phase.epoch != epoch || !enabled(phase)) {
                     if (activeUploads.isEmpty()) return PhaseResult.CHANGED
                     retryAt = Long.MAX_VALUE
                     continue
@@ -809,8 +927,7 @@ class SyncService : BackupForegroundService() {
                 if (feed != null && !signaled && SystemClock.elapsedRealtime() < retryAt &&
                     SystemClock.elapsedRealtime() - lastScanAt < 60_000L) continue
                 if (authProblem.get() != null) {
-                    change { it.copy(detail = authProblem.get().orEmpty()) }
-                    finishWith("请检查机器人令牌")
+                    synchronized(startLock) { if (phase.epoch == epoch) failPhase(phase, authProblem.get().orEmpty()) }
                     return PhaseResult.CHANGED
                 }
                 if (rebuildQueue.getAndSet(false)) {
@@ -1107,6 +1224,23 @@ class SyncService : BackupForegroundService() {
                     }
                     if (settleDeadlines.isNotEmpty()) settleDeadlines.keys.retainAll(pending.mapTo(HashSet()) { it.item.id })
                     val lanes = planChannelLanes(pending) { it.target }
+                    val partialScan = !gallery.complete || gallery.volumes.isEmpty() ||
+                        gallery.unavailable.isNotEmpty() || scanScope.unavailableVolumes.isNotEmpty()
+                    if (historyOnly) {
+                        val reserved = pending.mapNotNullTo(mutableSetOf()) { it.target }
+                        reserved.addAll(blocked.keys)
+                        reserved.addAll(missingHeads.keys)
+                        if (partialScan) reserved.addAll(historicalKeys.keys)
+                        synchronized(startLock) {
+                            if (phase.epoch == epoch && priority != reserved) {
+                                priority = reserved
+                                live.wake()
+                            }
+                        }
+                    }
+                    val waitingForHistory = if (!realtimeOnly) emptySet() else pending.asSequence()
+                        .filter { waitsForHistory(it.target) && !holds.hasHold(it.item.id, it.channelKey) }
+                        .map { it.item.id }.toSet()
                     // A scheduler wake can race the live feed's publication callback.
                     if (frame != null) discovery.observeLive(frame.live)
                     val now = SystemClock.elapsedRealtime()
@@ -1119,6 +1253,7 @@ class SyncService : BackupForegroundService() {
                         val prior = ahead[entry.channelKey] ?: 0
                         ahead[entry.channelKey] = prior + 1
                         val reason = when {
+                            realtimeOnly && waitsForHistory(entry.target) -> "此接收方正在补传历史，完成后按序发送"
                             entry.target != null && blocked.containsKey(entry.target) -> blocked[entry.target].orEmpty()
                             settleRemaining(entry) > 0L -> if (liveImageQuietMs(item) < LIVE_IMAGE_SETTLE_MS)
                                 "新图片刚保存，确认写入完成后发送" else "此格式无法核对文件结尾，等待满 10 秒确认写完"
@@ -1131,8 +1266,8 @@ class SyncService : BackupForegroundService() {
                     }
                     historyObservations.keys.retainAll(nextQueue.ids)
                     synchronized(stateLock) {
-                        queueItems = nextQueue
-                        workerStages.keys.retainAll(queueItems.ids)
+                        phase.queue = nextQueue
+                        workerStages.keys.removeAll { it !in live.queue.ids && it !in history.queue.ids }
                         serverLimitUntil = limitedUntil
                         publishQueueHead()
                     }
@@ -1144,11 +1279,15 @@ class SyncService : BackupForegroundService() {
                         R.string.realtime_scan_summary, livePhotos, liveVideos, liveFiltered, unverified
                     )
                     change {
+                        if (phase.epoch != epoch) return@change it
+                        if (realtimeOnly && it.mode == SyncMode.COMBINED) return@change it.copy(
+                            historyWaitingLiveCount = waitingForHistory.size, realtimeScanSummary = realtimeSummary)
                         it.copy(status = status, uploaded = uploaded, skipped = skipped, failed = failed,
                             total = total, scanned = true, scanComplete = true, filtered = filtered,
                             imageCount = gallery.volumes.sumOf { volume -> volume.images },
                             videoCount = gallery.volumes.sumOf { volume -> volume.videos },
-                            realtimeScanSummary = realtimeSummary, backfillCount = frame?.backfillCount ?: 0,
+                            realtimeScanSummary = if (historyOnly) it.realtimeScanSummary else realtimeSummary,
+                            backfillCount = frame?.backfillCount ?: it.backfillCount,
                             pendingReviewTargets = holds.count,
                             waitingForReceiptReview = false,
                             rejectedTargets = blocked.size,
@@ -1166,7 +1305,7 @@ class SyncService : BackupForegroundService() {
                             if (activeUploads.size >= rules.maxChannels) break
                             val target = lane.first().target
                             if (activeUploads.any { it.exclusive || exclusive || it.target == target }) continue
-                            if (target in missingHeads) continue
+                            if (target in missingHeads || waitsForHistory(target)) continue
                             val ready = lane.asSequence()
                                 .filter { !holds.blocks(it.item.id, it.channelKey) && (it.target == null || it.target !in blocked.keys) }
                                 .takeWhile { entry ->
@@ -1176,6 +1315,7 @@ class SyncService : BackupForegroundService() {
                                     retry <= now
                                 }
                                 .takeWhile { it.item.id !in reserved }
+                                .takeWhile { it.routeToken == lane.first().routeToken }
                                 .take(16).toList()
                             if (ready.isEmpty()) continue
                             val task = object : FutureTask<Unit>({
@@ -1184,7 +1324,7 @@ class SyncService : BackupForegroundService() {
                                 uploadLock.setReferenceCounted(false)
                                 uploadLock.acquire(WAKE_WINDOW_MS)
                                 try {
-                                    sendLane(db, config, rules, rate, ready, changing, networkRetries, AtomicLong(Long.MAX_VALUE),
+                                    sendLane(phase, epoch, db, config, rules, rate, ready, changing, networkRetries, AtomicLong(Long.MAX_VALUE),
                                         waitingCount, blocked, holds, authProblem, { uploadLock.acquire(WAKE_WINDOW_MS) }, dispatchedOrder)
                                 } finally { if (uploadLock.isHeld) uploadLock.release() }
                             }, Unit) {
@@ -1198,8 +1338,20 @@ class SyncService : BackupForegroundService() {
                         val readyLanes = lanes.filterNot { it.first().target in missingHeads }
                         for (lane in readyLanes) {
                             completion.submit {
-                                sendLane(db, config, rules, rate, lane, changing, networkRetries, nextRetry, waitingCount, blocked, holds,
+                                sendLane(phase, epoch, db, config, rules, rate, lane, changing, networkRetries, nextRetry, waitingCount, blocked, holds,
                                     authProblem, renewWakeLock)
+                                // 本目标完成就放行，不等其他历史目标的慢回执。未完成、重试、拒绝及残缺盘点保留屏障。
+                                val target = lane.first().target
+                                if (!partialScan && target != null && target !in blocked.keys &&
+                                    lane.all { it.target == target && it.queueId !in changing.keys && it.queueId !in networkRetries.keys } &&
+                                    synchronized(stateLock) { lane.none { it.queueId in phase.queue.ids } }) {
+                                    synchronized(startLock) {
+                                        if (phase.epoch == epoch) {
+                                            priority = priority?.minus(target)
+                                            live.wake()
+                                        }
+                                    }
+                                }
                             }
                         }
                         repeat(readyLanes.size) {
@@ -1209,8 +1361,7 @@ class SyncService : BackupForegroundService() {
                     retryAt = nextRetry.get()
                     if (activeUploads.isNotEmpty()) continue
                     authProblem.get()?.let { reason ->
-                        change { it.copy(detail = reason) }
-                        finishWith("请检查机器人令牌")
+                        synchronized(startLock) { if (phase.epoch == epoch) failPhase(phase, reason) }
                         return PhaseResult.CHANGED
                     }
                     if (rebuildQueue.get() || retryAt != Long.MAX_VALUE) continue
@@ -1232,7 +1383,8 @@ class SyncService : BackupForegroundService() {
                     val missingVolumes = (gallery.unavailable + scanScope.unavailableVolumes).distinct().size
                     val incompleteHistoryScan = !gallery.complete || missingVolumes != 0 || gallery.volumes.isEmpty()
                     change { state ->
-                        if (problemCount > 0) state.copy(
+                        if (phase.epoch != epoch || (realtimeOnly && state.mode == SyncMode.COMBINED)) state
+                        else if (problemCount > 0) state.copy(
                             status = "$problemCount 个接收目标待修复",
                             rejectedTargets = problemCount,
                             detail = blocked.values.sorted().joinToString("\n") +
@@ -1289,23 +1441,18 @@ class SyncService : BackupForegroundService() {
                 }
             }
         } finally {
-            liveFeed = null
-            feed?.close()
-            workers.shutdownNow()
-            senders.forEach { it.cancel() }
-            // 上次暂停的请求完全退出后，才允许新服务继续更新频道的日期分割线。
-            var interrupted = Thread.interrupted()
-            while (!workers.isTerminated) {
-                try { workers.awaitTermination(1, TimeUnit.SECONDS) } catch (_: InterruptedException) {
-                    interrupted = true
-                }
+            if (feed != null) {
+                liveFeed = null
+                feed.close()
             }
-            if (interrupted) Thread.currentThread().interrupt()
+            workers.shutdownNow()
+            phase.senders.forEach { it.cancel() }
+            awaitWorkers(workers)
         }
     }
 
     private fun sendLane(
-        db: SyncDbHelper,
+        phase: Phase, epoch: Long, db: SyncDbHelper,
         config: SyncConfig,
         rules: SyncRules,
         rate: TelegramRateGate,
@@ -1325,7 +1472,9 @@ class SyncService : BackupForegroundService() {
         var activeAttachment: GalleryAttachmentAccess? = null
         var currentEntry: RoutedItem? = null
         var nextConsentCheck = 0L
-        val phase = if (lane.first().logScope == LogMediaScope.REALTIME) SyncMode.REALTIME_ONLY else SyncMode.HISTORY_ONLY
+        val events = phase.events
+        fun allowed(target: String?) = phase.epoch == epoch && enabled(phase) &&
+            (phase !== live || !waitsForHistory(target))
         fun checkRealtimeRevision() {
             val expected = waitingRevision
             if (expected != null && RealtimeSyncSettings.currentRevision(this) != expected) throw RealtimeRouteChanged()
@@ -1335,7 +1484,7 @@ class SyncService : BackupForegroundService() {
             if (authProblem.get() != null) throw InterruptedException()
         }
         val checkRoute = {
-            if (!transmitting && requestedPhase() != phase) throw SyncPhaseChanged()
+            if (!transmitting && !allowed(currentEntry?.target)) throw SyncPhaseChanged()
             if (!SyncContinuity.canShowSyncNotification(this) || !MainActivity.hasFullMediaAccess(this) ||
                 manager.activeNotifications.none { it.id == NOTIFICATION }) {
                 finishWith(getString(R.string.sync_upload_permission_changed), remindAboutAccess = true)
@@ -1374,25 +1523,28 @@ class SyncService : BackupForegroundService() {
         fun progress(entry: RoutedItem, status: String, realtimeStartedAt: Long? = null) {
             val item = entry.item
             change { state ->
+                val contributesToTotal = phase.epoch == epoch &&
+                    (if (state.mode == SyncMode.COMBINED) phase === history else state.mode == phase.mode)
                 when (status) {
                     "ok" -> {
-                        val live = realtimeStartedAt != null && realtimeStartedAt == state.realtimeStartedAtElapsedMs
+                        val countedLive = realtimeStartedAt != null && realtimeStartedAt == state.realtimeStartedAtElapsedMs
                         state.copy(
-                            uploaded = state.uploaded + 1,
-                            realtimeUploadedImages = state.realtimeUploadedImages + if (live && item.image) 1 else 0,
-                            realtimeUploadedVideos = state.realtimeUploadedVideos + if (live && !item.image) 1 else 0,
-                            detail = if (authProblem.get() == null && blocked.isEmpty()) "已同步 ${item.name}" else state.detail
+                            uploaded = state.uploaded + if (contributesToTotal) 1 else 0,
+                            realtimeUploadedImages = state.realtimeUploadedImages + if (countedLive && item.image) 1 else 0,
+                            realtimeUploadedVideos = state.realtimeUploadedVideos + if (countedLive && !item.image) 1 else 0,
+                            detail = if (contributesToTotal && authProblem.get() == null && blocked.isEmpty())
+                                "已同步 ${item.name}" else state.detail
                         )
                     }
-                    "skip" -> state.copy(skipped = state.skipped + 1)
-                    else -> state.copy(failed = state.failed + 1)
+                    "skip" -> if (contributesToTotal) state.copy(skipped = state.skipped + 1) else state
+                    else -> if (contributesToTotal) state.copy(failed = state.failed + 1) else state
                 }
             }
             notifyStatus()
         }
         fun blockTarget(target: String, reason: String) {
             blocked[target] = reason
-            synchronized(stateLock) { queueItems.blockTarget(target, reason) }
+            synchronized(stateLock) { phase.queue.blockTarget(target, reason) }
         }
         fun finishSkipped(entry: RoutedItem, failure: LiveQueueSkip) {
             persist { db.skipLiveTurn(entry.item, checkNotNull(entry.channelKey), failure) }
@@ -1426,11 +1578,11 @@ class SyncService : BackupForegroundService() {
             leaveQueue(entry.queueId, completed = false)
         }
 
-        senders.add(transport)
+        phase.senders.add(transport)
         try {
             for (entry in lane) {
                 checkActive()
-                if (requestedPhase() != phase || rebuildQueue.get() || authProblem.get() != null) return
+                if (!allowed(entry.target) || phase.rebuild.get() || authProblem.get() != null) return
                 // 大批历史文件可持续数小时；某个补试到期时，在两份文件之间重新按时间排队。
                 if (SystemClock.elapsedRealtime() >= nextRetry.get()) return
                 val item = entry.item
@@ -1446,7 +1598,14 @@ class SyncService : BackupForegroundService() {
                 renewWakeLock()
                 waitingRevision = entry.realtimeRevision
                 val realtimeStartedAt = if (waitingRevision != null) snapshot.realtimeStartedAtElapsedMs else null
+                // 两个调度循环共用全局并发预算和目标互斥锁。暂停时已经写入的请求须先落回执。
+                val mutex = targetLocks.computeIfAbsent(target.orEmpty()) { ReentrantLock(true) }
+                mutex.lockInterruptibly()
+                var acquired = false
                 try {
+                    permits.acquire()
+                    acquired = true
+                    if (!allowed(target)) return
                     currentEntry = entry
                     stage(entry, "正在核对和读取本机原文件")
                     checkRoute()
@@ -1523,17 +1682,22 @@ class SyncService : BackupForegroundService() {
                     val affected = if (target != null && failure.scope != FailureScope.ITEM) {
                         "${failure.diagnostic}（${entry.local.year} 年）"
                     } else if (oversized) getString(R.string.transfer_oversized_reason) else failure.diagnostic
-                    if (failure.scope == FailureScope.BOT_AUTH && target != null && laneToken != config.token) {
-                        // 第二转发方向的独立令牌被拒：只停用第二方向（记下拒绝后它自动退出路由），主方向照常发送。
-                        val reason = getString(R.string.second_route_token_rejected)
+                    if (failure.scope == FailureScope.BOT_AUTH && target != null && phase === live &&
+                        (laneToken != config.token || (RealtimeSyncSettings.secondActive(this) &&
+                            ForwardingRoutes.secondBotToken(this) != laneToken))) {
+                        // 只撤销失败凭据。重算已核验路由，不向另一目标转交原队列。
+                        val reason = if (laneToken != config.token) getString(R.string.second_route_token_rejected) else affected
                         val issue = UploadIssue.fromLegacyDetail(failure.diagnostic)
                         db.noteUploadEvent(item.id, entry.logScope, "fail", issue.failureStage(failure.diagnostic), issue)
                         db.noteGalleryTransferFailure(item, entry.logScope, reason, entry.channelKey)
-                        ForwardingRoutes.recordRejectedCredential(this, laneToken)
+                        if (!ForwardingRoutes.recordRejectedCredential(this, laneToken)) {
+                            finishWith("无法保存令牌状态，请检查手机剩余空间。")
+                            return
+                        }
                         changing.remove(entry.queueId)
                         blockTarget(target, reason)
                         leaveQueue(entry.queueId, completed = false)
-                        notifyFailure(reason, entry.logScope)
+                        notifyFailure(reason, entry.logScope, rejectedToken = laneToken == config.token)
                         requestRescan()
                         return
                     }
@@ -1546,7 +1710,7 @@ class SyncService : BackupForegroundService() {
                             if (!ForwardingRoutes.recordRejectedCredential(this, laneToken)) {
                                 authProblem.set("$affected；无法保存令牌状态，请检查手机剩余空间。")
                             }
-                            senders.forEach { if (it !== transport) it.cancel() }
+                            phase.senders.forEach { if (it !== transport) it.cancel() }
                             notifyFailure(failure.diagnostic, entry.logScope, rejectedToken = true)
                         }
                         return
@@ -1612,6 +1776,8 @@ class SyncService : BackupForegroundService() {
                     progress(entry, failure.status)
                     leaveQueue(entry.queueId, completed = true)
                 } finally {
+                    if (acquired) permits.release()
+                    mutex.unlock()
                     currentEntry = null
                     activeAttachment = null
                     waitingRevision = null
@@ -1621,7 +1787,7 @@ class SyncService : BackupForegroundService() {
         } catch (e: InterruptedException) {
             if (authProblem.get() == null) throw e
         } finally {
-            senders.remove(transport)
+            phase.senders.remove(transport)
         }
     }
 
@@ -1967,7 +2133,7 @@ class SyncService : BackupForegroundService() {
         val pause = PendingIntent.getService(
             this, 2, Intent(this, SyncService::class.java).setAction(ACTION_PAUSE), PendingIntent.FLAG_IMMUTABLE
         )
-        // 历史与实时同时开启时，实时照片要等历史完成。标题直接说明，并提供一键先发实时照片。
+        // 只有同一接收方等待。锁屏公开版本不显示积压数或文件信息。
         val waitingForHistory = sessionMode == SyncMode.COMBINED && !finishing
         val realtimeOnly = sessionMode == SyncMode.REALTIME_ONLY && !finishing
         val endHistory = PendingIntent.getService(
@@ -1991,7 +2157,12 @@ class SyncService : BackupForegroundService() {
         }
         val publicNotice = base().setContentText(getString(if (waitingForHistory)
             R.string.sync_notice_waiting_history else R.string.sync_notice_active)).build()
-        val shown = RuntimeText.display(if (waitingForHistory) getString(R.string.sync_notice_waiting_history) + "\n" + text else text)
+        val count = snapshot.historyWaitingLiveCount
+        val shown = RuntimeText.display(if (waitingForHistory) {
+            val summary = if (count < 0) getString(R.string.overview_history_live_checking)
+                else getString(R.string.overview_history_live_waiting, count)
+            summary + "\n" + text
+        } else text)
         return base().setContentText(shown).setStyle(NotificationCompat.BigTextStyle().bigText(shown))
             .setPublicVersion(publicNotice).setVisibility(NotificationCompat.VISIBILITY_PRIVATE).build()
     }
@@ -2057,6 +2228,7 @@ class SyncService : BackupForegroundService() {
             snapshot = snapshot.copy(
                 running = false, status = stopReason, detail = detail, realtimeStartedAtElapsedMs = null,
                 connectionWait = null, queueHead = null, targetHeads = emptyMap(), pendingReviewTargets = 0,
+                historyWaitingLiveCount = 0,
                 waitingForReceiptReview = false
             )
         }
@@ -2067,7 +2239,7 @@ class SyncService : BackupForegroundService() {
         if (registered) contentResolver.unregisterContentObserver(observer)
         if (networkRegistered) connectivity.unregisterNetworkCallback(networkObserver)
         task?.cancel(true)
-        senders.forEach { it.cancel() }
+        cancelAllTransfers()
         cancelScan.cancel()
         stopForeground(STOP_FOREGROUND_REMOVE)
         manager.cancel(NOTIFICATION)

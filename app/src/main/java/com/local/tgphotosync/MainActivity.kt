@@ -1436,8 +1436,10 @@ class MainActivity : AppCompatActivity(), PinEditor {
             else -> R.string.dashboard_configure
         }))
         btnStop.isVisible = historySession
+        renderGallerySchedule(state, historySession)
+        // 运行时“暂停历史补传”已经会放行实时队列。仅在整个服务暂停后提供单独解除优先的入口。
         findViewById<View>(R.id.btnEndHistoryPriority).isVisible = currentPage == Page.OVERVIEW &&
-            ((editable && SyncContinuity.unfinishedHistory(this) != null) || SyncService.realtimeWaitingForHistory)
+            editable && SyncContinuity.unfinishedHistory(this) != null
         if (currentPage == Page.HOME) renderRealtimeButton(state)
         val editPrimary = editable && primaryAllowed()
         val editHistory = editable && historyAllowed()
@@ -1474,8 +1476,9 @@ class MainActivity : AppCompatActivity(), PinEditor {
         }
 
         val counts = if (state.scanned && historySession) {
+            // 单独暂停历史后，实时服务仍在运行，保留刚才的历史进度供页面展示。
             GalleryCounts(state.imageCount, state.videoCount, state.volumeSummary, state.uploaded, state.skipped,
-                state.failed, state.filtered, state.total)
+                state.failed, state.filtered, state.total).also { mediaCounts = it }
         } else {
             mediaCounts
         }
@@ -1528,6 +1531,27 @@ class MainActivity : AppCompatActivity(), PinEditor {
         renderMediaCounts(counts)
     }
 
+    private fun renderGallerySchedule(state: SyncSnapshot, historySession: Boolean) {
+        val onHome = currentPage == Page.HOME
+        if (!onHome && currentPage != Page.OVERVIEW) return
+        val schedule = findViewById<TextView>(if (onHome) R.id.homeGallerySchedule else R.id.historyGallerySchedule)
+        schedule.isVisible = historySession
+        if (!historySession) return
+        // 主页只代表窗口 1，不能把窗口 2 单独运行显示成主页实时同步已开启。
+        val combined = state.mode == SyncMode.COMBINED && (!onHome || state.realtimeStartedAtElapsedMs != null)
+        schedule.updateText(buildList {
+            add(getString(R.string.overview_history_running))
+            if (combined) {
+                val count = state.historyWaitingLiveCount
+                add(if (count < 0) getString(R.string.overview_history_live_checking)
+                    else getString(R.string.overview_history_live_waiting, count))
+                add(getString(R.string.sync_notice_waiting_history))
+                if (onHome) add(getString(R.string.overview_pause_live_hint))
+            }
+            if (!onHome) add(getString(R.string.overview_pause_history_hint))
+        }.joinToString("\n"))
+    }
+
     private fun renderRealtimeButton(state: SyncSnapshot) {
         val startedAt = state.realtimeStartedAtElapsedMs
         btnRealtime.isEnabled = !preparingHomeSession && !waitingForPermission
@@ -1539,7 +1563,8 @@ class MainActivity : AppCompatActivity(), PinEditor {
             btnRealtime.updateText(getString(R.string.overview_realtime_start))
         } else {
             // 第二行用小一号字显示本次已开启时长（时:分:秒），每次刷新界面时更新。
-            val label = getString(R.string.overview_realtime_pause)
+            val label = getString(if (state.mode == SyncMode.COMBINED) R.string.overview_pause_live
+                else R.string.overview_realtime_pause)
             val text = label + "\n" + getString(R.string.overview_realtime_elapsed,
                 elapsed / 3_600, elapsed / 60 % 60, elapsed % 60)
             if (!text.contentEquals(btnRealtime.text)) {

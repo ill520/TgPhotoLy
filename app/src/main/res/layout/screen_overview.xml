@@ -334,6 +334,8 @@
             </LinearLayout>
         </com.local.tgphotosync.FrostedGlassLayout>
 
+        <include android:id="@+id/historyGallerySchedule" layout="@layout/gallery_schedule_status" />
+
         <Button
             android:id="@+id/btnStart"
             style="@style/Widget.TgPhotoLy.Primary"
@@ -357,7 +359,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/ui_space_12"
-            android:text="@string/dashboard_pause"
+            android:text="@string/overview_pause_history"
             android:visibility="gone" />
 
         <com.local.tgphotosync.FrostedGlassLayout

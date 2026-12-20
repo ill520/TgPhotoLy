@@ -33,7 +33,7 @@ internal enum class SyncMode(val storedValue: String) {
         require(RealtimeSyncSettings.load(context).enabled || RealtimeSyncSettings.secondActive(context)) {
             context.getString(R.string.realtime_sync_paused)
         }
-        return RealtimeSyncSettings.activeConfig(context, restoring)
+        return RealtimeSyncSettings.activeConfig(context, restoring, forStart = true)
     }
 }
 
@@ -139,10 +139,13 @@ internal object SyncContinuity {
     fun recordHistoryCompleted(context: Context): Boolean =
         prefs(context).edit().remove(KEY_HISTORY_PASS).commit()
 
-    fun recordStarted(context: Context, mode: SyncMode, historyBinding: String? = null): Boolean {
+    fun recordStarted(context: Context, mode: SyncMode, historyBinding: String? = null,
+                      releaseHistory: Boolean = false): Boolean {
+        require(!releaseHistory || (mode == SyncMode.REALTIME_ONLY && historyBinding == null))
         val settings = prefs(context)
         fun edit() = settings.edit().putString(KEY_ACTIVE_MODE, mode.storedValue).remove(KEY_DEFERRED_BOOT).apply {
-            if (historyBinding != null) putString(KEY_HISTORY_PASS, historyBinding)
+            if (releaseHistory) remove(KEY_HISTORY_PASS)
+            else if (historyBinding != null) putString(KEY_HISTORY_PASS, historyBinding)
             if (mode == SyncMode.HISTORY_ONLY) remove(KEY_LIVE_AUTHORIZATION)
             else putString(KEY_LIVE_AUTHORIZATION, liveAuthorization(context))
         }

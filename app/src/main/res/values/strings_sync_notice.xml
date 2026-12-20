@@ -3,8 +3,8 @@
     <string name="sync_notice_settings">Open sync notification settings</string>
     <string name="sync_notice_required">Turn on sync notifications before starting backup</string>
     <string name="sync_notice_help">Allow this app to send notifications and turn on the \"Gallery sync\" category. While syncing, a silent notification is shown and you can pause from it.</string>
-    <string name="sync_notice_waiting_history_title">Live photos are waiting for backfill</string>
-    <string name="sync_notice_waiting_history">New photos will be sent after the backfill finishes.</string>
+    <string name="sync_notice_waiting_history_title">Backfill and live sync are running</string>
+    <string name="sync_notice_waiting_history">Backfill goes first at the same destination. Other destinations can receive files in parallel.</string>
     <string name="sync_notice_end_history_action">Send live photos first</string>
     <string name="sync_notice_active">Backup is running. You can pause at any time.</string>
     <string name="sync_notice_realtime_active" translatable="false">Syncing media in real time</string>

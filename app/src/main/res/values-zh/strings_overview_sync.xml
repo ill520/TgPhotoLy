@@ -33,7 +33,14 @@
     <string name="history_unverified_count">有 %1$d 项无法确认入库顺序或旧发送记录，已暂缓这些文件。</string>
     <string name="sync_boundary_error">无法读取本机相册基准，请重新开始同步。</string>
     <string name="overview_start_history">开始历史补传</string>
+    <string name="overview_pause_history">暂停历史补传</string>
+    <string name="overview_pause_live">暂停实时同步</string>
+    <string name="overview_history_running">历史补传进行中</string>
+    <string name="overview_history_live_waiting">实时同步 · %1$d 项等待历史补传</string>
+    <string name="overview_history_live_checking">实时同步 · 正在统计等待数量…</string>
+    <string name="overview_pause_live_hint">暂停实时同步后，历史补传继续。</string>
+    <string name="overview_pause_history_hint">暂停补传会保留已发记录，并让实时同步优先。同一接收方有文件正在发送时，仍需等回执。</string>
     <string name="overview_history_idle">未运行</string>
     <string name="overview_history_waiting">等待启动</string>
-    <string name="overview_history_wait_for_realtime">现在可以开始历史备份。备份期间新增的照片和视频会排队，历史队列结束后继续发送。</string>
+    <string name="overview_history_wait_for_realtime">可以开始历史补传。只有发往同一接收方的实时文件需要等待，其他接收方可同时接收。</string>
 </resources>
