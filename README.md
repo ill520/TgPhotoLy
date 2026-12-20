@@ -18,7 +18,8 @@
 
 <p align="center">
   <a href="https://github.com/ill520/TgPhotoLy/releases/download/26.12.17/TgPhotoLy-26.12.17.apk"><b>下载 26.12.17 正式版 APK</b></a> ·
-  <a href="https://github.com/ill520/TgPhotoLy/releases/tag/26.12.17">本次更新</a> ·
+  <a href="https://github.com/ill520/TgPhotoLy/releases/tag/26.12.17">正式版说明</a> ·
+  <a href="#主分支更新">主分支更新</a> ·
   <a href="#下载安装">安装与升级</a> ·
   <a href="#快速上手">快速上手</a> ·
   <a href="#常见问题">常见问题</a> ·
@@ -39,6 +40,24 @@
   <sub><b>English</b>: TgPhotoLy automatically backs up new photos, screenshots, downloads and call recordings from your Android phone to your own Telegram channel, group or private chat — in original quality through a bot you create. TgPhotoLy runs no file relay and collects no analytics. Interface in Simplified Chinese and English — <a href="README.en.md">read the English README</a>.</sub>
 </p>
 
+## 主分支更新
+
+**星空主题与同步队列** · 以下改动已进入 `main`，尚未包含在上方的 26.12.17 正式版 APK 中。[查看修改说明](CHANGELOG.md#未发布)
+
+<p align="center">
+  <img src="docs/images/starry-welcome.png" width="30%" alt="星空欢迎页，可以开始设置或跳过">
+  <img src="docs/images/starry-checklist.png" width="30%" alt="红米 K80 Pro 主页，四步清单和实时同步按钮同屏显示">
+  <img src="docs/images/starry-guides.png" width="30%" alt="使用说明入口，可重开清单或查看普通用户和开发者教程">
+</p>
+<p align="center"><sub>首次打开　·　四步设置　·　使用说明</sub></p>
+
+- **新手引导**　未选过主题时默认使用星空。插画会给同步按钮留出空间。从「设置 → 使用说明」重开清单时，页面回到第一步。
+- **补传与实时同步**　如果两个任务都发往同一频道，新照片会等旧照片补完。发往其他已核验频道的照片可以继续发送。主页和历史页都能查看等待数量。
+- **两个转发方向**　一个机器人限流或令牌失效时，另一个已核验的方向可继续工作。主页的暂停按钮只控制第一方向。
+
+<details>
+<summary>查看 26.12.17 正式版的其他主题、设置与同步记录</summary>
+
 <p align="center">
   <img src="docs/images/screen-home.jpg" width="30%" alt="主页（蓝粉白主题）">
   <img src="docs/images/screen-home-starry.jpg" width="30%" alt="主页（星空主题）">
@@ -49,6 +68,8 @@
   <img src="docs/images/screen-home-dark.jpg" width="30%" alt="主页（深色主题）">
   <img src="docs/images/screen-records.jpg" width="30%" alt="同步记录">
 </p>
+
+</details>
 
 ## 亮点
 

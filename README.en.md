@@ -24,12 +24,32 @@
   <a href="README.md">简体中文</a>
 </p>
 
+## What's new on main
+
+These changes are in the source tree and are not included in the [26.12.17 APK](../../releases/tag/26.12.17).
+
+<p align="center">
+  <img src="docs/images/starry-welcome.png" width="30%" alt="Starry welcome screen with setup and skip options">
+  <img src="docs/images/starry-checklist.png" width="30%" alt="All four setup steps and the live sync button on a Redmi K80 Pro">
+  <img src="docs/images/starry-guides.png" width="30%" alt="Menu for reopening setup and reading the user or developer guide">
+</p>
+<p align="center"><sub>Welcome · Setup checklist · Guides (Chinese interface)</sub></p>
+
+- **Starry setup** is now the default unless you have chosen a theme. The illustration scales down to make room for the sync button. Reopening the checklist takes you back to the top.
+- **Backup order** depends on the destination. New photos wait for older files going to the same channel. Other verified channels can keep receiving files. Home and the backup page show how many are waiting.
+- **Separate routes** can keep working when another bot hits a rate limit or loses access. Pausing live sync on Home affects only the first route.
+
+<details>
+<summary>See the English interface in release 26.12.17</summary>
+
 <p align="center">
   <img src="docs/images/screen-en-welcome.jpg" width="23%" alt="Welcome screen">
   <img src="docs/images/screen-en-home.jpg" width="23%" alt="Home">
   <img src="docs/images/screen-en-settings.jpg" width="23%" alt="Settings">
   <img src="docs/images/screen-en-records.jpg" width="23%" alt="Records">
 </p>
+
+</details>
 
 ## Languages
 
