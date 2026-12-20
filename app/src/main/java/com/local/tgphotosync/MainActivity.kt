@@ -1771,6 +1771,8 @@ class MainActivity : AppCompatActivity(), PinEditor {
         setupSeenIncomplete = false
         goHome()
         applyHomeCards()
+        // 用户明确重开清单时从第一步显示，普通切页仍保留原滚动位置。
+        findViewById<ScrollView>(R.id.homeScreen).scrollTo(0, 0)
         refreshUi()
         toast(R.string.guide_setup_reopened)
     }

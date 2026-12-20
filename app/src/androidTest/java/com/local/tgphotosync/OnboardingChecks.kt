@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.Application
 import android.app.Instrumentation
 import android.content.Intent
+import android.graphics.Rect
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.KeyEvent
@@ -68,6 +69,21 @@ internal fun checkOnboarding(test: Instrumentation, result: Bundle) {
             shown(it, R.id.homeSetupChecklist) && !shown(it, R.id.homeBackgroundWarning) &&
             !shown(it, R.id.homeBackgroundAccessCard) && shown(it, R.id.mainBottomNav)
     }
+    fun awaitFirstScreenButton() = await("新手清单下的同步按钮完整可见") { activity ->
+        val hero = activity.findViewById<View>(R.id.homeHeroArt) ?: return@await true
+        val home = activity.findViewById<View>(R.id.homeScreen)
+        val button = activity.findViewById<View>(R.id.btnOverviewRealtime)
+        if (!hero.isLaidOut || home.scrollY != 0 || button.height == 0) return@await false
+        val frame = Rect()
+        val visible = Rect()
+        if (!home.getGlobalVisibleRect(frame)) return@await false
+        val buttonTop = IntArray(2)
+        button.getLocationOnScreen(buttonTop)
+        val remaining = frame.bottom - home.verticalFadingEdgeLength - buttonTop[1] - button.height
+        // 清单本身过高的小窗允许滚动；空间足够则必须同时看到插画与完整按钮。
+        if (remaining <= 0 && hero.height == 0) return@await true
+        hero.height > 0 && remaining >= 0 && button.getGlobalVisibleRect(visible) && visible.height() == button.height
+    }
 
     app.registerActivityLifecycleCallbacks(observer)
     try {
@@ -83,6 +99,7 @@ internal fun checkOnboarding(test: Instrumentation, result: Bundle) {
         }
         click(R.id.btnWelcomeStart)
         awaitChecklist()
+        awaitFirstScreenButton()
         check(Onboarding.state(app) == Onboarding.State.CHECKLIST) { "开始设置后状态应为清单" }
         onMain {
             val activity = checkNotNull(resumed.get())
@@ -110,6 +127,10 @@ internal fun checkOnboarding(test: Instrumentation, result: Bundle) {
                 (shown(it, R.id.homeBackgroundWarning) || shown(it, R.id.homeBackgroundAccessCard))
         }
         check(Onboarding.state(app) == Onboarding.State.SKIPPED) { "跳过后状态应为已跳过" }
+        onMain {
+            val home = checkNotNull(resumed.get()).findViewById<View>(R.id.homeScreen)
+            home.scrollTo(0, home.height / 2)
+        }
         click(R.id.navSettings)
         await("设置页") { it is MainActivity && shown(it, R.id.settingsScreen) }
         click(R.id.navHelp)
@@ -130,6 +151,7 @@ internal fun checkOnboarding(test: Instrumentation, result: Bundle) {
         result.putString("starry_first_run_guides", "PASS: first launch, guides, token example and developer manual")
         click(R.id.btnReopenSetup)
         awaitChecklist()
+        awaitFirstScreenButton()
         check(Onboarding.state(app) == Onboarding.State.CHECKLIST) { "重新打开后状态应为清单" }
         result.putString("onboarding_skip_reopen", "PASS: 清单一键跳过后主页恢复状态卡，可从「设置 → 使用说明 → 新手设置清单」重新打开")
 

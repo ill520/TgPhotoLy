@@ -2,6 +2,7 @@ package com.local.tgphotosync
 
 import android.app.Activity
 import android.content.res.ColorStateList
+import android.graphics.Rect
 import android.graphics.Typeface
 import android.text.SpannableString
 import android.text.Spanned
@@ -16,6 +17,7 @@ import android.widget.CheckBox
 import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import androidx.annotation.DrawableRes
 import androidx.core.content.ContextCompat
@@ -39,18 +41,38 @@ internal object StarryDecor {
 
     fun decorateHome(activity: Activity) {
         if (!isActive(activity)) return
-        activity.findViewById<View>(R.id.homeHeroArt)?.let { hero ->
-            // 约四分之一屏：不超过屏幕高度的 24%，最高 210dp，小屏手机上不把主按钮挤出首屏。
-            val screen = activity.resources.configuration.screenHeightDp * activity.resources.displayMetrics.density
-            hero.updateLayoutParams<ViewGroup.LayoutParams> {
-                height = minOf(activity.resources.getDimensionPixelSize(R.dimen.home_hero_height), (screen * 0.24f).toInt())
-            }
-            hero.isVisible = true
-        }
+        fitHomeHero(activity)
         decorateBackgroundStatus(activity)
         decorateSources(activity)
         decorateRouteCard(activity)
         decorateGuides(activity)
+    }
+
+    private fun fitHomeHero(activity: Activity) {
+        // 横屏双栏没有这张插画。
+        val hero = activity.findViewById<View>(R.id.homeHeroArt) ?: return
+        val home = activity.findViewById<ScrollView>(R.id.homeScreen)
+        val content = activity.findViewById<ViewGroup>(R.id.homeScrollContent)
+        val checklist = activity.findViewById<View>(R.id.homeSetupChecklist)
+        val button = activity.findViewById<View>(R.id.btnOverviewRealtime)
+        val screen = activity.resources.configuration.screenHeightDp * activity.resources.displayMetrics.density
+        val normal = minOf(activity.resources.getDimensionPixelSize(R.dimen.home_hero_height), (screen * 0.24f).toInt())
+        hero.updateLayoutParams<ViewGroup.LayoutParams> { height = normal }
+        hero.isVisible = true
+
+        val bounds = Rect()
+        home.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            // 用内容坐标排除滑动距离，保留按钮下方的渐隐区。极小窗口优先保留清单和按钮，仍可滚动。
+            val target = if (checklist.isVisible && home.height > 0 && button.height > 0) {
+                button.getDrawingRect(bounds)
+                content.offsetDescendantRectToMyCoords(button, bounds)
+                val available = home.height - home.paddingTop - home.paddingBottom - home.verticalFadingEdgeLength
+                (available - (bounds.bottom - hero.height)).coerceIn(0, normal)
+            } else normal
+            if (hero.layoutParams.height != target) {
+                hero.updateLayoutParams<ViewGroup.LayoutParams> { height = target }
+            }
+        }
     }
 
     /** 本次计数里的数字用青色加粗突出，其余文字保持原色。 */
