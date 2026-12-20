@@ -98,7 +98,7 @@ internal class TelegramSender(
     private val token: String,
     private val checkActive: () -> Unit,
     private val report: (String) -> Unit,
-    private val rate: TelegramRateGate = TelegramRateGate(context),
+    rate: TelegramRateGate = TelegramRateGate(context),
     private val connectionRetry: TelegramConnectionRetry = TelegramConnectionRetry({ it?.let(report) }),
     private val idleConnectionLimitMs: Long = IDLE_CONNECTION_LIMIT_MS,
     private val galleryInactivityMs: Long = 45_000L,
@@ -108,6 +108,7 @@ internal class TelegramSender(
     private val onGalleryAwaitingReceipt: () -> Unit = {}
 ) {
     @Volatile private var connection: HttpsURLConnection? = null
+    private val rate = rate.forToken(token)
     private val transport = TelegramRouteTransport(context)
     private val routes = TelegramRouteSettings(context)
 
@@ -332,7 +333,8 @@ internal class TelegramSender(
                 val watchdog = if (galleryRequest)
                     GalleryTransferTimeout(routed.connection, galleryInactivityMs, galleryTotalMs) else null
                 val result = watchdog.use { timeout ->
-                    val startGalleryBody = if (galleryRequest) fun(): Boolean {
+                    val startBody = fun(): Boolean {
+                        if (!galleryRequest) return rate.serverWaitRemainingMs() == 0L
                         if (routes.read() != routed.config) return false
                         if (method != "sendMessage") {
                             // 复读原件可能耗时。先检查授权、线路和时限，确认仍能写首块才登记次数。
@@ -346,11 +348,12 @@ internal class TelegramSender(
                                 throw MediaFailure("发送前核对相册原件超时，稍后重新读取。", code = "MEDIA-READ")
                             }
                         }
+                        if (rate.serverWaitRemainingMs() > 0L) return false
                         onRequestStart()
                         return true
-                    } else null
+                    }
                     deliver(routed.connection, chatId, method, length, documentBytes, expectedVideo, timeout,
-                        startGalleryBody, definitelyNotDelivered, onRetry, write)
+                        startBody, definitelyNotDelivered, onRetry, write)
                 }
                 when (result) {
                     Delivery.SENT -> {
@@ -397,7 +400,7 @@ internal class TelegramSender(
         documentBytes: Long?,
         expectedVideo: VideoIdentity?,
         timeout: GalleryTransferTimeout?,
-        startGalleryBody: (() -> Boolean)?,
+        startBody: () -> Boolean,
         definitelyNotDelivered: () -> Unit,
         onRetry: (UploadLogStage, UploadIssue) -> Unit,
         write: (OutputStream) -> Unit
@@ -409,7 +412,7 @@ internal class TelegramSender(
         val (code, receipt) = try {
             conn.outputStream.use {
                 timeout?.progressed()
-                val counted = AttemptCountingOutput(it, timeout, beforeBodyWrite, startGalleryBody)
+                val counted = AttemptCountingOutput(it, timeout, beforeBodyWrite, startBody)
                 body = counted
                 write(counted)
             }
@@ -421,8 +424,15 @@ internal class TelegramSender(
             val status = conn.responseCode
             receivedStatus = status.takeIf { it in 100..599 }
             timeout?.progressed()
-            val stream = if (status in 200..299) conn.inputStream else conn.errorStream
-            status to stream?.use { readDeliveryReceipt(it, timeout) }
+            var reply: DeliveryReceipt? = null
+            try {
+                val stream = if (status in 200..299) conn.inputStream else conn.errorStream
+                reply = stream?.use { readDeliveryReceipt(it, timeout) }
+                status to reply
+            } finally {
+                // 回执缺损仍需冷却，但只有明确的拒绝才能清除检查点并自动重发。
+                if (status == 429) rate.deferAll(clampRetryAfter(reply?.retryAfter))
+            }
         } catch (failure: MediaFailure) {
             // 本地文件异常发生在固定大小的 multipart 请求体完整写出之前。
             definitelyNotDelivered()
@@ -473,9 +483,9 @@ internal class TelegramSender(
             })
         if (apiCode == 429) {
             val retry = clampRetryAfter(receipt.retryAfter)
-            rate.deferAll(retry)
+            if (code != 429) rate.deferAll(retry)
             definitelyNotDelivered()
-            report("[TG-429] Telegram 限流（HTTP $code）。所有频道等待 $retry 秒后自动重试。")
+            report("[TG-429] Telegram 限流（HTTP $code）。此机器人等待 $retry 秒后自动重试。")
             onRetry(UploadLogStage.RESPONSE, UploadIssue.of("TG-429", code))
             return Delivery.RATE_LIMITED
         }
@@ -582,7 +592,7 @@ private class FirstGalleryWriteAborted(val failure: Exception? = null) : Excepti
 /** 统计已交给连接的请求体字节。先累加再写入，写入失败的那一段也计入，判定偏保守。 */
 private class AttemptCountingOutput(
     private val out: OutputStream, private val timeout: GalleryTransferTimeout?, private val beforeWrite: () -> Unit,
-    private val startGalleryBody: (() -> Boolean)?
+    private val startBody: () -> Boolean
 ) : OutputStream() {
     var attempted = 0L
         private set
@@ -590,8 +600,8 @@ private class AttemptCountingOutput(
     private fun recordAttempt(length: Int) {
         beforeWrite()
         timeout?.checkDeadline()
-        if (attempted == 0L && length > 0 && startGalleryBody != null) {
-            val ready = try { startGalleryBody.invoke() } catch (error: Exception) { throw FirstGalleryWriteAborted(error) }
+        if (attempted == 0L && length > 0) {
+            val ready = try { startBody() } catch (error: Exception) { throw FirstGalleryWriteAborted(error) }
             if (!ready) throw FirstGalleryWriteAborted()
         }
         attempted += length

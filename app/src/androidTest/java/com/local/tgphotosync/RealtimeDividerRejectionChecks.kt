@@ -217,9 +217,14 @@ internal fun checkRealtimeDividerRejected(test: Instrumentation, output: Bundle)
         }
 
         val main = test.startActivitySync(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        check(SyncService.snapshot.recheckTargets == 1)
+        SyncService.requestRescan()
+        test.waitForIdleSync()
         test.runOnMainSync {
             check(main.findViewById<View>(R.id.homeScreen).isShown)
             check(!main.findViewById<EditText>(R.id.etHomeRealtimeTarget).isShown)
+            val retry = main.findViewById<Button>(R.id.homeCheckTarget)
+            check(retry.isShown && retry.isEnabled)
         }
         test.runOnMainSync { check(main.findViewById<View>(R.id.navSettings).performClick()) }
         test.runOnMainSync {
@@ -230,13 +235,12 @@ internal fun checkRealtimeDividerRejected(test: Instrumentation, output: Bundle)
             check(address.isShown && address.text.toString() == target && verify.isShown && verify.isEnabled)
             main.finish()
         }
-        pause()
         postingFixed.set(true)
-        val verified = checkHomeRealtimeTarget(context, token, target)
-        check(verified is RealtimeTargetCheckResult.Verified && verified.target.chatId == targetId)
-        check(RealtimeSyncSettings.setTarget(context, target, token, verified.target.homeDisplayAddress()))
-        startOfflineService()
+        SyncService.recheckBlockedChannels()
+        SyncService.recheckBlockedChannels()
         await("原队列全部续传") { SyncService.snapshot.uploaded == names.size }
+        check(SyncService.snapshot.recheckTargets == 0 && !SyncService.snapshot.checkingTargets)
+        output.putString("channel_recheck", "PASS: verified permissions without sending a probe, original queue resumed")
         val recovered = listOf(denied, DividerTestRequest("sendMessage", target)) +
             names.map { DividerTestRequest("sendDocument", target, it) }
         check(requests.toList() == recovered)

@@ -10,7 +10,7 @@ import java.util.Locale
 /**
  * 同一接收方两次请求的最小间隔，依据 Telegram 机器人 FAQ：同一会话尽量每秒不超过 1 条；群组每分钟最多 20 条。
  * 正数 ID 是与个人的私聊，按 1.1 秒；负数 ID（群组、超级群、频道）及无法识别的目标按 3.05 秒。
- * 遇到 429 时仍由 deferAll 按服务器给出的秒数全局让路（最多 1 小时，见 clampRetryAfter）。
+ * 同一接收方跨机器人共用发送间隔。429 则暂停该机器人的全部请求，旧版未分身份的冷却仍全局生效。
  */
 internal fun telegramSendIntervalMs(target: String): Long =
     if ((target.trim().toLongOrNull() ?: 0L) > 0L) PRIVATE_CHAT_INTERVAL_MS else GROUP_CHAT_INTERVAL_MS
@@ -18,33 +18,38 @@ internal fun telegramSendIntervalMs(target: String): Long =
 internal const val PRIVATE_CHAT_INTERVAL_MS = 1_100L
 internal const val GROUP_CHAT_INTERVAL_MS = 3_050L
 
-/** 服务器要求的等待最多按 1 小时处理，避免异常的超长 retry_after 让发送长时间停住。 */
-internal const val MAX_SERVER_WAIT_SECONDS = 3_600
 /** 等待期间每隔 1 秒检查一次是否已暂停或停止。 */
 internal const val RATE_WAIT_SLICE_MS = 1_000L
 
-/** 统一换算 Telegram 的 retry_after：缺失按 15 秒，限制在 1 秒到 1 小时之间。 */
+/** 服务端给出的正整数秒数完整保留，缺失或无效时保守等 15 秒。 */
 internal fun clampRetryAfter(seconds: Int?, fallback: Int = 15): Int =
-    (seconds ?: fallback).coerceIn(1, MAX_SERVER_WAIT_SECONDS)
+    seconds?.takeIf { it > 0 } ?: fallback.coerceAtLeast(1)
 
-internal class TelegramRateGate(context: Context) {
-    private val state by lazy {
-        synchronized(sharedLock) {
-            sharedState ?: RateState(context.applicationContext).also { sharedState = it }
-        }
+internal class TelegramRateGate private constructor(
+    private val botKey: String,
+    private val shared: Lazy<RateState>
+) {
+    constructor(context: Context) : this(GLOBAL_KEY, sharedRateState(context.applicationContext))
+    constructor(context: Context, token: String) : this(keyForToken(token), sharedRateState(context.applicationContext))
+
+    private val state by shared
+
+    fun forToken(token: String): TelegramRateGate {
+        val key = keyForToken(token)
+        return if (botKey == key) this else TelegramRateGate(key, shared)
     }
 
     fun awaitAvailability(target: String, checkActive: () -> Unit) =
         awaitAvailability(state, "channel_" + hashTarget(target), checkActive)
 
     fun serverWaitRemainingMs(): Long = synchronized(state) {
-        (state.globalDeadline - SystemClock.elapsedRealtime()).coerceAtLeast(0)
+        (state.serverDeadline(botKey) - SystemClock.elapsedRealtime()).coerceAtLeast(0)
     }
 
     private fun awaitAvailability(gate: RateState, key: String, checkActive: () -> Unit) {
         while (true) {
             checkActive()
-            val delay = synchronized(gate) { gate.remaining(key) }
+            val delay = synchronized(gate) { gate.remaining(key, botKey) }
             if (delay <= 0L) return
             // 分段等待：暂停或停止后最多 1 秒内响应，不必睡满服务器要求的全部时间。
             Thread.sleep(delay.coerceAtMost(RATE_WAIT_SLICE_MS))
@@ -68,7 +73,7 @@ internal class TelegramRateGate(context: Context) {
             try {
                 synchronized(gate) {
                     checkActive()
-                    if (gate.remaining(key) <= 0L) {
+                    if (gate.remaining(key, botKey) <= 0L) {
                         gate.save(key, SystemClock.elapsedRealtime() + interval)
                         gate.channels[key] = SystemClock.elapsedRealtime() + interval
                         reserved = true
@@ -86,9 +91,9 @@ internal class TelegramRateGate(context: Context) {
         val gate = state
         synchronized(gate) {
             val until = SystemClock.elapsedRealtime() + clampRetryAfter(seconds).toLong() * 1000L
-            if (until > gate.globalDeadline) {
-                gate.globalDeadline = until
-                gate.save(GLOBAL_KEY, until)
+            if (until > gate.serverDeadline(botKey)) {
+                gate.cooldowns[botKey] = until
+                gate.save(botKey, until)
             }
         }
     }
@@ -98,13 +103,14 @@ internal class TelegramRateGate(context: Context) {
         private val boot = Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1)
         private val initializedAt = SystemClock.elapsedRealtime()
         val channels = HashMap<String, Long>()
-        var globalDeadline = restore(GLOBAL_KEY)
+        val cooldowns = hashMapOf(GLOBAL_KEY to restore(GLOBAL_KEY))
 
         init {
             if (prefs.contains("wall")) {
                 // 旧版使用一个截止时间同时维护限频与 429，因此接续时按全局冷却处理。
                 val legacy = restore("")
-                globalDeadline = maxOf(globalDeadline, legacy, initializedAt + MIN_INTERVAL_MS)
+                val globalDeadline = maxOf(cooldowns.getValue(GLOBAL_KEY), legacy, initializedAt + MIN_INTERVAL_MS)
+                cooldowns[GLOBAL_KEY] = globalDeadline
                 val edit = prefs.edit().remove("elapsed").remove("wall").remove("boot")
                 putDeadline(edit, GLOBAL_KEY, globalDeadline)
                 check(edit.commit()) { "无法接续 Telegram 请求限频" }
@@ -117,8 +123,11 @@ internal class TelegramRateGate(context: Context) {
             return maxOf(restore(key), initializedAt + MIN_INTERVAL_MS)
         }
 
-        fun remaining(key: String): Long =
-            maxOf(channels.getOrPut(key) { restoreChannel(key) }, globalDeadline) - SystemClock.elapsedRealtime()
+        fun serverDeadline(botKey: String): Long =
+            maxOf(cooldowns.getValue(GLOBAL_KEY), cooldowns.getOrPut(botKey) { restore(botKey) })
+
+        fun remaining(key: String, botKey: String): Long =
+            maxOf(channels.getOrPut(key) { restoreChannel(key) }, serverDeadline(botKey)) - SystemClock.elapsedRealtime()
 
         fun save(key: String, until: Long) {
             val edit = prefs.edit()
@@ -130,6 +139,7 @@ internal class TelegramRateGate(context: Context) {
             val remaining = (until - SystemClock.elapsedRealtime()).coerceAtLeast(0L)
             edit.putLong("${key}elapsed", until)
                 .putLong("${key}wall", System.currentTimeMillis() + remaining)
+                .putLong("${key}duration", remaining)
                 .putInt("${key}boot", boot)
         }
 
@@ -137,13 +147,13 @@ internal class TelegramRateGate(context: Context) {
             val wall = prefs.getLong("${key}wall", 0L)
             if (wall == 0L) return 0L
             val now = SystemClock.elapsedRealtime()
-            val restored = if (boot >= 0 && prefs.getInt("${key}boot", -2) == boot) {
-                prefs.getLong("${key}elapsed", 0L)
+            // 跨重启时若系统时间回拨，最多恢复当时剩余的等待。旧格式最多保存过一小时。
+            val duration = prefs.getLong("${key}duration", 3_600_000L).coerceIn(0L, Int.MAX_VALUE * 1_000L)
+            return if (boot >= 0 && prefs.getInt("${key}boot", -2) == boot) {
+                prefs.getLong("${key}elapsed", 0L).coerceIn(0L, now + duration)
             } else {
-                now + (wall - System.currentTimeMillis()).coerceAtLeast(0L)
+                now + (wall - System.currentTimeMillis()).coerceIn(0L, duration)
             }
-            // 系统时间被往回调或保存值异常时，恢复出的等待同样不超过 1 小时。
-            return restored.coerceAtMost(now + MAX_SERVER_WAIT_SECONDS * 1000L)
         }
     }
 
@@ -153,6 +163,18 @@ internal class TelegramRateGate(context: Context) {
         const val GLOBAL_KEY = "global_"
         val sharedLock = Any()
         var sharedState: RateState? = null
+
+        fun sharedRateState(context: Context) = lazy {
+            synchronized(sharedLock) {
+                sharedState ?: RateState(context).also { sharedState = it }
+            }
+        }
+
+        // 只使用规范化的机器人数字 ID。更换同一机器人的令牌不会重置冷却。
+        fun keyForToken(token: String): String {
+            val id = token.trim().substringBefore(':', "").toLongOrNull()?.takeIf { it > 0L } ?: return GLOBAL_KEY
+            return "bot_" + hashTarget(id.toString())
+        }
 
         fun hashTarget(target: String): String =
             MessageDigest.getInstance("SHA-256")

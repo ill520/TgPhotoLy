@@ -14,37 +14,55 @@ internal data class GalleryReviewRequest(
     val mediaId: String, val name: String, val revision: String, val recipient: String, val scope: LogMediaScope
 )
 
-internal data class GalleryReviewDestination(val target: String, val binding: String)
+internal data class GalleryReviewDestination(
+    val target: String, val binding: String, val slot: LiveRouteSlot? = null, val enabled: Boolean = true
+) {
+    fun matchesToken(token: String): Boolean =
+        binding == galleryRecipientBinding(token, target, slot) ||
+            (slot != null && binding == galleryRecipientBinding(token, target))
+}
 
 internal fun galleryDestination(
     context: Context, item: MediaItem, scope: LogMediaScope, requestedBinding: String? = null
-): GalleryReviewDestination? {
+): GalleryReviewDestination? =
+    galleryDestinations(context, item, scope, requestedBinding).singleOrNull()
+
+internal fun galleryDestinations(
+    context: Context, item: MediaItem, scope: LogMediaScope, requestedBinding: String? = null
+): List<GalleryReviewDestination> {
     val year = Instant.ofEpochSecond(item.modified).atZone(ZoneId.systemDefault()).year
     val rules = SyncRulesStore.load(context)
-    val config: SyncConfig
-    val targets: List<String>
-    try {
-        when (scope) {
-            LogMediaScope.HISTORY -> {
-                if (!rules.allows(year, item.image, item.screenshot)) return null
-                config = ForwardingRoutes.verifiedConfig(context)
-                targets = listOfNotNull(config.historyTarget(year))
+    if (scope == LogMediaScope.LEGACY ||
+        !rules.allows(year, item.image, scope == LogMediaScope.HISTORY && item.screenshot)) return emptyList()
+    if (scope == LogMediaScope.HISTORY) {
+        val config = try { ForwardingRoutes.verifiedConfig(context) }
+            catch (_: IllegalArgumentException) { return emptyList() }
+        val target = config.historyTarget(year)?.takeIf { it.toLongOrNull() != null } ?: return emptyList()
+        val destination = GalleryReviewDestination(target, galleryRecipientBinding(config.token, target))
+        return listOfNotNull(destination.takeIf { requestedBinding == null || requestedBinding == it.binding })
+    }
+
+    val firstRevision = ForwardingRoutes.credentialRevision(context, history = false)
+    val routes = LiveForwardRoutes.photoRoutes(context)
+    return routes.windowTargetsFor(item.origin, year).mapNotNull { (target, slot) ->
+        val token = when (slot) {
+            LiveRouteSlot.FIRST -> ForwardingRoutes.botToken(context).trim().takeIf {
+                it.isNotBlank() && firstRevision == ForwardingRoutes.credentialRevision(context, history = false)
             }
-            LogMediaScope.REALTIME -> {
-                if (!RealtimeSyncSettings.load(context).enabled || !rules.allows(year, item.image, screenshot = false)) return null
-                config = RealtimeSyncSettings.activeConfig(context)
-                targets = LiveForwardRoutes.photoRoutes(context).targetsFor(item.origin, year)
-            }
-            LogMediaScope.LEGACY -> return null
+            LiveRouteSlot.SECOND -> routes.tokenFor(slot)
+        } ?: return@mapNotNull null
+        val enabled = if (slot == LiveRouteSlot.FIRST) routes.firstEnabled else routes.secondEnabled
+        // 新补选绑定窗口，避免两边配置相同机器人和会话时跨窗口发送。
+        // 旧摘要仅按该窗口实际核验的令牌比对，多个匹配由 singleOrNull 拒绝。
+        val binding = requestedBinding ?: galleryRecipientBinding(token, target, slot)
+        GalleryReviewDestination(target, binding, slot, enabled).takeIf {
+            requestedBinding == null || it.matchesToken(token)
         }
-    } catch (_: IllegalArgumentException) { return null }
-    return targets.asSequence().filter { it.toLongOrNull() != null }
-        .map { GalleryReviewDestination(it, galleryRecipientBinding(config.token, it)) }
-        .firstOrNull { requestedBinding == null || it.binding == requestedBinding }
+    }
 }
 
-internal fun galleryRecipientBinding(token: String, target: String): String =
-    mediaIndexEpoch(token + "\n" + target)
+internal fun galleryRecipientBinding(token: String, target: String, slot: LiveRouteSlot? = null): String =
+    mediaIndexEpoch(token + "\n" + target + if (slot == null) "" else "\n" + slot.name)
 
 internal fun galleryRevisionDigest(item: MediaItem, access: GalleryAttachmentAccess): MessageDigest = MessageDigest.getInstance("SHA-256").apply {
     if (access.original) update("require-original\u0000".toByteArray(Charsets.US_ASCII))

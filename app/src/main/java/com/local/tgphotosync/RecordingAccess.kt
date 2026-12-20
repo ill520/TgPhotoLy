@@ -66,6 +66,12 @@ internal object RecordingAccess {
 
     @Volatile internal var source: Source = SystemSource
 
+    // 仅用于中止进程内的旧批次。关闭后即使立刻重新勾选，也必须重新扫描。
+    private var revision = 0L
+
+    @Synchronized
+    fun currentRevision(): Long = revision
+
     internal fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     fun folder(context: Context): Uri? = prefs(context).getString(KEY_FOLDER, null)?.let(Uri::parse)
@@ -121,6 +127,7 @@ internal object RecordingAccess {
     }
 
     /** 保存授权。返回 null 表示成功，否则返回给用户看的原因。 */
+    @Synchronized
     fun save(context: Context, tree: Uri): String? {
         (judge(tree) as? Choice.Rejected)?.let { return it.reason }
         try {
@@ -129,6 +136,7 @@ internal object RecordingAccess {
             return "系统没有给出长期读取权限，请重新选择文件夹，并在最后一步点「允许」。"
         }
         val old = folder(context)
+        revision++
         val edit = prefs(context).edit().putString(KEY_FOLDER, tree.toString())
         if (!prefs(context).contains(KEY_SINCE)) edit.putLong(KEY_SINCE, System.currentTimeMillis())
         if (!edit.commit()) return "保存失败，请重试。"
@@ -144,8 +152,12 @@ internal object RecordingAccess {
 
     fun enabled(context: Context, slot: LiveRouteSlot): Boolean = prefs(context).getBoolean(KEY_SLOT + slot.name, false)
 
-    fun setEnabled(context: Context, slot: LiveRouteSlot, enabled: Boolean): Boolean =
-        prefs(context).edit().putBoolean(KEY_SLOT + slot.name, enabled).commit().also { if (it) SyncService.requestRecordingScan() }
+    @Synchronized
+    fun setEnabled(context: Context, slot: LiveRouteSlot, enabled: Boolean): Boolean {
+        if (slot == LiveRouteSlot.FIRST && enabled != anyEnabled(context)) revision++
+        return prefs(context).edit().putBoolean(KEY_SLOT + slot.name, enabled).commit()
+            .also { if (it) SyncService.requestRecordingScan() }
+    }
 
     // 第二转发方向不转发录音：旧版本留下的窗口 2 录音勾选不再触发录音同步。
     fun anyEnabled(context: Context): Boolean = enabled(context, LiveRouteSlot.FIRST)

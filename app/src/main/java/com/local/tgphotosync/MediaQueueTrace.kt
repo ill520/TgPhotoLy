@@ -6,7 +6,7 @@ internal data class MediaQueueTrace(
     fun description(network: String?, elapsedMs: Long): String {
         val reason = when {
             mayWaitForConnection && network != null -> network
-            mayWaitForConnection && rateUntil > elapsedMs -> "全局请求限流，等待允许重试"
+            mayWaitForConnection && rateUntil > elapsedMs -> "此机器人请求限流，等待允许重试"
             else -> stage
         }
         return "${name.replace('\n', ' ').replace('\r', ' ')} · ${reason.lineSequence().joinToString(" ")}"
@@ -42,7 +42,7 @@ internal class MediaQueueTraceIndex(capacity: Int = 0) {
     private fun current(id: String, active: Map<String, MediaQueueTrace>, rateUntil: Long): MediaQueueTrace {
         val entry = ordered.getValue(id)
         val trace = active[id] ?: blockedTargets[entry.target]?.let { entry.initial.copy(stage = it) } ?: entry.initial
-        return trace.copy(rateUntil = rateUntil)
+        return if (rateUntil > trace.rateUntil) trace.copy(rateUntil = rateUntil) else trace
     }
 
     fun head(active: Map<String, MediaQueueTrace>, rateUntil: Long): MediaQueueTrace? =

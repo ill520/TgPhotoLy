@@ -55,6 +55,11 @@ internal fun checkRecordingSync(test: Instrumentation, output: Bundle) {
     val token = "123456789:OnlyForOfflineFixtureABCDEFGHIJKLMNOP"
     val target = "-1000123456791"
     check(ForwardingRoutes.saveBotToken(ctx, token, history = false))
+    val pastYear = java.time.Year.now().value - 1
+    val pastTarget = RealtimeTarget(target.toLong(), RealtimeTargetKind.CHANNEL, "往年录音", null)
+    check(ForwardingRoutes.saveBotToken(ctx, token, history = true))
+    check(ForwardingRoutes.save(ctx, ForwardingOptions(ForwardingMode.BY_YEAR,
+        mapOf(pastYear.toString() to pastTarget), null), token))
     check(RealtimeSyncSettings.setTarget(ctx, target, token))
     val previousSources = RealtimePhotoSources.load(ctx)
     val folder = File(ctx.cacheDir, "recording-fixture").apply { deleteRecursively(); mkdirs() }
@@ -89,6 +94,8 @@ internal fun checkRecordingSync(test: Instrumentation, output: Bundle) {
     val captions = ConcurrentHashMap<String, MutableList<String>>()
     val bodies = ConcurrentHashMap<String, ByteArray>()
     val loseFirstQqReceipt = AtomicBoolean(true)
+    val splitName = "past.aac"
+    val rescanned = AtomicBoolean(false)
     interceptRecordingReceipts { method, body ->
         check(method == "sendDocument") { "收到未预期的请求 $method" }
         val wire = body.toString(Charsets.ISO_8859_1)
@@ -105,6 +112,14 @@ internal fun checkRecordingSync(test: Instrumentation, output: Bundle) {
         // QQ 录音的第一次回执内容不完整，模拟回执丢失。
         if (name == qqName && loseFirstQqReceipt.getAndSet(false)) return@interceptRecordingReceipts "{\"ok\":true}"
         arrived.add(name)
+        if (name == "stop-first.aac") check(RecordingAccess.setEnabled(ctx, LiveRouteSlot.FIRST, false))
+        if (name == "$splitName.zip.001") {
+            // 模拟关闭后立即重新勾选，此时文件已移出原目录。旧批次不得继续发送缓存分卷。
+            check(RecordingAccess.setEnabled(ctx, LiveRouteSlot.FIRST, false))
+            files.removeAll { it.name == splitName }
+            check(RecordingAccess.setEnabled(ctx, LiveRouteSlot.FIRST, true))
+        }
+        if (name == "$splitName.zip.002") granted.set(false)
         JSONObject(TelegramReceiptFixtures.document(8600 + arrived.size, target.toLong())).apply {
             getJSONObject("result").getJSONObject("document")
                 .put("file_name", name).put("mime_type", "audio/mpeg").put("file_size", document.size)
@@ -124,9 +139,13 @@ internal fun checkRecordingSync(test: Instrumentation, output: Bundle) {
     }
 
     check(RealtimePhotoSources.save(ctx, setOf(PhotoOrigin.CAMERA)))
+    val previousSource = RecordingAccess.source
     RecordingAccess.source = object : RecordingAccess.Source {
         override fun granted(context: Context, tree: Uri) = granted.get()
-        override fun list(context: Context, tree: Uri) = synchronized(files) { files.toList() }
+        override fun list(context: Context, tree: Uri) = synchronized(files) {
+            if ("$splitName.zip.001" in arrived && files.none { it.name == splitName }) rescanned.set(true)
+            files.toList()
+        }
     }
     check(RecordingAccess.prefs(ctx).edit().putString("folder", tree.toString()).putLong("since", since).commit())
     RecordingRelay.stableMs = 600L
@@ -137,6 +156,9 @@ internal fun checkRecordingSync(test: Instrumentation, output: Bundle) {
         await("结束测试服务") { !SyncService.snapshot.running }
         RecordingRelay.stableMs = RecordingRelay.STABLE_MS
         RecordingRelay.testConnectionRetry = null
+        RecordingAccess.source = previousSource
+        SplitArchive.threshold = MAX_MEDIA_BYTES
+        SplitArchive.volumeBytes = SplitArchive.VOLUME_BYTES
         RecordingAccess.prefs(ctx).edit().clear().commit()
         RealtimePhotoSources.save(ctx, previousSources)
         folder.deleteRecursively()
@@ -216,6 +238,46 @@ internal fun checkRecordingSync(test: Instrumentation, output: Bundle) {
         granted.set(true)
         SyncService.requestRecordingScan()
         await("重新授权后继续发送") { lateName in arrived }
+        val now = System.currentTimeMillis() - 5_000
+        val first = synchronized(files) {
+            put("app_rec/", "stop-second.aac", ByteArray(601) { 7 }, now + 1)
+            put("app_rec/", "stop-first.aac", ByteArray(600) { 6 }, now)
+        }
+        SyncService.requestRecordingScan()
+        await("收到首份后关闭录音来源") { !RecordingAccess.anyEnabled(ctx) && RecordingRelay.trace == "未运行或未勾选" }
+        check("stop-second.aac" !in arrived) { "撤销后同批录音仍在发送" }
+        val key = telegramChannelKey(target)
+        SyncDbHelper(ctx).use { db ->
+            check(db.recordingDelivery(first.documentId, key)?.state == "sent") { "撤销时丢失已写完请求的有效回执" }
+        }
+
+        // 当前年没有目标，只有往年文件可以补传。分卷之间撤销勾选或授权都必须停止。
+        check(RealtimeSyncSettings.useHistory(ctx))
+        SplitArchive.threshold = 1_024L
+        SplitArchive.volumeBytes = 1_024L
+        val past = LocalDateTime.of(pastYear, 6, 1, 12, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        files.clear()
+        put("app_rec/", "no-target.aac", ByteArray(300), past - 366L * 86_400_000)
+        val split = put("app_rec/", splitName, ByteArray(2_200) { 8 }, past)
+        check(RecordingAccess.setEnabled(ctx, LiveRouteSlot.FIRST, true))
+        check(RealtimeSyncSettings.recordingTargets(ctx).isEmpty())
+        check(RealtimeSyncSettings.recordingTargets(ctx, pastYear) == listOf(target))
+        await("往年第一卷确认后重新扫描") { rescanned.get() }
+        check("$splitName.zip.002" !in arrived && "no-target.aac" !in arrived)
+        files.add(split)
+        SyncService.requestRecordingScan()
+        await("第二卷回执期间授权失效") { !granted.get() && RecordingRelay.status?.contains("授权已失效") == true }
+        check("$splitName.zip.003" !in arrived)
+        SyncDbHelper(ctx).use { db ->
+            check(db.recordingDelivery(split.documentId, key)?.state == "unconfirmed")
+            granted.set(true)
+            SyncService.requestRecordingScan()
+            await("重新授权后只续传最后一卷") { db.recordingDelivery(split.documentId, key)?.state == "sent" }
+        }
+        check(arrived.filter { it.startsWith("$splitName.zip.") } ==
+            listOf("$splitName.zip.001", "$splitName.zip.002", "$splitName.zip.003"))
+        check("历史补传" in captions.getValue("$splitName.zip.001").single())
+        output.putString("recording_consent_and_year", "PASS: 撤销阻断同批和后续分卷，保留已确认回执，按往年目标续传")
         output.putString("recording_access_lost", "PASS: 授权失效时暂停发送并提示重新授权，恢复授权后继续发送")
     }
 }

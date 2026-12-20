@@ -106,6 +106,19 @@ private fun checkHistoryWaitNoticeFlow(gallery: GalleryRoutingFixture, output: B
     check(requests.none { it.name == photo.name && it.chat == CHAT_A })
     check(requests.count { it == realtime(photo, CHAT_B) } == 1)
     output.putString("history_rejection_isolated", "PASS")
+    // 只在隔离测试中触发实际扫描器的错误回调，不添加生产故障注入开关。
+    val service = SyncService::class.java.getDeclaredField("activeService").apply { isAccessible = true }.get(null)
+    val feed = SyncService::class.java.getDeclaredField("liveFeed").apply { isAccessible = true }.get(service)
+    @Suppress("UNCHECKED_CAST")
+    val fatal = RealtimeGalleryFeed::class.java.getDeclaredField("fatal").apply { isAccessible = true }
+        .get(feed) as (Exception) -> Unit
+    fatal(IllegalStateException("offline-index"))
+    await("实时索引失败后历史仍运行") {
+        SyncService.snapshot.running && SyncService.snapshot.mode == SyncMode.HISTORY_ONLY
+    }
+    fatal(IllegalStateException("stale-index"))
+    check(SyncService.snapshot.running && SyncService.snapshot.mode == SyncMode.HISTORY_ONLY)
+    output.putString("live_index_failure_isolated", "PASS: obsolete callback ignored, history remained active")
 }
 
 internal fun checkSecondRoutePause(test: Instrumentation, output: Bundle) {
@@ -117,6 +130,7 @@ internal fun checkSecondRoutePause(test: Instrumentation, output: Bundle) {
  * 恢复后暂停期间保存的照片不补发给窗口 1；两边都关才结束会话；只开窗口 2 不会带起窗口 1。
  */
 private fun checkSecondRoutePauseFlow(gallery: GalleryRoutingFixture, output: Bundle) = with(gallery) {
+    check(RealtimeSyncSettings.pauseOffer(context, LiveRouteSlot.FIRST) == null)
     start(realtime = true)
     await("首次实时扫描") { SyncService.snapshot.scanComplete }
     check(SyncService.snapshot.mode == SyncMode.REALTIME_ONLY && requests.isEmpty())
@@ -137,6 +151,7 @@ private fun checkSecondRoutePauseFlow(gallery: GalleryRoutingFixture, output: Bu
 
     // 主页恢复：窗口 1 重新开始，但暂停期间保存的照片不补发给它。
     check(RealtimeSyncSettings.setEnabled(context, true))
+    check(RealtimeSyncSettings.catchUpWindow(context, LiveRouteSlot.FIRST) == null)
     check(SyncService.snapshot.realtimeStartedAtElapsedMs != null)
     val after = publish("pause-after", PhotoOrigin.CAMERA)
     await("恢复后两个方向都收到") { receiptsConfirmed(listOf(after)) }
@@ -145,18 +160,85 @@ private fun checkSecondRoutePauseFlow(gallery: GalleryRoutingFixture, output: Bu
     check(requests.none { it.name == onlyFirst.name })
     output.putString("second_route_survives_home_pause", "PASS")
 
-    // 两个方向都关：后台会话结束。
+    val first = LiveRouteSlot.FIRST
+    val second = LiveRouteSlot.SECOND
+    val offer = checkNotNull(RealtimeSyncSettings.pauseOffer(context, first))
+    check(RealtimeSyncSettings.setEnabled(context, false))
+    SyncService.pauseRealtime(context)
+    check(RealtimeSyncSettings.allowCatchUp(context, offer))
+    check(RealtimeSyncSettings.catchUpWindow(context, first) == null)
+    val shared = publish("opted-in-both", PhotoOrigin.CAMERA)
+    val exclusive = publish("opted-in-first-only", PhotoOrigin.DOWNLOAD)
+    await("补发未恢复时只发送给 B") { receiptsConfirmed(listOf(shared)) }
+    check(recipients(shared) == mapOf(CHAT_B to true) && recipients(exclusive).isEmpty())
+    // 相册入库时间精确到秒，恢复必须发生在两张照片入库后的下一秒或更晚。
+    val lastAdded = maxOf(addedAt(shared), addedAt(exclusive))
+    await("跨过入库秒") { System.currentTimeMillis() / 1000 > lastAdded }
+    check(RealtimeSyncSettings.setEnabled(context, true))
+    val window = checkNotNull(RealtimeSyncSettings.catchUpWindow(context, first))
+    check(window == (offer.start until RealtimeSyncSettings.windowOnSince(context, first)))
+    check(lastAdded in window && addedAt(during) !in window)
+    check(RealtimeSyncSettings.catchUpWindow(context, second) == null)
+    check(!RealtimeSyncSettings.allowCatchUp(context, offer))
+    await("仅对这次暂停中符合来源的文件补发 A") {
+        recipients(shared) == mapOf(CHAT_A to true, CHAT_B to true) &&
+            recipients(exclusive) == mapOf(CHAT_A to true)
+    }
+    check(requests.count { it == realtime(shared, CHAT_B) } == 1)
+    check(requests.none { it.name == onlyFirst.name || it == realtime(during, CHAT_A) })
+    output.putString("pause_catch_up_scoped", "PASS")
+
+    val changed = checkNotNull(RealtimeSyncSettings.pauseOffer(context, second))
     check(RealtimeSyncSettings.setSecondEnabled(context, false))
+    check(RealtimeSyncSettings.allowCatchUp(context, changed))
+    check(RealtimeSyncSettings.catchUpWindow(context, first) == null)
+    val stale = publish("stale-pause", PhotoOrigin.SCREENSHOT)
+    setSecondTarget(CHAT_C)
+    check(!RealtimeSyncSettings.allowCatchUp(context, changed))
+    val staleAdded = addedAt(stale)
+    await("跨过改目标前的入库秒") { System.currentTimeMillis() / 1000 > staleAdded }
+    check(RealtimeSyncSettings.setSecondEnabled(context, true))
+    check(RealtimeSyncSettings.catchUpWindow(context, second) == null)
+    val current = publish("after-switch", PhotoOrigin.SCREENSHOT)
+    await("新目标只收到恢复后的新照片") { recipients(current) == mapOf(CHAT_C to true) }
+    check(requests.none { it.name == stale.name })
+    setSecondTarget(CHAT_B)
+    val sources = LiveForwardRoutes.photoSources(context, second)
+    val sourceOffer = checkNotNull(RealtimeSyncSettings.pauseOffer(context, second))
+    check(RealtimeSyncSettings.setSecondEnabled(context, false))
+    check(RealtimeSyncSettings.allowCatchUp(context, sourceOffer))
+    check(LiveForwardRoutes.setPhotoSources(context, second, setOf(PhotoOrigin.CAMERA)))
+    check(LiveForwardRoutes.setPhotoSources(context, second, sources))
+    await("跨过暂停秒") { System.currentTimeMillis() / 1000 > sourceOffer.start }
+    check(RealtimeSyncSettings.setSecondEnabled(context, true))
+    check(RealtimeSyncSettings.catchUpWindow(context, second) == null)
+    output.putString("pause_catch_up_revoked", "PASS")
+
+    // 两个方向都关：后台会话结束。
+    val interrupted = checkNotNull(RealtimeSyncSettings.pauseOffer(context, second))
+    check(RealtimeSyncSettings.setSecondEnabled(context, false))
+    check(RealtimeSyncSettings.allowCatchUp(context, interrupted))
     check(RealtimeSyncSettings.setEnabled(context, false))
     SyncService.pauseRealtime(context)
     check(SyncService.awaitStoppedForRules(30_000))
     output.putString("second_route_session_ends_when_both_off", "PASS")
 
+    val picked = publish("picked-second", PhotoOrigin.CAMERA)
+    enqueueSecondReview(picked)
+
     // 只为窗口 2 启动：窗口 1 保持未开启，主页计时不出现，照片只发窗口 2。
     check(RealtimeSyncSettings.setSecondEnabled(context, true))
     start(realtime = true)
     await("仅窗口 2 的实时扫描") { SyncService.snapshot.running && SyncService.snapshot.scanComplete }
+    check(RealtimeSyncSettings.catchUpWindow(context, second) == null)
+    check(RealtimeSyncSettings.windowOnSince(context, second) >= interrupted.start)
     check(SyncService.snapshot.realtimeStartedAtElapsedMs == null)
+    await("用户补选必须由窗口 2 的机器人发往 B") {
+        requests.any { it == realtime(picked, CHAT_B) } &&
+            SyncDbHelper(context).use { it.galleryRequests().isEmpty() }
+    }
+    check(requests.filter { it.name == picked.name } == listOf(realtime(picked, CHAT_B)))
+    output.putString("review_second_delivery", "PASS: second bot, exact file and original target only")
     val alone = publish("second-alone", PhotoOrigin.CAMERA)
     await("仅窗口 2 收到") { receiptsConfirmed(listOf(alone)) }
     check(recipients(alone) == mapOf(CHAT_B to true))
@@ -257,6 +339,7 @@ private fun checkRealtimeFirst(gallery: GalleryRoutingFixture, output: Bundle) =
     await("重启后仍只用窗口 2 的已核验令牌发送") { receiptsConfirmed(listOf(afterRestart)) }
     check(recipients(afterRestart) == mapOf(CHAT_C to true))
     check(requests.count { it.name == stillAllowed.name } == 1)
+    checkSecondRouteRunningUi()
     output.putString("primary_rejection_isolated", "PASS")
 }
 
@@ -526,6 +609,42 @@ internal class GalleryRoutingFixture(private val test: Instrumentation, beforeDo
         check(actual == expected) { "各接收方发送顺序不符，预期 $expected，实际 $actual" }
     }
 
+    fun checkSecondRouteRunningUi() {
+        val host = test.startActivitySync(Intent(context, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity
+        val unlocked = AdvancedToolsGate.enabled
+        try {
+            if (!unlocked) {
+                test.runOnMainSync { AdvancedToolsGate.open(host) {} }
+                await("确认进入高级功能") {
+                    test.runOnMainSync {
+                        android.view.inspector.WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull { root ->
+                            root.findViewById<android.widget.Button>(android.R.id.button1)
+                                ?.takeIf { it.isShown && it.text == host.getString(R.string.dev_gate_confirm) }
+                        }?.performClick()
+                    }
+                    AdvancedToolsGate.enabled
+                }
+            }
+            val page = test.startActivitySync(SecondRouteActivity.intent(context)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as SecondRouteActivity
+            try {
+                test.runOnMainSync {
+                    check(page.findViewById<android.widget.TextView>(R.id.secondRouteState).text ==
+                        page.getString(R.string.second_route_state_running))
+                    check(page.findViewById<android.view.View>(R.id.btnSecondRouteRestart).visibility == android.view.View.GONE)
+                }
+            } finally {
+                test.runOnMainSync { page.finish() }
+            }
+        } finally {
+            test.runOnMainSync {
+                if (!unlocked) AdvancedToolsGate.lock()
+                host.finish()
+            }
+        }
+    }
+
     fun checkScheduleOnHome(expected: Int) {
         val activity = test.startActivitySync(Intent(context, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(MainActivity.EXTRA_OPEN_HOME, true)) as MainActivity
@@ -650,6 +769,8 @@ internal class GalleryRoutingFixture(private val test: Instrumentation, beforeDo
 
     fun savedAt(photo: Photo): Long = findPhotos().getValue(photo.name).modified
 
+    fun addedAt(photo: Photo): Long = checkNotNull(findPhotos().getValue(photo.name).added)
+
     fun checkEarlierPhotoBeforeWrite(previous: Photo, attempts: List<Pair<String, String>>) {
         val connected = CountDownLatch(1)
         val release = CountDownLatch(1)
@@ -731,6 +852,16 @@ internal class GalleryRoutingFixture(private val test: Instrumentation, beforeDo
         val boundary = checkNotNull(RealtimeMediaBoundary.loadOrCapture(context)).snapshot(context)
         check(older.all { boundary.classify(items.getValue(it.name)) == RealtimeMediaScope.HISTORY })
         check(newer.all { boundary.classify(items.getValue(it.name)) == RealtimeMediaScope.LIVE })
+    }
+
+    fun enqueueSecondReview(photo: Photo) {
+        val item = findPhotos().getValue(photo.name)
+        val scope = LogMediaScope.REALTIME
+        val route = galleryDestinations(context, item, scope).single { it.slot == LiveRouteSlot.SECOND }
+        check(!route.enabled && route.matchesToken(secondToken) && route.target == CHAT_B)
+        val revision = readGalleryRevision(context, item, CancellationSignal())
+        val request = GalleryReviewRequest(item.id, item.name, revision, route.binding, scope)
+        SyncDbHelper(context).use { check(it.queueGalleryReview(request, null)) }
     }
 
     fun recipients(photo: Photo): Map<String, Boolean> {

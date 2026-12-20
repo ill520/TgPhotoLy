@@ -1,5 +1,7 @@
 # TgPhotoLy 离线验收
 
+双方向回归使用离线预览包及合成数据。先跑 `live-forward-routes`、`recording-sync` 核对手动补选的机器人和撤回授权后的分卷边界。再跑 `second-route-pause` 验证默认跳过、单次授权补发、换目标失效。用 `history-wait-notice` 触发实际索引失败回调，核对历史任务保留。用 `realtime-divider-rejected` 验证普通重扫不会越过 403，权限复核后原队列按序恢复。`telegram-routes` 核对机器人之间的限流隔离及同一接收方间隔。
+
 ## GitHub 云端测试
 
 打开 Actions → Android verification，选择对应提交。每个系统各有 8 组任务，合计 47 个场景。分组清单在 `ci_avd.py`，本机单元测试会校验没有漏项或重复。每组使用独立的临时模拟器，外观检查单独运行。每组只安装一次预览包，逐项核对断网，清空预览数据并等待媒体库处理完系统通知后执行。普通断言失败后同组仍继续，任务保持失败。

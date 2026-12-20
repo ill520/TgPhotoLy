@@ -12,15 +12,14 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 /**
- * 安全加固离线检查（思路来自公开库 3 号修改请求）：Telegram 限流等待设上限；
+ * 安全加固离线检查：遵守 Telegram 返回的限流等待时间；
  * 令牌读取区分「读到 / 确实为空 / 暂时不可用」；含密钥的页面禁止截屏。
  */
 internal fun checkHardening(test: Instrumentation, output: Bundle) {
-    // ---- 限流等待：缺失按 15 秒，最少 1 秒，最多 1 小时 ----
-    check(clampRetryAfter(null) == 15 && clampRetryAfter(0) == 1 && clampRetryAfter(-5) == 1)
+    check(clampRetryAfter(null) == 15 && clampRetryAfter(0) == 15 && clampRetryAfter(-5) == 15)
     check(clampRetryAfter(30) == 30 && clampRetryAfter(3_600) == 3_600)
-    check(clampRetryAfter(86_400) == MAX_SERVER_WAIT_SECONDS && clampRetryAfter(Int.MAX_VALUE) == MAX_SERVER_WAIT_SECONDS)
-    output.putString("rate_wait_cap", "PASS: retry_after 缺失按 15 秒，限制在 1 秒到 1 小时之间")
+    check(clampRetryAfter(86_400) == 86_400 && clampRetryAfter(Int.MAX_VALUE) == Int.MAX_VALUE)
+    output.putString("rate_wait_cap", "PASS: retry_after 无效按 15 秒，合法值完整保留")
 
     // ---- 令牌读取的三种结果 ----
     val plain = BotTokenVault.OpenResult.Plain("123456:LegacyPlainFixture")

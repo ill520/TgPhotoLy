@@ -54,6 +54,22 @@ import java.time.ZoneId
 import java.util.concurrent.Executors
 import kotlin.math.abs
 
+internal fun AppCompatActivity.offerPauseCatchUp(offer: RealtimeSyncSettings.PauseOffer?) {
+    if (offer == null || isFinishing || isDestroyed) return
+    AlertDialog.Builder(this)
+        .setTitle(R.string.pause_catch_up_title)
+        .setMessage(R.string.pause_catch_up_message)
+        .setNegativeButton(R.string.pause_catch_up_allow) { _, _ ->
+            PinAccess.requestEdit(this) {
+                if (!RealtimeSyncSettings.allowCatchUp(this, offer)) {
+                    Toast.makeText(this, R.string.pause_catch_up_failed, Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+        .setPositiveButton(R.string.pause_catch_up_skip, null)
+        .show()
+}
+
 internal class SyncSettingsDraft : ViewModel() {
     var token: String? = null
     var historyToken: String? = null
@@ -1083,12 +1099,14 @@ class MainActivity : AppCompatActivity(), PinEditor {
             validateAndRequestPermissions(realtimeOnly = true)
             return
         }
+        val offer = RealtimeSyncSettings.pauseOffer(this, LiveRouteSlot.FIRST)
         if (!RealtimeSyncSettings.setEnabled(this, false)) {
             toast(R.string.realtime_switch_save_failed)
             return
         }
         SyncService.pauseRealtime(this)
         refreshUi()
+        offerPauseCatchUp(offer)
     }
 
     private fun validateAndRequestPermissions(realtimeOnly: Boolean = false) {
@@ -1437,6 +1455,7 @@ class MainActivity : AppCompatActivity(), PinEditor {
         }))
         btnStop.isVisible = historySession
         renderGallerySchedule(state, historySession)
+        renderTargetRecheck(state)
         // 运行时“暂停历史补传”已经会放行实时队列。仅在整个服务暂停后提供单独解除优先的入口。
         findViewById<View>(R.id.btnEndHistoryPriority).isVisible = currentPage == Page.OVERVIEW &&
             editable && SyncContinuity.unfinishedHistory(this) != null

@@ -73,6 +73,9 @@ internal class DeviceTelegramProbe(private val context: Context) : TelegramDiagn
 
     override fun read(method: DiagnosticMethod, token: String, arguments: JSONObject): JSONObject {
         ensureActive()
+        val rate = TelegramRateGate(context, token)
+        val remaining = rate.serverWaitRemainingMs()
+        if (remaining > 0) throw DiagnosticApiError(429, ((remaining + 999L) / 1000L).toInt())
         val body = arguments.toString().toByteArray(Charsets.UTF_8)
         val connection = transport.connect(token, method.apiName) {
             it.requestMethod = "POST"
@@ -102,7 +105,12 @@ internal class DeviceTelegramProbe(private val context: Context) : TelegramDiagn
             if (status !in 200..299 || payload?.opt("ok") == false) {
                 val code = payload?.optInt("error_code")?.takeIf { it in 400..599 }
                     ?: status.takeIf { it in 400..599 } ?: throw UnusableReply()
-                throw DiagnosticApiError(code, payload?.optJSONObject("parameters")?.optInt("retry_after") ?: 0)
+                if (status == 429 || code == 429) {
+                    val seconds = clampRetryAfter(payload?.optJSONObject("parameters")?.opt("retry_after") as? Int)
+                    rate.deferAll(seconds)
+                    throw DiagnosticApiError(429, seconds)
+                }
+                throw DiagnosticApiError(code, 0)
             }
             if (payload?.opt("ok") != true) throw UnusableReply()
             return payload.optJSONObject("result") ?: throw UnusableReply()

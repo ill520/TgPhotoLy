@@ -61,6 +61,7 @@ internal class RecordingRelay(
     private val wake = ArrayBlockingQueue<Unit>(1)
     private val seen = HashMap<String, Observation>()
     private val matched = HashSet<Pair<RecordingDocument, String>>()
+    private var accessRevision = -1L
     @Volatile private var stopped = false
     @Volatile private var sender: TelegramSender? = null
     private var senderToken: String? = null
@@ -83,8 +84,36 @@ internal class RecordingRelay(
         wake.offer(Unit)
     }
 
+    private fun checkRunning() {
+        if (stopped || Thread.currentThread().isInterrupted) throw InterruptedException()
+    }
+
     private fun checkActive() {
-        if (stopped || Thread.currentThread().isInterrupted || !realtimeActive()) throw InterruptedException()
+        checkRunning()
+        if (!realtimeActive() || accessRevision != RecordingAccess.currentRevision() ||
+            !RecordingAccess.anyEnabled(context)) throw InterruptedException()
+    }
+
+    private fun checkSource(file: RecordingDocument) {
+        checkActive()
+        val allowed = when {
+            file.uri.scheme == LockedRecordings.SCHEME ->
+                LockedRecordings.enabled(context) && LockedRecordings.state(context) == LockedRecordingState.READY
+            SharedRecordings.contentId(file) != null -> true // 已确认的应用内副本，另按接收方核对。
+            else -> RecordingAccess.state(context) == RecordingAccessState.READY
+        }
+        if (!allowed) {
+            wake()
+            throw InterruptedException()
+        }
+    }
+
+    // 限流或断网等待期间可能失去授权或更换目标。每次重试、每卷写首块前都重新核对。
+    private fun checkRequest(file: RecordingDocument, target: String) {
+        checkSource(file)
+        val year = Instant.ofEpochMilli(file.recordedAt).atZone(ZoneId.systemDefault()).year
+        if (senderToken != ForwardingRoutes.botToken(context) ||
+            target !in RealtimeSyncSettings.recordingTargets(context, year)) throw InterruptedException()
     }
 
     private fun loop() {
@@ -121,6 +150,12 @@ internal class RecordingRelay(
     /** 检查一轮，返回下一轮前的等待时间。 */
     private fun pass(db: SyncDbHelper): Long {
         trace = "开始检查"
+        val revision = RecordingAccess.currentRevision()
+        if (revision != accessRevision) {
+            accessRevision = revision
+            seen.clear()
+            matched.clear()
+        }
         if (!realtimeActive() || !RecordingAccess.anyEnabled(context)) {
             trace = "未运行或未勾选"
             status = null
@@ -137,10 +172,6 @@ internal class RecordingRelay(
             return byYear.getOrPut(year) { RealtimeSyncSettings.recordingTargets(context, year) }
         }
         val shared = SharedRecordings.files(context)
-        if (targets.isEmpty() && shared.none { targetsOf(it).isNotEmpty() }) {
-            status = "勾选了录音的接收窗口还没有确认接收方"
-            return IDLE_DELAY_MS
-        }
         val token = try {
             ForwardingRoutes.usableToken(context, ForwardingRoutes.botToken(context))
         } catch (_: IllegalArgumentException) {
@@ -163,6 +194,13 @@ internal class RecordingRelay(
             }
         }
         all.retainAll { it.size > 0 }
+        checkActive()
+        // 只配置了往年目标时，也要检查已授权文件夹和录音机里的往年文件。
+        if (targets.isEmpty() && (shared.asSequence() + all.asSequence()).none { targetsOf(it).isNotEmpty() }) {
+            status = problem ?: "勾选了录音的接收窗口还没有确认接收方"
+            backlog = 0
+            return IDLE_DELAY_MS
+        }
         if (matched.isNotEmpty()) {
             val current = all.toHashSet()
             matched.retainAll { it.first in current }
@@ -175,7 +213,9 @@ internal class RecordingRelay(
         var waiting = false
         // 令牌更换后重新建立发送连接。
         val transport = sender?.takeIf { senderToken == token }
-            ?: TelegramSender(context, token, ::checkActive, report = {}, connectionRetry = testConnectionRetry ?: connectionRetry())
+            ?: TelegramSender(context, token, ::checkActive, report = {}, connectionRetry = testConnectionRetry ?: connectionRetry(),
+                // 撤销同意后不再写新数据。请求体已写完时仍读取真实回执，避免恢复后重复发送。
+                beforeBodyWrite = ::checkActive, checkReceiptActive = ::checkRunning)
                 .also { sender = it; senderToken = token }
         status = null
         trace = "文件 ${files.size} 个，分享 ${shared.size} 个，接收方 ${targets.size} 个"
@@ -246,6 +286,7 @@ internal class RecordingRelay(
         val key = telegramChannelKey(target)
         // 分享编号含内容指纹。录音机仍沿用旧编号以保留已有断点和发送记录。
         if (!pending(db, file, key)) return
+        checkSource(file)
         val recorder = file.uri.scheme == LockedRecordings.SCHEME
         if (recorder && !SplitArchive.tooLarge(file.size) && db.hasSharedCandidate(file, key)) {
             val sharedId = try {
@@ -262,6 +303,7 @@ internal class RecordingRelay(
                 return
             }
         }
+        checkActive()
         val attempt = db.beginRecordingDelivery(file, key)
         if (SplitArchive.tooLarge(file.size)) {
             db.finishRecordingDelivery(file.documentId, key, "skipped", "文件超过分卷自动发送的 3.5 GiB 上限。", refundAttempt = true)
@@ -277,7 +319,8 @@ internal class RecordingRelay(
                 sendVolumes(transport, file, target, key, time, source, attempt > 1, digest) { notDelivered = it }
             } else {
                 transport.sendDocument(target, file.name, caption, file.size,
-                    definitelyNotDelivered = { notDelivered = true }, galleryOriginal = true) {
+                    definitelyNotDelivered = { notDelivered = true }, onRequestStart = { notDelivered = false },
+                    galleryOriginal = true, beforeGalleryAttempt = { checkRequest(file, target) }) {
                     // 网络重试会重新打开输入流，丢弃未完成那次的部分摘要。
                     digest?.reset()
                     if (digest == null) open(file) else DigestInputStream(open(file), digest)
@@ -294,8 +337,12 @@ internal class RecordingRelay(
         } catch (unknown: DeliveryUnconfirmed) {
             db.finishRecordingDelivery(file.documentId, key, "unconfirmed", unknown.diagnostic)
         } catch (interrupted: InterruptedException) {
-            db.finishRecordingDelivery(file.documentId, key, "unconfirmed", "发送被中断", refundAttempt = notDelivered)
+            // 已写完但回执不明由 TelegramSender 转为 DeliveryUnconfirmed；卷间暂停不消耗补发次数。
+            db.finishRecordingDelivery(file.documentId, key, "unconfirmed", "发送被中断", refundAttempt = true)
             throw interrupted
+        } catch (revoked: SecurityException) {
+            db.finishRecordingDelivery(file.documentId, key, "unconfirmed", "录音读取权限已失效", refundAttempt = true)
+            throw revoked
         } catch (error: IOException) {
             db.finishRecordingDelivery(file.documentId, key, "unconfirmed", "[NET-IO] ${error.javaClass.simpleName}",
                 refundAttempt = notDelivered)
@@ -304,6 +351,7 @@ internal class RecordingRelay(
     }
 
     private fun open(file: RecordingDocument): InputStream = try {
+        checkSource(file)
         if (file.uri.scheme == LockedRecordings.SCHEME) LockedRecordings.open(context, file.uri)
         else context.contentResolver.openInputStream(file.uri) ?: throw IOException()
     } catch (_: IOException) {
@@ -340,6 +388,7 @@ internal class RecordingRelay(
         open(file).use { input ->
             val writer = SplitArchiveWriter(layout, input, ::checkActive)
             for (index in 1..layout.count) {
+                checkSource(file)
                 if (index <= confirmed) {
                     writer.write(index, Discard)
                     continue
@@ -354,10 +403,10 @@ internal class RecordingRelay(
                         throw MediaFailure("无法暂存分卷，请检查手机剩余空间。", code = "MEDIA-STAGE")
                     }
                     trace = "正在发送录音分卷 $index/${layout.count}"
-                    notDelivered(false)
                     val caption = formatMediaCaption(time, source = source, resend = resend, volume = SplitVolume(index, layout.count))
                     transport.sendDocument(target, layout.volumeName(index), caption, staged.length(),
-                        definitelyNotDelivered = { notDelivered(true) }, galleryOriginal = true) {
+                        definitelyNotDelivered = { notDelivered(true) }, onRequestStart = { notDelivered(false) },
+                        galleryOriginal = true, beforeGalleryAttempt = { checkRequest(file, target) }) {
                         try { staged.inputStream() } catch (_: IOException) {
                             throw MediaFailure("无法打开分卷暂存文件，请检查存储空间后重试。", code = "MEDIA-STAGE")
                         }

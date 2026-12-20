@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pause_catch_up_title">Forwarding paused for this destination</string>
+    <string name="pause_catch_up_message">When you resume, send photos and videos added during this pause? Only selected sources will be sent to the original destination. Changing destinations, switches or sources cancels this choice. Closing this prompt skips these files.</string>
+    <string name="pause_catch_up_allow">Send on resume</string>
+    <string name="pause_catch_up_skip">Skip</string>
+    <string name="pause_catch_up_failed">Could not save your choice. Files added during this pause will be skipped. Check your settings and available storage.</string>
+</resources>

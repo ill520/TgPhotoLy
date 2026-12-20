@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pause_catch_up_title">已暂停此方向</string>
+    <string name="pause_catch_up_message">恢复时，要补发这次暂停期间新增的照片和视频吗？只补发已选来源中的内容，发往原接收方。更改方向、开关或来源后，补发选择会失效。关闭此提示默认不补发。</string>
+    <string name="pause_catch_up_allow">恢复时补发</string>
+    <string name="pause_catch_up_skip">不补发</string>
+    <string name="pause_catch_up_failed">没能保存补发选择，此方向仍按默认设置跳过暂停期间的内容。请检查设置或剩余空间。</string>
+</resources>

@@ -1,0 +1,4 @@
+<resources>
+    <string name="check_rejected_targets">Check posting permissions again (%1$d)</string>
+    <string name="checking_rejected_targets">Checking posting permissions…</string>
+</resources>

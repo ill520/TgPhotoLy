@@ -41,7 +41,6 @@ private val numericIdPattern = Regex("-?[1-9][0-9]{0,15}")
 private val unsafeLabelCharacters = Regex("[\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]+")
 private val checkRunning = AtomicBoolean()
 private var nextRequestAt = 0L
-private var cooldownUntil = 0L
 
 private enum class UsernameLookup { PUBLIC, PRIVATE, AUTOMATIC }
 
@@ -118,7 +117,7 @@ private fun checkTarget(
     }
     return try {
         RealtimeTargetCheckResult.Verified(
-            RealtimeTargetChecker(TelegramRouteTransport(context), credential, cancelled, TelegramRateGate(context))
+            RealtimeTargetChecker(TelegramRouteTransport(context), credential, cancelled, TelegramRateGate(context, credential))
                 .verify(numeric, username, lookup)
         )
     } catch (failure: TargetCheckFailure) {
@@ -136,7 +135,7 @@ private class RealtimeTargetChecker(
     private val transport: TelegramRouteTransport,
     private val token: String,
     private val cancelled: () -> Boolean,
-    // 与同步服务共用 Telegram 的全局 429 冷却，避免核验和上传各自撞限流。
+    // 与同一机器人的同步请求共用 429 冷却。
     private val rate: TelegramRateGate
 ) {
     private val deadline = SystemClock.elapsedRealtime() + CHECK_DURATION_MS
@@ -257,12 +256,18 @@ private class RealtimeTargetChecker(
                 it.setFixedLengthStreamingMode(body.size)
             }.connection
             activeConnection = connection
+            awaitRequestWindow()
             nextRequestAt = SystemClock.elapsedRealtime() + CHECK_INTERVAL_MS
             connection.outputStream.use { it.write(body) }
             checkActive()
             val status = connection.responseCode
-            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-            val response = stream?.use { readTelegramResponse(it, status, ::checkActive) }
+            var response: JSONObject? = null
+            try {
+                val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+                response = stream?.use { readTelegramResponse(it, status, ::checkActive) }
+            } finally {
+                if (status == 429) rate.deferAll(retryDelay(response))
+            }
             checkActive()
             if (status in 200..299 && response?.opt("ok") == true) {
                 return response.opt("result") ?: fail(INCOMPLETE_TARGET)
@@ -276,15 +281,17 @@ private class RealtimeTargetChecker(
         }
     }
 
+    private fun retryDelay(response: JSONObject?): Int =
+        clampRetryAfter(response?.optJSONObject("parameters")?.opt("retry_after") as? Int)
+
     private fun rejectResponse(method: String, status: Int, response: JSONObject?): Nothing {
         val reportedCode = response?.takeIf { it.opt("ok") == false && !it.has("result") }
             ?.let { it.opt("error_code") as? Int }?.takeIf { it in 400..599 }
         val code = if (status in 200..299) reportedCode ?: status else status
         val http = if (status in 100..599) "（HTTP $status）" else ""
         if (code == 429) {
-            val seconds = clampRetryAfter(response?.optJSONObject("parameters")?.optInt("retry_after", 15))
-            cooldownUntil = SystemClock.elapsedRealtime() + seconds * 1_000L
-            rate.deferAll(seconds)
+            val seconds = retryDelay(response)
+            if (status != 429) rate.deferAll(seconds)
             fail("[TG-429] Telegram 检查请求限流$http，请至少等 $seconds 秒后重试。")
         }
         val reason = when {
@@ -313,7 +320,7 @@ private class RealtimeTargetChecker(
         while (true) {
             checkActive()
             val now = SystemClock.elapsedRealtime()
-            val limited = maxOf(cooldownUntil - now, rate.serverWaitRemainingMs())
+            val limited = rate.serverWaitRemainingMs()
             if (limited > 0L) fail("[TG-429] Telegram 检查请求仍在限流，请等待 ${(limited + 999) / 1_000} 秒。")
             val wait = nextRequestAt - now
             if (wait <= 0L) return

@@ -42,4 +42,11 @@
         android:textSize="@dimen/ui_body_text" />
 
     <include android:id="@+id/homeGallerySchedule" layout="@layout/gallery_schedule_status" />
+    <Button
+        android:id="@+id/homeCheckTarget"
+        style="@style/Widget.TgPhotoLy.Secondary"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="48dp"
+        android:visibility="gone" />
 </LinearLayout>

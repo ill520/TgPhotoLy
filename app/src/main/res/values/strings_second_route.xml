@@ -19,12 +19,11 @@
     <string name="second_route_token_save_failed">Can\'t save the token. Unlock the phone or check free space and try again.</string>
 
     <string name="second_route_switch">Turn on second destination</string>
-    <string name="second_route_switch_help">Controls the second destination separately without affecting live sync on Home. It keeps forwarding while Home is paused, and only forwards photos and videos saved after you turn it on. Tapping \"Pause\" in the notification stops all forwarding.</string>
+    <string name="second_route_switch_help">This destination keeps forwarding while Home is paused. If both are running when you turn this one off, you can choose to send files added during this pause when you resume. By default, they are skipped. Tapping \"Pause\" in the notification stops all forwarding.</string>
     <string name="second_route_state_off">Off.</string>
     <string name="second_route_state_need_token">Not active yet: finish step 1 and save the separate bot token.</string>
     <string name="second_route_state_need_sources">Not active yet: tick the content to forward in step 2.</string>
     <string name="second_route_state_need_target">Not active yet: enter the receiving channel in step 2 and tap \"Confirm\" to verify.</string>
-    <string name="second_route_state_need_main_token">Not active yet: the second destination runs on the main forwarding service, so save the main bot token under \"Settings → Bot token\" first.</string>
     <string name="second_route_state_running">Forwarding. The notification shows the sync status; see \"Records\" for results.</string>
     <string name="second_route_state_stopped">Background sync stopped (for example, you tapped Pause in the notification). Tap the button below to start again.</string>
     <string name="second_route_restart">Restart forwarding</string>

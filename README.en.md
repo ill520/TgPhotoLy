@@ -124,7 +124,9 @@ Generation and import work offline. Only import your own codes. If a code leaks,
 <details>
 <summary><b>Advanced features</b> (under <b>Settings → Advanced features</b>, confirm before entering)</summary>
 
-- **Second destination**: a second bot and channel as another backup destination for photos and videos, with its own switch and sources. It doesn't send recordings and only sends files saved after it's turned on. Pausing Home doesn't stop it. The main bot token must be saved too.
+- **Second destination** uses its own bot, switch and photo or video sources. It does not send recordings. Pausing Home only affects the first route. With both routes running, a separate pause skips new files by default. Opt in to catch up on that pause when resuming the same route. Changing the destination or sources invalidates that choice.
+- **Manual selection** binds the file to one verified route and recipient. Paused routes wait until enabled. Preview again if the bot or recipient changes or the old selection is ambiguous.
+- **Posting permissions** can be rechecked after a 403 from a verified channel or group. While sync is active, periodic checks query permissions without sending test files. Private chats and invalid credentials require manual attention. Each bot observes its own cooldown. Bots sending to the same chat share its minimum sending interval.
 - **Enhanced connection (testing)**: uses Telegram's official TDLib, signed in as your bot, over MTProxy or the route set on the **Telegram network** page. You register your own app ID and key at my.telegram.org; they're stored encrypted on the phone only. Currently provides settings and a connection test; sending media through it is in development.
 - **Large file sending**: to open big files directly in Telegram without extracting, hand them to the signed-in official Telegram app and send them manually.
 - **Permissions and troubleshooting**: check the permissions background syncing needs; under **Telegram network → Troubleshooting**, check the network, token and destination step by step.

@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.SharedPreferences
 import android.os.Bundle
+import android.os.SystemClock
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FilterInputStream
@@ -606,7 +607,13 @@ internal fun checkTelegramRoutes(context: Context, output: Bundle) {
             check(telegramSendIntervalMs(group) == GROUP_CHAT_INTERVAL_MS) { "非私聊目标应按群组间隔：$group" }
         }
         setReceipt(429, TelegramReceiptFixtures.rateLimited)
-        val cooldown = TelegramRateGate(isolated)
+        val cooldown = TelegramRateGate(isolated, token)
+        val otherToken = "2:" + UUID.randomUUID()
+        val independent = cooldown.forToken(otherToken)
+        val firstTurn = SystemClock.elapsedRealtime()
+        cooldown.awaitTurn("811229") {}
+        independent.awaitTurn("811229") {}
+        check(SystemClock.elapsedRealtime() - firstTurn >= PRIVATE_CHAT_INTERVAL_MS)
         val notices = mutableListOf<String>()
         val limited = TelegramSender(isolated, token,
             { if (notices.isNotEmpty()) throw InterruptedException("暂停离线限流用例") }, { notices.add(it) }, cooldown)
@@ -617,6 +624,38 @@ internal fun checkTelegramRoutes(context: Context, output: Bundle) {
         check(stopped is InterruptedException && writes.size == 1 && armed == 1 && cleared == 1)
         check(notices.single().contains("等待 32 秒") && cooldown.serverWaitRemainingMs() in 1L..32_000L)
         output.putString("bot_api_rejection_receipts", "PASS")
+
+        // 同一个机器人的目标核验和发送共用冷却。另一身份可核验，收到的长等待也只影响它自己。
+        check(independent.serverWaitRemainingMs() == 0L)
+        val sameBot = TelegramRateGate(isolated, "1:" + UUID.randomUUID())
+        check(sameBot.serverWaitRemainingMs() in 1L..32_000L)
+        setReceipt(429, """{"ok":false,"error_code":429,"parameters":{"retry_after":86400}}""")
+        val blocked = checkHomeRealtimeTarget(isolated, token, group)
+        check(blocked is RealtimeTargetCheckResult.Rejected && "TG-429" in blocked.reason && attempts.isEmpty())
+        val checked = checkHomeRealtimeTarget(isolated, otherToken, group)
+        check(checked is RealtimeTargetCheckResult.Rejected && "86400" in checked.reason && writes.size == 1)
+        independent.deferAll(1)
+        check(independent.serverWaitRemainingMs() in 86_390_000L..86_400_000L)
+        check(cooldown.serverWaitRemainingMs() in 1L..32_000L)
+        val saved = isolated.getSharedPreferences("tg_sync_rate", Context.MODE_PRIVATE).all
+        check(saved.keys.count { it.startsWith("bot_") && it.endsWith("_wall") } == 2)
+        check(saved.values.all { it is Number } && saved.keys.none { token in it || otherToken in it })
+        val legacy = TelegramRateGate(isolated)
+        val third = legacy.forToken("3:" + UUID.randomUUID())
+        check(third.serverWaitRemainingMs() == 0L)
+        val fourthToken = "4:" + UUID.randomUUID()
+        setReceipt(429, "{")
+        val unknown = runCatching {
+            TelegramSender(isolated, fourthToken, {}, {}).sendDocument("-11430", "test.jpg", "", 3L,
+                beforeTransmit = { armed++ }, definitelyNotDelivered = { cleared++ }) { byteArrayOf(1, 2, 3).inputStream() }
+        }.exceptionOrNull()
+        check(unknown is DeliveryUnconfirmed && writes.size == 1 && armed == 1 && cleared == 0)
+        check(legacy.forToken(fourthToken).serverWaitRemainingMs() in 1L..15_000L)
+        legacy.deferAll(2)
+        check(third.serverWaitRemainingMs() in 1L..2_000L)
+        third.deferAll(Int.MAX_VALUE)
+        check(third.serverWaitRemainingMs() in (Int.MAX_VALUE * 1_000L - 10_000L)..(Int.MAX_VALUE * 1_000L))
+        output.putString("bot_cooldown_isolation", "PASS: per-bot upload and target checks, shared chat interval, legacy wait and full retry_after")
     } finally {
         namespaces.forEach(context::deleteSharedPreferences)
     }

@@ -1,0 +1,11 @@
+<resources>
+    <string name="gallery_review_choose">选择一个机器人和接收目标</string>
+    <string name="gallery_review_first">主机器人 → %1$s</string>
+    <string name="gallery_review_second">第二机器人 → %1$s</string>
+    <string name="gallery_review_history">历史机器人 → %1$s</string>
+    <string name="gallery_review_paused">未开启 · %1$s</string>
+    <string name="gallery_review_summary">保存时间 %1$s\n%2$s\n%3$s</string>
+    <string name="gallery_review_start">仅将此文件加入队列，手动开始对应同步后发送。</string>
+    <string name="gallery_review_enable">仅将此文件加入队列。开启所选转发方向并开始同步后才会发送。</string>
+    <string name="gallery_review_queued_paused">已加入队列。请开启所选转发方向并开始同步，才能发送此文件。</string>
+</resources>

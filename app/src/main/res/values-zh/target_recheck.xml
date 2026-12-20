@@ -1,0 +1,4 @@
+<resources>
+    <string name="check_rejected_targets">重新检查发帖权限（%1$d 个目标）</string>
+    <string name="checking_rejected_targets">正在检查发帖权限…</string>
+</resources>

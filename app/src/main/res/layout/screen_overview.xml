@@ -335,6 +335,13 @@
         </com.local.tgphotosync.FrostedGlassLayout>
 
         <include android:id="@+id/historyGallerySchedule" layout="@layout/gallery_schedule_status" />
+        <Button
+            android:id="@+id/historyCheckTarget"
+            style="@style/Widget.TgPhotoLy.Secondary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:visibility="gone" />
 
         <Button
             android:id="@+id/btnStart"

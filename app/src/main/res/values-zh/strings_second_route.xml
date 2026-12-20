@@ -18,12 +18,11 @@
     <string name="second_route_token_replace_hint">已保存。如需更换，在这里粘贴新令牌</string>
     <string name="second_route_token_save_failed">无法保存令牌，请解锁手机或检查剩余空间后重试。</string>
     <string name="second_route_switch">开启第二转发方向</string>
-    <string name="second_route_switch_help">单独控制第二方向是否转发，不影响主页的实时同步。主页暂停时这里照常转发；只转发打开开关之后新保存的照片和视频。在通知栏点「暂停」会停下全部转发。</string>
+    <string name="second_route_switch_help">主页暂停时，第二方向照常转发。如果两个方向都在运行，关闭此开关时可以选择恢复后是否补发这次暂停期间新增的照片和视频，默认不补发。在通知栏点「暂停」会停下全部转发。</string>
     <string name="second_route_state_off">已关闭。</string>
     <string name="second_route_state_need_token">还没生效：请先完成第 1 步，保存独立机器人令牌。</string>
     <string name="second_route_state_need_sources">还没生效：请在第 2 步勾选要转发的内容。</string>
     <string name="second_route_state_need_target">还没生效：请在第 2 步填写接收频道并点「确认」核验。</string>
-    <string name="second_route_state_need_main_token">还没生效：第二转发方向借用主转发的后台服务运行，请先在「设置 → 机器人令牌」保存主机器人令牌。</string>
     <string name="second_route_state_running">正在转发。通知栏会显示同步状态，发送结果见「记录」页。</string>
     <string name="second_route_state_stopped">后台同步已停止（例如在通知栏点了暂停）。点下面按钮重新开始。</string>
     <string name="second_route_restart">重新开始转发</string>

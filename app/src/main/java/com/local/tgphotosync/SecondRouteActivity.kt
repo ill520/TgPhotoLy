@@ -154,9 +154,6 @@ internal class SecondRouteActivity : AppCompatActivity(), PinEditor {
             LiveForwardRoutes.photoSources(this, LiveRouteSlot.SECOND).isEmpty() ->
                 R.string.second_route_state_need_sources to FieldFeedback.ERROR
             !active -> R.string.second_route_state_need_target to FieldFeedback.ERROR
-            // 后台会话以主机器人令牌为载体运行，主令牌缺失或失效时第二方向也无法启动。
-            runCatching { ForwardingRoutes.usableToken(this, ForwardingRoutes.botToken(this)) }.isFailure ->
-                R.string.second_route_state_need_main_token to FieldFeedback.ERROR
             running -> R.string.second_route_state_running to FieldFeedback.SUCCESS
             else -> R.string.second_route_state_stopped to FieldFeedback.INFO
         }
@@ -230,6 +227,7 @@ internal class SecondRouteActivity : AppCompatActivity(), PinEditor {
             restoreSwitch(false)
             return
         }
+        val offer = if (checked) null else RealtimeSyncSettings.pauseOffer(this, LiveRouteSlot.SECOND)
         if (!RealtimeSyncSettings.setSecondEnabled(this, checked)) {
             toast(R.string.second_route_switch_failed)
             restoreSwitch(!checked)
@@ -238,6 +236,7 @@ internal class SecondRouteActivity : AppCompatActivity(), PinEditor {
         if (checked) ensureRealtimeSession() else stopIfIdle()
         renderRouteState()
         renderRouteStateSoon()
+        offerPauseCatchUp(offer)
     }
 
     private fun canStart(): Boolean {

@@ -1,0 +1,11 @@
+<resources>
+    <string name="gallery_review_choose">Choose one bot and destination</string>
+    <string name="gallery_review_first">Main bot → %1$s</string>
+    <string name="gallery_review_second">Second bot → %1$s</string>
+    <string name="gallery_review_history">Backfill bot → %1$s</string>
+    <string name="gallery_review_paused">Off · %1$s</string>
+    <string name="gallery_review_summary">Saved %1$s\n%2$s\n%3$s</string>
+    <string name="gallery_review_start">Only this file will be queued. Start the corresponding sync to send it.</string>
+    <string name="gallery_review_enable">Only this file will be queued. It will wait until you turn on this route and start syncing.</string>
+    <string name="gallery_review_queued_paused">File queued. Turn on the selected route and start syncing to send it.</string>
+</resources>

@@ -47,12 +47,12 @@ internal object RealtimeSyncSettings {
     private const val KEY_USE_HISTORY = "use_history_target"
     private const val KEY_ROUTE_EDITED = "dual_route_edited"
     private const val KEY_PHOTO_SOURCES = "photo_sources"
-    // 窗口 2（第二转发方向）的独立开关，与窗口 1 的 KEY_ENABLED 互不影响。
-    private const val KEY_SECOND_ENABLED = "second_enabled"
-    // 运行中的实时会话里重新打开某个方向时记下的时刻（秒）。早于此刻保存的照片不再补发给该方向，
-    // 避免「暂停期间拍的照片在恢复后被发出」。从停止状态启动时清除，沿用原有的续传规则。
+    // 重新开启时的正常转发下限与单次补发分开保存，不能把下限直接前移。
     private const val KEY_FIRST_ON_SINCE = "first_on_since"
     private const val KEY_SECOND_ON_SINCE = "second_on_since"
+    private const val KEY_PAUSED_ALONE = "paused_alone"
+    private const val KEY_CATCH_UP_START = "catch_up_start"
+    private const val KEY_CATCH_UP_BINDING = "catch_up_binding"
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -86,8 +86,7 @@ internal object RealtimeSyncSettings {
             else -> null
         }
         // 窗口 1 默认开启；窗口 2 是高级隐藏功能，默认关闭，由独立开关控制。
-        val enabled = if (slot == LiveRouteSlot.FIRST) preferences.getBoolean(KEY_ENABLED, true)
-            else preferences.getBoolean(KEY_SECOND_ENABLED, false)
+        val enabled = preferences.getBoolean(slot.key(KEY_ENABLED), slot == LiveRouteSlot.FIRST)
         return RealtimeOptions(
             enabled, target,
             preferences.getLong(KEY_REVISION, 0L), verifiedBot,
@@ -236,55 +235,111 @@ internal object RealtimeSyncSettings {
     @Synchronized
     fun currentRevision(context: Context): Long = prefs(context).getLong(KEY_REVISION, 0L)
 
-    @Synchronized
-    fun setEnabled(context: Context, enabled: Boolean): Boolean {
-        val previous = load(context)
-        if (previous.enabled == enabled) return true
-        val preferences = prefs(context)
-        if (!preferences.edit().putBoolean(KEY_ENABLED, enabled).putLong(KEY_REVISION, previous.revision + 1)
-                .putBoolean(KEY_ROUTE_EDITED, true).markOnSince(KEY_FIRST_ON_SINCE, enabled).commit()) {
-            preferences.edit().putBoolean(KEY_ENABLED, previous.enabled).putLong(KEY_REVISION, previous.revision)
-                .commit()
-            return false
-        }
-        SyncService.onLiveRoutesEdited(context)
-        SyncService.onRealtimeEnabledChanged(enabled)
-        return true
-    }
+    fun setEnabled(context: Context, enabled: Boolean): Boolean = switch(context, LiveRouteSlot.FIRST, enabled)
 
-    /** 打开方向时：会话运行中记下此刻，否则清除（从停止状态启动沿用原有续传规则）。关闭时不动。 */
-    private fun SharedPreferences.Editor.markOnSince(key: String, enabled: Boolean): SharedPreferences.Editor = when {
-        !enabled -> this
-        SyncService.realtimeSessionActive -> putLong(key, System.currentTimeMillis() / 1000)
-        else -> remove(key)
-    }
+    fun setSecondEnabled(context: Context, enabled: Boolean): Boolean = switch(context, LiveRouteSlot.SECOND, enabled)
+
+    private val LiveRouteSlot.sinceKey: String
+        get() = if (this == LiveRouteSlot.FIRST) KEY_FIRST_ON_SINCE else KEY_SECOND_ON_SINCE
 
     /** 某方向本次在运行中被重新打开的时刻（秒）；0 表示不限制。 */
     @Synchronized
-    fun windowOnSince(context: Context, slot: LiveRouteSlot): Long = prefs(context).getLong(
-        if (slot == LiveRouteSlot.FIRST) KEY_FIRST_ON_SINCE else KEY_SECOND_ON_SINCE, 0L
-    )
+    fun windowOnSince(context: Context, slot: LiveRouteSlot): Long = prefs(context).getLong(slot.sinceKey, 0L)
 
-    /** 窗口 2（第二转发方向）的独立开关。与窗口 1 互不影响；切换后请求重新扫描使之立即生效。 */
     @Synchronized
-    fun setSecondEnabled(context: Context, enabled: Boolean): Boolean {
-        if (enabled && !PinAccess.mayEdit(context)) return false
+    private fun switch(context: Context, slot: LiveRouteSlot, enabled: Boolean): Boolean {
+        if (slot == LiveRouteSlot.SECOND && enabled && !PinAccess.mayEdit(context)) return false
+        val previous = load(context, slot)
+        if (previous.enabled == enabled) return true
         val preferences = prefs(context)
-        if (preferences.getBoolean(KEY_SECOND_ENABLED, false) == enabled) return true
-        val previousRevision = currentRevision(context)
-        if (!preferences.edit().putBoolean(KEY_SECOND_ENABLED, enabled)
-                .putLong(KEY_REVISION, previousRevision + 1).putBoolean(KEY_ROUTE_EDITED, true)
-                .markOnSince(KEY_SECOND_ON_SINCE, enabled).commit()) {
-            preferences.edit().putBoolean(KEY_SECOND_ENABLED, !enabled).putLong(KEY_REVISION, previousRevision).commit()
+        val pausedKey = slot.key(KEY_PAUSED_ALONE)
+        val wasPaused = preferences.getBoolean(pausedKey, false)
+        val previousSince = windowOnSince(context, slot)
+        val live = SyncService.realtimeSessionActive
+        val editor = preferences.edit().putBoolean(slot.key(KEY_ENABLED), enabled)
+            .putLong(KEY_REVISION, previous.revision + 1).putBoolean(KEY_ROUTE_EDITED, true)
+        if (enabled) {
+            // 单独暂停后即便另一方向也停止，下次启动也不能自动放行这段照片。
+            if (live || wasPaused) editor.putLong(slot.sinceKey, System.currentTimeMillis() / 1000)
+            editor.remove(pausedKey)
+        } else {
+            val peerEnabled = if (slot == LiveRouteSlot.FIRST) secondEnabled(context) else load(context).enabled
+            editor.putBoolean(pausedKey, live && peerEnabled)
+        }
+        if (!enabled || !live || !wasPaused) {
+            editor.remove(slot.key(KEY_CATCH_UP_START)).remove(slot.key(KEY_CATCH_UP_BINDING))
+        }
+        if (!editor.commit()) {
+            preferences.edit().putBoolean(slot.key(KEY_ENABLED), previous.enabled)
+                .putLong(KEY_REVISION, previous.revision).putLong(slot.sinceKey, previousSince)
+                .putBoolean(pausedKey, wasPaused).remove(slot.key(KEY_CATCH_UP_START))
+                .remove(slot.key(KEY_CATCH_UP_BINDING)).commit()
             return false
         }
         SyncService.onLiveRoutesEdited(context)
-        SyncService.requestRescan()
+        if (slot == LiveRouteSlot.FIRST) SyncService.onRealtimeEnabledChanged(enabled) else SyncService.requestRescan()
         return true
     }
 
     @Synchronized
-    fun secondEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_SECOND_ENABLED, false)
+    fun secondEnabled(context: Context): Boolean = prefs(context).getBoolean(LiveRouteSlot.SECOND.key(KEY_ENABLED), false)
+
+    // 只在暂停操作和确认弹窗之间暂存，未明确选择补发时不落盘。
+    class PauseOffer internal constructor(
+        val slot: LiveRouteSlot, val start: Long, val revision: Long, val binding: String
+    )
+
+    @Synchronized
+    fun pauseOffer(context: Context, slot: LiveRouteSlot): PauseOffer? {
+        if (!SyncService.realtimeSessionActive || !load(context).enabled || !secondActive(context) ||
+            !photoRoutes(context, restoring = false).hasFirstRoute) return null
+        val revision = currentRevision(context)
+        val start = System.currentTimeMillis() / 1000
+        val binding = catchUpBinding(context, slot, revision + 2, start) ?: return null
+        return PauseOffer(slot, start, revision, binding)
+    }
+
+    /** 仅能确认刚刚发生的暂停。再次切换、修改配置或撤回权限均使原弹窗失效。 */
+    @Synchronized
+    fun allowCatchUp(context: Context, offer: PauseOffer): Boolean {
+        val slot = offer.slot
+        val preferences = prefs(context)
+        if (!PinAccess.mayEdit(context) || !SyncService.realtimeSessionActive ||
+            !preferences.getBoolean(slot.key(KEY_PAUSED_ALONE), false) || load(context, slot).enabled ||
+            currentRevision(context) != offer.revision + 1 ||
+            catchUpBinding(context, slot, offer.revision + 2, offer.start) != offer.binding) return false
+        if (preferences.edit().putLong(slot.key(KEY_CATCH_UP_START), offer.start)
+                .putString(slot.key(KEY_CATCH_UP_BINDING), offer.binding).commit()) return true
+        preferences.edit().remove(slot.key(KEY_CATCH_UP_START)).remove(slot.key(KEY_CATCH_UP_BINDING)).commit()
+        return false
+    }
+
+    /** 只返回最近一次明确同意的闭区间，恢复秒起走正常转发。切勿跨多次暂停拼接。 */
+    @Synchronized
+    fun catchUpWindow(context: Context, slot: LiveRouteSlot): LongRange? {
+        val preferences = prefs(context)
+        val start = preferences.getLong(slot.key(KEY_CATCH_UP_START), 0L)
+        if (start <= 0 || !SyncService.realtimeSessionActive) return null
+        val since = windowOnSince(context, slot)
+        if (since <= start || since > System.currentTimeMillis() / 1000 || !load(context, slot).enabled) return null
+        val binding = preferences.getString(slot.key(KEY_CATCH_UP_BINDING), null) ?: return null
+        if (binding != catchUpBinding(context, slot, currentRevision(context), start)) return null
+        return start until since
+    }
+
+    // revision 同时覆盖目标、来源和两个开关，改回原值也不恢复旧授权。另核对凭据版本及继承的历史目标。
+    private fun catchUpBinding(context: Context, slot: LiveRouteSlot, revision: Long, start: Long): String? {
+        val route = load(context, slot)
+        val token = runCatching { ForwardingRoutes.usableToken(context, liveTokenFor(context, slot)) }.getOrNull()
+            ?: return null
+        if (route.verifiedBotId == null || route.verifiedBotId != botId(token)) return null
+        val targets = if (route.useHistory) {
+            runCatching { verifiedHistoryForRealtime(context).channels.toSortedMap().toString() }.getOrNull() ?: return null
+        } else route.verifiedDedicatedTarget(token, null) ?: return null
+        val rules = runCatching { SyncRulesStore.load(context) }.getOrNull() ?: return null
+        return mediaIndexEpoch(listOf(slot, revision, start, route.verifiedCredentialRevision, route.verifiedBotId,
+            targets, photoSources(context, slot).map { it.key }.sorted(), rules).joinToString("\n"))
+    }
 
     /**
      * 窗口 2 是否处于「可发送」状态：已开启、独立令牌有效、且已核验独立接收频道。
