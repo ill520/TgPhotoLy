@@ -2,8 +2,6 @@ package com.local.tgphotosync
 
 import android.app.Activity
 import android.content.res.ColorStateList
-import android.graphics.Matrix
-import android.graphics.Outline
 import android.graphics.Typeface
 import android.text.SpannableString
 import android.text.Spanned
@@ -13,7 +11,6 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.view.ViewOutlineProvider
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.HorizontalScrollView
@@ -34,7 +31,7 @@ import androidx.core.view.updatePadding
  * - 主页显示纸飞机插画；后台权限状态前加盾牌图标；
  * - 来源区去掉外层卡片，拍照/截屏/下载/其他改为等宽发光小卡（右上角对勾），录音改为整行卡片；
  * - 「转发设置」入口改为带 Telegram 圆形图标和箭头的卡片；
- * - 欢迎页标志换成桌面图标插画。
+ * - 欢迎页、设置清单和两份使用说明使用同一套星空装饰。
  */
 internal object StarryDecor {
 
@@ -53,7 +50,7 @@ internal object StarryDecor {
         decorateBackgroundStatus(activity)
         decorateSources(activity)
         decorateRouteCard(activity)
-        decorateWelcome(activity)
+        decorateGuides(activity)
     }
 
     /** 本次计数里的数字用青色加粗突出，其余文字保持原色。 */
@@ -158,6 +155,9 @@ internal object StarryDecor {
         box.compoundDrawablePadding = activity.dp(6)
         box.setTextColor(textColors)
         box.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+        // 四等分卡片比原来的横向列表窄，长标签要允许换行并随内容增高。
+        box.maxLines = Int.MAX_VALUE
+        box.hyphenationFrequency = android.text.Layout.HYPHENATION_FREQUENCY_NORMAL
         box.gravity = Gravity.CENTER
         box.minWidth = 0
         box.minimumWidth = 0
@@ -182,24 +182,38 @@ internal object StarryDecor {
         button.minHeight = activity.dp(68)
     }
 
-    private fun decorateWelcome(activity: Activity) {
-        val logo = activity.findViewById<ImageView>(R.id.welcomeLogo) ?: return
-        logo.setImageResource(R.mipmap.ic_launcher_art)
-        logo.outlineProvider = object : ViewOutlineProvider() {
-            override fun getOutline(view: View, outline: Outline) {
-                outline.setRoundRect(0, 0, view.width, view.height, view.width * 0.24f)
+    private fun decorateGuides(activity: Activity) {
+        val cyan = ContextCompat.getColor(activity, R.color.starry_cyan)
+        val screenHeight = activity.resources.configuration.screenHeightDp
+        val heroHeight = activity.dp((screenHeight / 5).coerceIn(72, 178))
+        for (id in intArrayOf(R.id.welcomeLogo, R.id.guideHeroArt)) {
+            activity.findViewById<ImageView>(id).apply {
+                setImageResource(R.drawable.starry_hero)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                updateLayoutParams<ViewGroup.LayoutParams> {
+                    width = ViewGroup.LayoutParams.MATCH_PARENT
+                    height = heroHeight
+                }
+                isVisible = true
             }
         }
-        logo.clipToOutline = true
-        logo.scaleType = ImageView.ScaleType.MATRIX
-        logo.post {
-            // 插画画布 108dp，可视区为中间 72dp：放大到 1.5 倍后居中裁切，与桌面图标看到的范围一致。
-            val drawable = logo.drawable ?: return@post
-            if (logo.width <= 0 || drawable.intrinsicWidth <= 0) return@post
-            val scale = logo.width * 1.5f / drawable.intrinsicWidth
-            logo.imageMatrix = Matrix().apply {
-                setScale(scale, scale)
-                postTranslate(-logo.width * 0.25f, -logo.height * 0.25f)
+        activity.findViewById<TextView>(R.id.welcomeTitle).gravity = Gravity.CENTER
+        activity.findViewById<TextView>(R.id.welcomeSubtitle).gravity = Gravity.CENTER
+        activity.findViewById<TextView>(R.id.setupProgressText).setTextColor(cyan)
+        activity.findViewById<View>(R.id.guideSaveIllustration).isVisible = false
+        activity.findViewById<View>(R.id.starryTokenExample).isVisible = true
+        activity.findViewById<TextView>(R.id.tokenGuideHeading).setTextColor(cyan)
+
+        // 保留长文阅读对比度，露出窗口星空。其它主题沿用黑底白字。
+        activity.findViewById<View>(R.id.developerGuideScreen).background = null
+        activity.findViewById<TextView>(R.id.developerGuideTitle).setTextColor(cyan)
+        activity.findViewById<TextView>(R.id.developerManualText).apply {
+            setBackgroundResource(R.drawable.starry_route_card)
+            val inset = activity.dp(16)
+            setPadding(inset, inset, inset, inset)
+            updateLayoutParams<ViewGroup.MarginLayoutParams> {
+                topMargin = activity.dp(12)
+                bottomMargin = activity.dp(64)
             }
         }
     }

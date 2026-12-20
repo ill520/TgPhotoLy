@@ -14,6 +14,15 @@
         android:paddingEnd="@dimen/ui_space_16"
         android:paddingBottom="@dimen/ui_space_16">
 
+        <ImageView
+            android:id="@+id/guideHeroArt"
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/home_hero_height"
+            android:layout_marginBottom="@dimen/ui_space_16"
+            android:importantForAccessibility="no"
+            android:scaleType="fitCenter"
+            android:visibility="gone" />
+
         <TextView
             style="@style/Widget.TgPhotoLy.PageTitle"
             android:layout_width="match_parent"

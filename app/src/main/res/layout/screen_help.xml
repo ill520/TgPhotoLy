@@ -142,6 +142,7 @@
                 android:textSize="@dimen/ui_body_text" />
 
             <ImageView
+                android:id="@+id/guideSaveIllustration"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/ui_space_8"
@@ -150,6 +151,44 @@
                 android:maxHeight="120dp"
                 android:scaleType="fitCenter"
                 android:src="@drawable/token_guide_save" />
+
+            <!-- 星空版使用本地化的只读示意图，不实例化输入框，也不读取凭据。 -->
+            <LinearLayout
+                android:id="@+id/starryTokenExample"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/ui_space_12"
+                android:background="@drawable/starry_route_card"
+                android:importantForAccessibility="noHideDescendants"
+                android:orientation="vertical"
+                android:padding="@dimen/ui_space_12"
+                android:visibility="gone">
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/bot_token_label"
+                    android:textColor="@color/starry_ink"
+                    android:textSize="@dimen/ui_body_text" />
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/ui_space_8"
+                    android:background="@drawable/settings_input_background"
+                    app:drawableEndCompat="@drawable/ic_token_eye_closed"
+                    android:gravity="center_vertical"
+                    android:padding="@dimen/ui_space_12"
+                    android:text="@string/starry_guide_masked_example"
+                    android:textColor="@color/starry_ink"
+                    android:textSize="@dimen/ui_control_text" />
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/ui_space_8"
+                    android:gravity="center"
+                    android:text="@string/forwarding_save_token"
+                    android:textColor="@color/starry_cyan"
+                    android:textSize="@dimen/ui_body_text" />
+            </LinearLayout>
 
             <Button
                 android:id="@+id/btnGuideReturnToToken"

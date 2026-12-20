@@ -119,7 +119,7 @@ Generation and import work offline. Only import your own codes. If a code leaks,
 - **Split archives**: photos, videos and recordings above the Telegram bot limit of 49.5 MiB are packed into standard ZIP split archives (48 MiB per part) without changing quality, captioned "(part 1/3)" and so on. Download every part and open the `.001` file with 7-Zip or ZArchiver to get the original. An interrupted transfer continues from the next part; files can be up to 3.5 GiB.
 - **Receipts and resending**: a file counts as sent only when a matching Telegram receipt arrives. In live sync the same file goes to the same destination at most once plus one automatic resend.
 - **Built-in proxy**: uses the same core as Clash Verge (mihomo). Under **Telegram network**, choose **Built-in proxy** and paste a subscription link, a node link (ss, vmess, vless, trojan, hysteria2, tuic and more) or scan a QR code. It only carries this app's Telegram traffic and needs no VPN. 64-bit ARM phones only. MTProxy links go under **Enhanced connection**.
-- **Appearance**: light, dark, blue-pink-white and starry themes under **Settings → Appearance**. Tablets and landscape get a centered, two-column layout.
+- **Appearance** defaults to Starry on first launch. The welcome screen, setup checklist and guides follow your theme. Choose Light, Dark, Blue-pink-white or Starry in **Settings → Appearance**. Updates keep your saved choice. Tablets and landscape use a centered, two-column home layout.
 
 <details>
 <summary><b>Advanced features</b> (under <b>Settings → Advanced features</b>, confirm before entering)</summary>

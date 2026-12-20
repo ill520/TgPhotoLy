@@ -318,6 +318,9 @@ private fun checkStarryDecor(test: Instrumentation, activity: Activity, starry: 
         if (starry) check(night == Configuration.UI_MODE_NIGHT_YES) { "星空主题应使用夜间模式" }
         val hero = activity.findViewById<View>(R.id.homeHeroArt)
         if (hero != null) check((hero.visibility == View.VISIBLE) == starry) { "主页插画只应在星空主题显示" }
+        check((activity.findViewById<View>(R.id.guideHeroArt).visibility == View.VISIBLE) == starry)
+        check((activity.findViewById<View>(R.id.starryTokenExample).visibility == View.VISIBLE) == starry)
+        check((activity.findViewById<View>(R.id.developerGuideScreen).background == null) == starry)
         val camera = activity.findViewById<CompoundButton>(R.id.cbRealtimeSourceCamera)
         check((camera.buttonDrawable == null) == starry) { "来源卡片样式只应在星空主题出现" }
         check(camera.text.toString() == activity.getString(R.string.home_sync_photo_camera)) { "来源卡片文字不应改变" }

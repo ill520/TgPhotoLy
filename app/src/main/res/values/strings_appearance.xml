@@ -1,4 +1,5 @@
 <resources>
+    <string name="starry_guide_masked_example" translatable="false">••••••••••</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
     <string name="theme_flag">Blue-pink-white</string>

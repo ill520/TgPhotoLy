@@ -75,6 +75,12 @@ internal fun checkOnboarding(test: Instrumentation, result: Bundle) {
         Onboarding.set(app, Onboarding.State.NEW)
         launchFresh()
         awaitWelcome()
+        onMain {
+            val activity = checkNotNull(resumed.get())
+            check(Appearance.current(activity) == Appearance.STARRY)
+            val logo = activity.findViewById<android.widget.ImageView>(R.id.welcomeLogo)
+            check(logo.isShown && logo.drawable != null && logo.width > logo.height)
+        }
         click(R.id.btnWelcomeStart)
         awaitChecklist()
         check(Onboarding.state(app) == Onboarding.State.CHECKLIST) { "开始设置后状态应为清单" }
@@ -108,6 +114,20 @@ internal fun checkOnboarding(test: Instrumentation, result: Bundle) {
         await("设置页") { it is MainActivity && shown(it, R.id.settingsScreen) }
         click(R.id.navHelp)
         await("使用说明入口") { it is MainActivity && shown(it, R.id.btnReopenSetup) }
+        onMain { check(shown(checkNotNull(resumed.get()), R.id.guideHeroArt)) }
+        click(R.id.btnUserGuide)
+        await("星空令牌教程") {
+            shown(it, R.id.starryTokenExample) && !shown(it, R.id.guideSaveIllustration)
+        }
+        click(R.id.btnNavigateUp)
+        await("返回教程目录") { shown(it, R.id.btnDeveloperGuide) }
+        click(R.id.btnDeveloperGuide)
+        await("星空开发者说明") {
+            shown(it, R.id.developerManualText) && it.findViewById<View>(R.id.developerGuideScreen).background == null
+        }
+        click(R.id.btnNavigateUp)
+        await("返回新手清单入口") { shown(it, R.id.btnReopenSetup) }
+        result.putString("starry_first_run_guides", "PASS: first launch, guides, token example and developer manual")
         click(R.id.btnReopenSetup)
         awaitChecklist()
         check(Onboarding.state(app) == Onboarding.State.CHECKLIST) { "重新打开后状态应为清单" }

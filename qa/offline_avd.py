@@ -28,7 +28,7 @@ EXPECT = {
     "appearance": ("appearance", "navigation"),
     "language-english": ("english_pages", "english_compact_home", "language_switch", "runtime_text"),
     "onboarding": ("onboarding_welcome", "onboarding_checklist", "onboarding_skip_reopen",
-                   "onboarding_welcome_skip_back", "onboarding_existing_user"),
+                   "onboarding_welcome_skip_back", "onboarding_existing_user", "starry_first_run_guides"),
     "live-forward-routes": ("live_route_legacy_selection", "live_route_numeric_deduplication_and_second_only",
                             "live_route_stale_credential", "live_route_restore_requires_current_consent",
                             "gallery_review_live_recipient_and_switch", "gallery_review_legacy_recipient"),

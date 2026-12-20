@@ -60,7 +60,8 @@ internal enum class Appearance(@StringRes val label: Int, val nightMode: Int, @D
 
         fun current(context: Context): Appearance {
             val saved = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null)
-            return entries.firstOrNull { it.name == saved } ?: FLAG
+            // 未选择过外观时使用星空。不要覆盖升级前保存的浅色、深色或蓝粉白。
+            return entries.firstOrNull { it.name == saved } ?: STARRY
         }
     }
 }
