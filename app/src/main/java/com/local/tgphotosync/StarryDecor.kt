@@ -2,7 +2,6 @@ package com.local.tgphotosync
 
 import android.app.Activity
 import android.content.res.ColorStateList
-import android.graphics.Rect
 import android.graphics.Typeface
 import android.text.SpannableString
 import android.text.Spanned
@@ -17,7 +16,6 @@ import android.widget.CheckBox
 import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.ScrollView
 import android.widget.TextView
 import androidx.annotation.DrawableRes
 import androidx.core.content.ContextCompat
@@ -41,39 +39,12 @@ internal object StarryDecor {
 
     fun decorateHome(activity: Activity) {
         if (!isActive(activity)) return
-        fitHomeHero(activity)
         decorateBackgroundStatus(activity)
         decorateSources(activity)
         decorateRouteCard(activity)
         decorateGuides(activity)
     }
 
-    private fun fitHomeHero(activity: Activity) {
-        // 横屏双栏没有这张插画。
-        val hero = activity.findViewById<View>(R.id.homeHeroArt) ?: return
-        val home = activity.findViewById<ScrollView>(R.id.homeScreen)
-        val content = activity.findViewById<ViewGroup>(R.id.homeScrollContent)
-        val checklist = activity.findViewById<View>(R.id.homeSetupChecklist)
-        val button = activity.findViewById<View>(R.id.btnOverviewRealtime)
-        val screen = activity.resources.configuration.screenHeightDp * activity.resources.displayMetrics.density
-        val normal = minOf(activity.resources.getDimensionPixelSize(R.dimen.home_hero_height), (screen * 0.24f).toInt())
-        hero.updateLayoutParams<ViewGroup.LayoutParams> { height = normal }
-        hero.isVisible = true
-
-        val bounds = Rect()
-        home.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
-            // 用内容坐标排除滑动距离，保留按钮下方的渐隐区。极小窗口优先保留清单和按钮，仍可滚动。
-            val target = if (checklist.isVisible && home.height > 0 && button.height > 0) {
-                button.getDrawingRect(bounds)
-                content.offsetDescendantRectToMyCoords(button, bounds)
-                val available = home.height - home.paddingTop - home.paddingBottom - home.verticalFadingEdgeLength
-                (available - (bounds.bottom - hero.height)).coerceIn(0, normal)
-            } else normal
-            if (hero.layoutParams.height != target) {
-                hero.updateLayoutParams<ViewGroup.LayoutParams> { height = target }
-            }
-        }
-    }
 
     /** 本次计数里的数字用青色加粗突出，其余文字保持原色。 */
     fun highlightNumbers(activity: Activity, text: String): CharSequence {
@@ -99,19 +70,16 @@ internal object StarryDecor {
         val group = activity.findViewById<FrostedGlassLayout>(R.id.homeSyncContent) ?: return
         group.bareSurface = true
         group.updatePadding(left = 0, right = 0, top = activity.dp(4), bottom = 0)
-        // 小节标题：与参考图「同步来源」一致，白色、稍大。
-        (group.getChildAt(0) as? TextView)?.apply {
+        val config = activity.resources.configuration
+        val compact = config.screenWidthDp <= 350 || config.screenHeightDp <= 710
+        group.findViewById<TextView>(R.id.homeSourceTitle).apply {
             setTextColor(ContextCompat.getColor(activity, R.color.starry_ink))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
             setPadding(activity.dp(2), 0, 0, activity.dp(8))
         }
         val textColors = ColorStateList(
             arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
-            intArrayOf(ContextCompat.getColor(activity, R.color.starry_ink), ContextCompat.getColor(activity, R.color.starry_muted))
-        )
-        val iconColors = ColorStateList(
-            arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
-            intArrayOf(ContextCompat.getColor(activity, R.color.starry_cyan), ContextCompat.getColor(activity, R.color.starry_icon_off))
+            intArrayOf(ContextCompat.getColor(activity, R.color.starry_ink), 0xFFC8CBEA.toInt())
         )
         val tiles = listOf(
             R.id.cbRealtimeSourceCamera to R.drawable.ic_source_camera,
@@ -119,71 +87,108 @@ internal object StarryDecor {
             R.id.cbRealtimeSourceDownload to R.drawable.ic_source_download,
             R.id.cbRealtimeSourceOther to R.drawable.ic_source_folder
         )
+        val strip = group.findViewById<LinearLayout>(R.id.homePhotoStrip)
+        // 横向滚动容器会让长英文标签按无限宽测量。星空主题直接把原控件排进可用宽度。
+        (strip.parent as? HorizontalScrollView)?.let { scroller ->
+            val row = scroller.parent as LinearLayout
+            row.getChildAt(0).isVisible = false
+            scroller.removeView(strip)
+            scroller.isVisible = false
+            row.addView(strip, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+        strip.isBaselineAligned = false
         for ((index, pair) in tiles.withIndex()) {
-            val box = activity.findViewById<CheckBox>(pair.first) ?: continue
-            if (index == 0) {
-                // 来源行：隐藏行首小图标；横向滚动容器撑满整行，四张卡片等宽。
-                val strip = box.parent as? LinearLayout
-                val scroller = strip?.parent as? HorizontalScrollView
-                val row = scroller?.parent as? LinearLayout
-                row?.getChildAt(0)?.takeIf { it is ImageView }?.isVisible = false
-                scroller?.apply {
-                    isFillViewport = true
-                    isHorizontalScrollBarEnabled = false
-                }
-                strip?.updateLayoutParams<ViewGroup.LayoutParams> { width = ViewGroup.LayoutParams.MATCH_PARENT }
-            }
-            styleTile(activity, box, pair.second, textColors, iconColors)
-            box.minHeight = activity.dp(92)
+            val box = strip.findViewById<CheckBox>(pair.first)
+            styleTile(activity, box, pair.second, textColors, compact)
+            box.minHeight = activity.dp(if (compact) 76 else 86)
             box.updateLayoutParams<LinearLayout.LayoutParams> {
                 width = 0
                 weight = 1f
-                // 用最小高度而不是固定高度：系统字体调大时卡片随文字长高，不会裁字。
-                height = ViewGroup.LayoutParams.WRAP_CONTENT
-                marginStart = if (index == 0) 0 else activity.dp(4)
-                marginEnd = if (index == tiles.lastIndex) 0 else activity.dp(4)
+                // 整行随最长标签增高，保留四项一致的触控区域。
+                height = ViewGroup.LayoutParams.MATCH_PARENT
+                val halfGap = activity.dp(if (compact) 3 else 5)
+                marginStart = if (index == 0) 0 else halfGap
+                marginEnd = if (index == tiles.lastIndex) 0 else halfGap
             }
         }
-        activity.findViewById<CheckBox>(R.id.cbRealtimeSourceRecording)?.let { box ->
+        group.findViewById<CheckBox>(R.id.cbRealtimeSourceRecording)?.let { box ->
             (box.parent as? LinearLayout)?.apply {
                 getChildAt(0)?.takeIf { it is ImageView }?.isVisible = false
-                updatePadding(top = activity.dp(8))
+                updatePadding(top = activity.dp(10))
             }
             box.buttonDrawable = null
-            box.setBackgroundResource(R.drawable.starry_source_row)
-            box.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_source_mic, 0, 0, 0)
-            TextViewCompat.setCompoundDrawableTintList(box, iconColors)
-            box.compoundDrawablePadding = activity.dp(12)
-            box.setTextColor(textColors)
+            val glass = StarrySourceGlass(box)
+            box.background = glass
+            box.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_starry_source_wave, 0, 0, 0)
+            TextViewCompat.setCompoundDrawableTintList(box, ColorStateList.valueOf(glass.iconColor))
+            box.compoundDrawablePadding = activity.dp(if (compact) 8 else 10)
+            box.setTextColor(ContextCompat.getColor(activity, R.color.starry_ink))
+            box.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+            box.maxLines = Int.MAX_VALUE
             box.gravity = Gravity.CENTER_VERTICAL or Gravity.START
-            box.setPadding(activity.dp(16), 0, activity.dp(48), 0)
+            box.setPaddingRelative(activity.dp(if (compact) 11 else 15), activity.dp(8), activity.dp(64), activity.dp(8))
             box.updateLayoutParams<LinearLayout.LayoutParams> {
                 width = 0
                 weight = 1f
                 height = ViewGroup.LayoutParams.WRAP_CONTENT
             }
-            box.minHeight = activity.dp(60)
+            box.minHeight = activity.dp(55)
         }
+        group.findViewById<TextView>(R.id.tvRecordingSourceStatus).minHeight = activity.dp(48)
+        decorateHistoryEntry(activity)
     }
 
     private fun styleTile(
         activity: Activity, box: CheckBox, @DrawableRes icon: Int,
-        textColors: ColorStateList, iconColors: ColorStateList
+        textColors: ColorStateList, compact: Boolean
     ) {
         box.buttonDrawable = null
-        box.setBackgroundResource(R.drawable.starry_source_tile)
-        box.setCompoundDrawablesRelativeWithIntrinsicBounds(0, icon, 0, 0)
+        val glass = StarrySourceGlass(box)
+        box.background = glass
+        val size = activity.dp(if (compact) 24 else 28)
+        val glyph = ContextCompat.getDrawable(activity, icon)?.apply { setBounds(0, 0, size, size) }
+        box.setCompoundDrawablesRelative(null, glyph, null, null)
+        val iconColors = ColorStateList(
+            arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+            intArrayOf(glass.iconColor, 0xFFB2B8D5.toInt())
+        )
         TextViewCompat.setCompoundDrawableTintList(box, iconColors)
-        box.compoundDrawablePadding = activity.dp(6)
+        box.compoundDrawablePadding = activity.dp(if (compact) 5 else 7)
         box.setTextColor(textColors)
-        box.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+        box.setTextSize(TypedValue.COMPLEX_UNIT_SP, if (compact) 13f else 14f)
         // 四等分卡片比原来的横向列表窄，长标签要允许换行并随内容增高。
         box.maxLines = Int.MAX_VALUE
         box.hyphenationFrequency = android.text.Layout.HYPHENATION_FREQUENCY_NORMAL
         box.gravity = Gravity.CENTER
         box.minWidth = 0
         box.minimumWidth = 0
-        box.setPadding(activity.dp(4), activity.dp(14), activity.dp(4), activity.dp(10))
+        box.setPadding(activity.dp(2), activity.dp(18), activity.dp(2), activity.dp(8))
+    }
+
+    private fun decorateHistoryEntry(activity: Activity) {
+        val entry = activity.findViewById<LinearLayout>(R.id.navOverview) ?: return
+        (entry.parent as? FrostedGlassLayout)?.apply {
+            bareSurface = true
+            setPadding(0, 0, 0, 0)
+        }
+        entry.background = StarrySourceGlass(entry)
+        entry.minimumHeight = activity.dp(70)
+        entry.findViewById<ImageView>(R.id.homeHistoryArt).apply {
+            background = null
+            imageTintList = null
+            scaleType = ImageView.ScaleType.FIT_XY
+            setPadding(0, 0, 0, 0)
+            setImageDrawable(sourceAlbumArtwork(resources))
+        }
+        entry.findViewById<TextView>(R.id.homeHistoryTitle).apply {
+            setText(R.string.nav_overview)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+        }
+        entry.findViewById<TextView>(R.id.homeHistoryDetail).apply {
+            setTextColor(0xFFC8CBEA.toInt())
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+        }
+        entry.findViewById<ImageView>(R.id.homeHistoryArrow).imageTintList = ColorStateList.valueOf(0xFFEDE5FF.toInt())
     }
 
     private fun decorateRouteCard(activity: Activity) {

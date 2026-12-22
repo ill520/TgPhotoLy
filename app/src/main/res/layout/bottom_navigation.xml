@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 底部导航栏：主页、记录、设置三个入口一直可见，选中项图标后面有蓝粉胶囊。 -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- 星空主题在原有三个入口上绘制星弧，其他主题沿用胶囊选中态。 -->
+<com.local.tgphotosync.StarArcNavigation xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/mainBottomNav"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
@@ -60,4 +60,4 @@
             style="@style/Widget.TgPhotoLy.BottomNavLabel"
             android:text="@string/nav_tab_settings" />
     </LinearLayout>
-</LinearLayout>
+</com.local.tgphotosync.StarArcNavigation>

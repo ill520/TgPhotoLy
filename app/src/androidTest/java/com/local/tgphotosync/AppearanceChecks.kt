@@ -313,7 +313,7 @@ private fun checkStarryDecor(test: Instrumentation, activity: Activity, starry: 
     test.runOnMainSync {
         val value = TypedValue()
         check(activity.theme.resolveAttribute(R.attr.c_app_background, value, true)) { "主题缺少页面底色属性" }
-        val starryBackground = value.data == 0xFF020A30.toInt()
+        val starryBackground = value.data == activity.getColor(R.color.starry_sky_bottom)
         check(starryBackground == starry) { "星空配色叠加层状态不符：starry=$starry 底色=#${Integer.toHexString(value.data)}" }
         if (starry) check(night == Configuration.UI_MODE_NIGHT_YES) { "星空主题应使用夜间模式" }
         val hero = activity.findViewById<View>(R.id.homeHeroArt)

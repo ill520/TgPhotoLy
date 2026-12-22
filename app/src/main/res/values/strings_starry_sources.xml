@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_photo_source_lock">Pause live sync to change photo and video sources</string>
+</resources>

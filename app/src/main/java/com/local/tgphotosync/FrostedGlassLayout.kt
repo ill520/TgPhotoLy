@@ -51,7 +51,8 @@ class FrostedGlassLayout @JvmOverloads constructor(
     private val backdropResource: Int
     private val density = resources.displayMetrics.density
     private val flatSurface = resources.getBoolean(R.bool.app_flat_surfaces)
-    private val flagSurface = Appearance.current(context) == Appearance.FLAG
+    private val appearance = Appearance.current(context)
+    private val starryPlate: Boolean
 
     /** 只保留内容、不画卡片底色与边框（星空主题把主页来源区改成无框分组时使用）。 */
     var bareSurface = false
@@ -107,6 +108,8 @@ class FrostedGlassLayout @JvmOverloads constructor(
         val typed = context.obtainStyledAttributes(attrs, R.styleable.FrostedGlassLayout)
         try {
             variant = Variant.fromAttr(typed.getInt(R.styleable.FrostedGlassLayout_glassVariant, Variant.CARD.value))
+            starryPlate = flatSurface && appearance == Appearance.STARRY &&
+                !typed.hasValue(R.styleable.FrostedGlassLayout_surfaceColor)
             val defaultCornerDp = when (variant) {
                 Variant.CARD -> 24f
                 Variant.HERO -> 26f
@@ -123,7 +126,11 @@ class FrostedGlassLayout @JvmOverloads constructor(
             }
             cornerRadiusPx = typed.getDimension(
                 R.styleable.FrostedGlassLayout_glassCornerRadius,
-                if (flatSurface) resources.getDimension(R.dimen.ui_card_radius) else defaultCornerDp * density
+                when {
+                    starryPlate && variant == Variant.CARD -> 20f * density
+                    flatSurface -> resources.getDimension(R.dimen.ui_card_radius)
+                    else -> defaultCornerDp * density
+                }
             )
             blurRadiusPx = typed.getDimension(
                 R.styleable.FrostedGlassLayout_glassBlurRadius,
@@ -134,10 +141,12 @@ class FrostedGlassLayout @JvmOverloads constructor(
                 R.drawable.main_flag_background
             )
             if (flatSurface) {
-                tintPaint.color = typed.getColor(
-                    R.styleable.FrostedGlassLayout_surfaceColor,
-                    ContextCompat.getColor(context, R.color.glass_card_surface)
-                )
+                if (!starryPlate) {
+                    tintPaint.color = typed.getColor(
+                        R.styleable.FrostedGlassLayout_surfaceColor,
+                        ContextCompat.getColor(context, R.color.glass_card_surface)
+                    )
+                }
                 rimPaint.color = ContextCompat.getColor(context, R.color.app_line)
             }
         } finally {
@@ -145,7 +154,7 @@ class FrostedGlassLayout @JvmOverloads constructor(
         }
 
         setWillNotDraw(false)
-        if (!flatSurface) resolveColors()
+        if (!flatSurface || starryPlate) resolveColors()
         applyElevationAndOutline()
     }
 
@@ -284,7 +293,14 @@ class FrostedGlassLayout @JvmOverloads constructor(
         }
 
         if (flatSurface) {
-            if (flagSurface) {
+            if (starryPlate) {
+                // 星弧卡片沿左上至右下渐暗，不额外叠加边缘光带或实时模糊。
+                tintPaint.shader = LinearGradient(
+                    0f, 0f, wf, hf, tintTopColor, tintBottomColor, Shader.TileMode.CLAMP
+                )
+                return
+            }
+            if (appearance == Appearance.FLAG) {
                 val base = tintPaint.color
                 val strength = if (variant == Variant.DRAWER) 0.16f else 0.07f
                 val blue = ColorUtils.blendARGB(base, ContextCompat.getColor(context, R.color.app_flag_blue), strength)
@@ -332,10 +348,12 @@ class FrostedGlassLayout @JvmOverloads constructor(
         }
         if (flatSurface) {
             canvas.drawPath(clipPath, tintPaint)
-            val save = canvas.save()
-            canvas.clipPath(clipPath)
-            for (paint in edgeStrokes) canvas.drawPath(strokePath, paint)
-            canvas.restoreToCount(save)
+            if (!starryPlate) {
+                val save = canvas.save()
+                canvas.clipPath(clipPath)
+                for (paint in edgeStrokes) canvas.drawPath(strokePath, paint)
+                canvas.restoreToCount(save)
+            }
             canvas.drawPath(strokePath, rimPaint)
             super.onDraw(canvas)
             return

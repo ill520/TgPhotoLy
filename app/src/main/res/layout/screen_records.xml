@@ -10,114 +10,145 @@
     android:paddingEnd="@dimen/ui_space_16"
     android:paddingBottom="@dimen/ui_space_8">
 
+    <!-- 分页栏先占用所需高度，页头与列表只分配剩余空间。 -->
     <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginBottom="@dimen/ui_space_8"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
-
-        <TextView
-            android:id="@+id/recordScopeTitle"
-            style="@style/Widget.TgPhotoLy.PageTitle"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:ellipsize="end"
-            android:maxLines="2" />
-
-        <Button
-            android:id="@+id/btnRecordLegacyScope"
-            style="@style/Widget.TgPhotoLy.Secondary"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="@dimen/ui_space_8"
-            android:minHeight="@dimen/ui_touch_target"
-            android:text="@string/records_scope_legacy" />
-    </LinearLayout>
-
-    <TextView
-        android:id="@+id/recordLegacyScopeHint"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginBottom="@dimen/ui_space_8"
-        android:text="@string/records_scope_legacy_hint"
-        android:textColor="@color/app_muted"
-        android:textSize="@dimen/ui_body_text"
-        android:visibility="gone" />
-
-    <TextView
-        android:id="@+id/recordRealtimeQueue"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginBottom="@dimen/ui_space_8"
-        android:textColor="@color/app_ink"
-        android:textSize="@dimen/ui_body_text"
-        android:visibility="gone" />
-
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:clipChildren="false"
-        android:clipToPadding="false"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
-
-        <com.local.tgphotosync.FrostedGlassLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:orientation="horizontal"
-            android:padding="@dimen/ui_space_4"
-            app:glassVariant="panel">
-
-            <Button
-                android:id="@+id/btnRecordLog"
-                style="@style/Widget.TgPhotoLy.RecordMode"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="@string/sync_log_title" />
-
-            <Button
-                android:id="@+id/btnRecordFailures"
-                style="@style/Widget.TgPhotoLy.RecordMode"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="@string/records_retry_mode" />
-
-            <Button
-                android:id="@+id/btnRecordPending"
-                style="@style/Widget.TgPhotoLy.RecordMode"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="@string/records_pending_tab" />
-        </com.local.tgphotosync.FrostedGlassLayout>
-
-        <androidx.appcompat.widget.AppCompatImageButton
-            android:id="@+id/btnRefreshRecords"
-            android:layout_width="@dimen/ui_touch_target"
-            android:layout_height="@dimen/ui_touch_target"
-            android:layout_marginStart="@dimen/ui_space_8"
-            android:background="@drawable/button_secondary"
-            android:contentDescription="@string/records_refresh"
-            android:src="@drawable/ic_record_refresh"
-            android:stateListAnimator="@animator/glass_button_press"
-            app:tint="@color/app_accent" />
-    </LinearLayout>
-
-    <ListView
-        android:id="@+id/syncLogList"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_marginTop="@dimen/ui_space_8"
         android:layout_weight="1"
-        android:clipToPadding="false"
-        android:divider="@null"
-        android:paddingBottom="@dimen/ui_space_16"
-        android:scrollbars="none" />
+        android:orientation="vertical">
+
+        <com.local.tgphotosync.StarRecordHeaderScrollView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:overScrollMode="ifContentScrolls">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="@dimen/ui_space_8"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/recordScopeTitle"
+                        style="@style/Widget.TgPhotoLy.PageTitle"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1.6"
+                        android:textSize="@dimen/ui_section_title" />
+
+                    <Button
+                        android:id="@+id/btnRecordLegacyScope"
+                        style="@style/Widget.TgPhotoLy.Secondary"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="@dimen/ui_space_8"
+                        android:layout_weight="1"
+                        android:maxLines="5"
+                        android:paddingHorizontal="@dimen/ui_space_4"
+                        android:textSize="@dimen/ui_caption_text"
+                        android:text="@string/records_scope_legacy" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:clipChildren="false"
+                    android:clipToPadding="false"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <com.local.tgphotosync.FrostedGlassLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="horizontal"
+                        android:padding="@dimen/ui_space_4"
+                        app:glassVariant="panel">
+
+                        <Button
+                            android:id="@+id/btnRecordLog"
+                            style="@style/Widget.TgPhotoLy.RecordMode"
+                            android:maxLines="5"
+                            android:textSize="@dimen/ui_caption_text"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="@string/sync_log_title" />
+
+                        <Button
+                            android:id="@+id/btnRecordFailures"
+                            style="@style/Widget.TgPhotoLy.RecordMode"
+                            android:maxLines="5"
+                            android:textSize="@dimen/ui_caption_text"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="@string/records_retry_mode" />
+
+                        <Button
+                            android:id="@+id/btnRecordPending"
+                            style="@style/Widget.TgPhotoLy.RecordMode"
+                            android:maxLines="5"
+                            android:textSize="@dimen/ui_caption_text"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="@string/records_pending_tab" />
+                    </com.local.tgphotosync.FrostedGlassLayout>
+
+                    <androidx.appcompat.widget.AppCompatImageButton
+                        android:id="@+id/btnRefreshRecords"
+                        android:layout_width="@dimen/ui_touch_target"
+                        android:layout_height="@dimen/ui_touch_target"
+                        android:layout_marginStart="@dimen/ui_space_8"
+                        android:background="@drawable/button_secondary"
+                        android:contentDescription="@string/records_refresh"
+                        android:src="@drawable/ic_record_refresh"
+                        android:stateListAnimator="@animator/glass_button_press"
+                        app:tint="@color/app_accent" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/recordLegacyScopeHint"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/ui_space_8"
+                    android:text="@string/records_scope_legacy_hint"
+                    android:textColor="@color/app_ink_soft"
+                    android:textSize="@dimen/ui_body_text"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/recordRealtimeQueue"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/ui_space_8"
+                    android:background="@drawable/record_panel"
+                    android:lineSpacingExtra="2dp"
+                    android:padding="@dimen/ui_space_12"
+                    android:textColor="@color/app_ink"
+                    android:textSize="@dimen/ui_body_text"
+                    android:visibility="gone" />
+            </LinearLayout>
+        </com.local.tgphotosync.StarRecordHeaderScrollView>
+
+        <ListView
+            android:id="@+id/syncLogList"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_marginTop="@dimen/ui_space_8"
+            android:layout_weight="1"
+            android:clipToPadding="false"
+            android:divider="@null"
+            android:paddingBottom="@dimen/ui_space_16"
+            android:scrollbars="none" />
+    </LinearLayout>
 
     <LinearLayout
         android:id="@+id/recordPager"
@@ -133,16 +164,19 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
+            android:paddingHorizontal="@dimen/ui_space_4"
+            android:paddingVertical="@dimen/ui_space_4"
+            android:textSize="@dimen/ui_caption_text"
             android:text="@string/previous_page" />
 
         <TextView
             android:id="@+id/recordPageNumber"
-            android:layout_width="wrap_content"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:paddingStart="@dimen/ui_space_8"
-            android:paddingEnd="@dimen/ui_space_8"
-            android:textColor="@color/app_muted"
-            android:textSize="@dimen/ui_body_text" />
+            android:layout_weight="1"
+            android:gravity="center"
+            android:textColor="@color/app_ink_soft"
+            android:textSize="@dimen/ui_caption_text" />
 
         <Button
             android:id="@+id/btnNextSyncLog"
@@ -150,6 +184,9 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
+            android:paddingHorizontal="@dimen/ui_space_4"
+            android:paddingVertical="@dimen/ui_space_4"
+            android:textSize="@dimen/ui_caption_text"
             android:text="@string/next_page" />
     </LinearLayout>
 </LinearLayout>

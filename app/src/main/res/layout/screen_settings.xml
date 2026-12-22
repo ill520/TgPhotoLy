@@ -29,11 +29,11 @@
             android:layout_marginBottom="@dimen/ui_space_12"
             android:orientation="vertical"
             android:padding="@dimen/ui_space_8"
-            app:glassVariant="card">
+            app:glassVariant="hero">
 
             <Button
                 android:id="@+id/btnSettingsBotToken"
-                style="@style/Widget.TgPhotoLy.DrawerItem"
+                style="@style/Widget.TgPhotoLy.PreferenceRow"
                 android:layout_marginBottom="0dp"
                 android:drawableEnd="@drawable/ic_row_chevron"
                 android:drawableStart="@drawable/ic_contact_telegram"
@@ -44,7 +44,9 @@
                 style="@style/Widget.TgPhotoLy.SettingsHint"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:paddingStart="50dp"
+                android:accessibilityLiveRegion="polite"
+                android:paddingStart="46dp"
+                android:paddingEnd="@dimen/ui_space_12"
                 android:paddingBottom="@dimen/ui_space_8" />
         </com.local.tgphotosync.FrostedGlassLayout>
 
@@ -91,7 +93,11 @@
                 android:id="@+id/swOriginalAttachment"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:background="@drawable/glass_press_darken_rounded"
                 android:minHeight="@dimen/ui_touch_target"
+                app:switchPadding="@dimen/ui_space_8"
+                app:thumbTint="@color/switch_thumb_tint"
+                app:trackTint="@color/switch_track_tint"
                 android:paddingHorizontal="@dimen/ui_space_8"
                 android:text="@string/attachment_require_original"
                 android:textColor="@color/app_ink"
@@ -106,11 +112,17 @@
                 android:paddingBottom="@dimen/ui_space_12"
                 android:text="@string/attachment_privacy_help" />
 
+            <View style="@style/Widget.TgPhotoLy.PreferenceDivider" />
+
             <androidx.appcompat.widget.SwitchCompat
                 android:id="@+id/swNativeMotionPhotos"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:background="@drawable/glass_press_darken_rounded"
                 android:minHeight="@dimen/ui_touch_target"
+                app:switchPadding="@dimen/ui_space_8"
+                app:thumbTint="@color/switch_thumb_tint"
+                app:trackTint="@color/switch_track_tint"
                 android:paddingHorizontal="@dimen/ui_space_8"
                 android:text="@string/native_motion_photos"
                 android:textColor="@color/app_ink"
@@ -140,35 +152,44 @@
 
             <Button
                 android:id="@+id/btnSettingsLocks"
-                style="@style/Widget.TgPhotoLy.DrawerItem"
+                style="@style/Widget.TgPhotoLy.PreferenceRow"
                 android:drawableEnd="@drawable/ic_row_chevron"
                 android:drawableStart="@drawable/ic_row_lock"
                 android:text="@string/pin_locks" />
 
             <Button
+                android:id="@+id/btnCycleTheme"
+                style="@style/Widget.TgPhotoLy.PreferenceRow"
+                android:drawableEnd="@drawable/ic_row_chevron"
+                android:drawableStart="@drawable/ic_theme_palette"
+                android:text="@string/theme_flag" />
+
+            <Button
                 android:id="@+id/btnSettingsCustomize"
-                style="@style/Widget.TgPhotoLy.DrawerItem"
+                style="@style/Widget.TgPhotoLy.PreferenceRow"
                 android:drawableEnd="@drawable/ic_row_chevron"
                 android:drawableStart="@drawable/ic_row_palette"
                 android:text="@string/nav_customize" />
 
             <Button
                 android:id="@+id/btnSettingsAppIcon"
-                style="@style/Widget.TgPhotoLy.DrawerItem"
+                style="@style/Widget.TgPhotoLy.PreferenceRow"
                 android:drawableEnd="@drawable/ic_row_chevron"
                 android:drawableStart="@drawable/ic_row_app_icon"
                 android:text="@string/nav_app_icon" />
 
             <Button
                 android:id="@+id/btnSettingsLanguage"
-                style="@style/Widget.TgPhotoLy.DrawerItem"
+                style="@style/Widget.TgPhotoLy.PreferenceRow"
                 android:drawableEnd="@drawable/ic_row_chevron"
                 android:drawableStart="@drawable/ic_row_language"
                 android:text="@string/language_title" />
 
+            <View style="@style/Widget.TgPhotoLy.PreferenceDivider" />
+
             <Button
                 android:id="@+id/btnSettingsAdvanced"
-                style="@style/Widget.TgPhotoLy.DrawerItem"
+                style="@style/Widget.TgPhotoLy.PreferenceRow"
                 android:layout_marginBottom="0dp"
                 android:drawableEnd="@drawable/ic_row_chevron"
                 android:drawableStart="@drawable/ic_settings"
@@ -179,6 +200,7 @@
             style="@style/Widget.TgPhotoLy.SettingsGroupTitle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/ui_space_12"
             android:text="@string/settings_group_about" />
 
         <com.local.tgphotosync.FrostedGlassLayout
@@ -190,28 +212,21 @@
 
             <Button
                 android:id="@+id/navHelp"
-                style="@style/Widget.TgPhotoLy.DrawerItem"
+                style="@style/Widget.TgPhotoLy.PreferenceRow"
                 android:drawableEnd="@drawable/ic_row_chevron"
                 android:drawableStart="@drawable/ic_drawer_help"
                 android:text="@string/drawer_help" />
 
             <Button
-                android:id="@+id/btnCycleTheme"
-                style="@style/Widget.TgPhotoLy.DrawerItem"
-                android:drawableEnd="@drawable/ic_row_chevron"
-                android:drawableStart="@drawable/ic_theme_palette"
-                android:text="@string/theme_flag" />
-
-            <Button
                 android:id="@+id/navDisclaimer"
-                style="@style/Widget.TgPhotoLy.DrawerItem"
+                style="@style/Widget.TgPhotoLy.PreferenceRow"
                 android:drawableEnd="@drawable/ic_row_chevron"
                 android:drawableStart="@drawable/ic_drawer_disclaimer"
                 android:text="@string/disclaimer_page_title" />
 
             <Button
                 android:id="@+id/btnContact"
-                style="@style/Widget.TgPhotoLy.DrawerItem"
+                style="@style/Widget.TgPhotoLy.PreferenceRow"
                 android:layout_marginBottom="0dp"
                 android:drawableEnd="@drawable/ic_drawer_disclosure"
                 android:drawableStart="@drawable/ic_drawer_contact"
@@ -228,14 +243,14 @@
 
                 <Button
                     android:id="@+id/btnContactTelegram"
-                    style="@style/Widget.TgPhotoLy.DrawerItem"
+                    style="@style/Widget.TgPhotoLy.PreferenceRow"
                     android:drawableStart="@drawable/ic_contact_telegram"
                     android:drawableTint="@color/app_accent"
                     android:text="@string/contact_telegram" />
 
                 <Button
                     android:id="@+id/btnContactX"
-                    style="@style/Widget.TgPhotoLy.DrawerItem"
+                    style="@style/Widget.TgPhotoLy.PreferenceRow"
                     android:layout_marginBottom="0dp"
                     android:drawableStart="@drawable/ic_contact_x"
                     android:drawableTint="@color/app_ink"
@@ -250,7 +265,6 @@
             android:layout_marginTop="@dimen/ui_space_16"
             android:gravity="center"
             android:textColor="@color/app_muted"
-            android:textSize="@dimen/ui_caption_text"
-            android:maxLines="1" />
+            android:textSize="@dimen/ui_caption_text" />
     </LinearLayout>
 </ScrollView>

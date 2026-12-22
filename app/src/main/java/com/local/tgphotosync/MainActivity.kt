@@ -273,6 +273,7 @@ class MainActivity : AppCompatActivity(), PinEditor {
         Appearance.applyTheme(this)
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+        StarArcNavigation.install(this)
         GlassWindowHelper.enableEdgeToEdge(this)
         bindViews()
         GlassWindowHelper.applyMainInsets(
@@ -317,6 +318,12 @@ class MainActivity : AppCompatActivity(), PinEditor {
         bindActions()
         setupOnboarding()
         StarryDecor.decorateHome(this)
+        if (StarryDecor.isActive(this)) {
+            flight = findViewById<StarFlightScene>(R.id.homeScreen).also {
+                it.bind(savedInstanceState?.getBoolean("flightStarted") == true)
+            }
+            homeSyncIndicator.visibility = View.GONE
+        }
         bindContactActions(savedInstanceState?.getBoolean("contactsExpanded") == true)
         SyncContinuity.ensureSyncNotificationChannel(this)
         waitingForPermission = savedInstanceState?.getBoolean("permissionPending") ?: false
@@ -786,7 +793,7 @@ class MainActivity : AppCompatActivity(), PinEditor {
         if (page == Page.SETTINGS) renderSettingsTokenStatus()
         if (page == Page.OVERVIEW) renderTokenFeedback(realtimeOnly = false)
         findViewById<View>(R.id.tvHomeHeading).isVisible =
-            page == Page.HOME && resources.getBoolean(R.bool.ui_show_home_heading)
+            page == Page.HOME && resources.getBoolean(R.bool.ui_show_home_heading) && flight?.running != true
         // 下级页面显示「返回」；从别处的链接跳到「记录」「设置」时也显示，方便原路返回。点底部导航进入的首页不显示。
         findViewById<View>(R.id.subpageHeader).isVisible =
             page != Page.HOME && (page.parent != null || previousPages.isNotEmpty())
@@ -807,6 +814,7 @@ class MainActivity : AppCompatActivity(), PinEditor {
 
 
     override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBoolean("flightStarted", flight?.started == true)
         outState.putBundle("currentVisit", currentVisit.save())
         outState.putBundle("previousPages", Bundle().apply {
             previousPages.forEachIndexed { index, visit -> putBundle(index.toString(), visit.save()) }
@@ -1571,11 +1579,13 @@ class MainActivity : AppCompatActivity(), PinEditor {
         }.joinToString("\n"))
     }
 
+    private var flight: StarFlightScene? = null
+
     private fun renderRealtimeButton(state: SyncSnapshot) {
         val startedAt = state.realtimeStartedAtElapsedMs
         btnRealtime.isEnabled = !preparingHomeSession && !waitingForPermission
         btnRealtime.isActivated = startedAt != null
-        homeSyncIndicator.setRunning(startedAt != null)
+        homeSyncIndicator.setRunning(startedAt != null && flight == null)
         val running = startedAt != null
         val elapsed = startedAt?.let { ((SystemClock.elapsedRealtime() - it) / 1_000L).coerceAtLeast(0L) }
         if (elapsed == null) {
@@ -1592,8 +1602,19 @@ class MainActivity : AppCompatActivity(), PinEditor {
                 }
             }
         }
+        flight?.let {
+            val changed = it.running != running
+            it.render(elapsed, realtimeConfigIssue == null && !needsSave && savedToken.isNotEmpty())
+            if (changed) {
+                findViewById<View>(R.id.tvHomeHeading).isVisible =
+                    !running && resources.getBoolean(R.bool.ui_show_home_heading)
+                applyHomeCards()
+            }
+            StarryDecor.refreshSourceLock(this, liveRouteEditBlocked(this, LiveRouteSlot.FIRST))
+        }
         fun display(value: HomeSessionCounts.Totals) {
-            val text = getString(R.string.home_session_counts, numberFormat.format(value.photos), numberFormat.format(value.videos))
+            val label = if (!running && flight?.started == true) R.string.flight_previous else R.string.home_session_counts
+            val text = getString(label, numberFormat.format(value.photos), numberFormat.format(value.videos))
             if (sessionCounts.text.toString() != text) sessionCounts.text = StarryDecor.highlightNumbers(this, text)
         }
         display(homeTotals.totals)
@@ -1820,7 +1841,8 @@ class MainActivity : AppCompatActivity(), PinEditor {
         val warning = !shownWarningReasons.isNullOrEmpty()
         findViewById<View>(R.id.homeSetupChecklist).isVisible = checklist
         findViewById<View>(R.id.homeBackgroundWarning).isVisible = warning && !checklist
-        findViewById<View>(R.id.homeBackgroundAccessCard).isVisible = !warning && !checklist
+        findViewById<View>(R.id.homeBackgroundAccessCard).isVisible =
+            !warning && !checklist && flight?.running != true
     }
 
     private fun backgroundWarningReasons(access: BackgroundAccessState): List<Int> = buildList {

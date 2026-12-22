@@ -1,18 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 星空主题专用的固定颜色：只被星空主题的叠加层和星空专用图形使用，不随白天/夜间变化。
-     取色参考用户提供的深蓝星空发光风格图：深藏蓝底、电光蓝主色、青色高光、薄荷绿表示正常。 -->
+<!-- 星弧内页。背景图只在标题区透出，卡片与正文使用独立的深紫底色。 -->
 <resources>
-    <color name="starry_sky_top">#020826</color>
-    <color name="starry_sky_middle">#04164A</color>
-    <color name="starry_sky_bottom">#03103C</color>
-    <color name="starry_sky_glow">#3D1E5BD8</color>
-    <color name="starry_ink">#F4F7FF</color>
-    <color name="starry_muted">#93A7D4</color>
-    <color name="starry_blue">#2E8BFF</color>
+    <color name="starry_sky_top">#800D0D2D</color>
+    <color name="starry_sky_middle">#D60F0E25</color>
+    <color name="starry_sky_bottom">#0C0B20</color>
+    <color name="starry_sky_glow">#47BA44FF</color>
+    <color name="starry_ink">#FAF9FF</color>
+    <color name="starry_muted">#C3BFDE</color>
+    <color name="starry_blue">#5846CB</color>
     <color name="starry_cyan">#45E6F7</color>
-    <color name="starry_success">#5FE0B0</color>
-    <color name="starry_card_fill">#B20A1E5C</color>
-    <color name="starry_card_stroke">#4D4F8DFF</color>
+    <color name="starry_success">#7BE9CF</color>
+    <color name="starry_card_fill">#EF1F1C3C</color>
+    <color name="starry_card_stroke">#2BCAC3FF</color>
     <color name="starry_tile_on_fill">#C20C2D73</color>
     <color name="starry_tile_on_stroke">#CC3D9BFF</color>
     <color name="starry_tile_on_halo">#332F8BFF</color>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="prefs_advanced_session">Advanced features lock automatically when the app process ends.</string>
+    <string name="prefs_advanced_connection">Connection &amp; permissions</string>
+    <string name="prefs_advanced_files">Files &amp; forwarding</string>
+    <string name="prefs_advanced_permissions_hint">Gallery, notifications, battery limits and background diagnostics</string>
+</resources>

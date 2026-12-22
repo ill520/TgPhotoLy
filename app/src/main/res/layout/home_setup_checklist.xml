@@ -54,8 +54,9 @@
             style="@style/Widget.TgPhotoLy.TextButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:foreground="@drawable/onboarding_focus"
             android:text="@string/setup_skip"
-            android:textColor="@color/app_muted" />
+            android:textColor="@color/app_ink_soft" />
     </LinearLayout>
 
     <ProgressBar

@@ -43,17 +43,18 @@
             style="@style/Widget.TgPhotoLy.BackgroundHealth.Card"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            app:glassVariant="card">
+            app:glassVariant="hero">
 
             <TextView
-                style="@style/Widget.TgPhotoLy.BackgroundHealth.Title"
+                style="@style/Widget.TgPhotoLy.PreferenceHeading"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:drawableStart="@drawable/ic_record_refresh"
                 android:text="@string/background_health_sync_title" />
 
             <TextView
                 android:id="@+id/backgroundHealthSyncState"
-                style="@style/Widget.TgPhotoLy.BackgroundHealth.Detail"
+                style="@style/Widget.TgPhotoLy.PreferenceDetail"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:accessibilityLiveRegion="polite" />
@@ -66,7 +67,7 @@
 
             <TextView
                 android:id="@+id/backgroundHealthLastExit"
-                style="@style/Widget.TgPhotoLy.BackgroundHealth.Detail"
+                style="@style/Widget.TgPhotoLy.PreferenceDetail"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content" />
         </com.local.tgphotosync.FrostedGlassLayout>
@@ -79,9 +80,10 @@
             app:glassVariant="card">
 
             <TextView
-                style="@style/Widget.TgPhotoLy.BackgroundHealth.Title"
+                style="@style/Widget.TgPhotoLy.PreferenceHeading"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:drawableStart="@drawable/ic_home_source_photo"
                 android:text="@string/background_health_media_title" />
 
             <TextView
@@ -91,14 +93,14 @@
                 android:layout_height="wrap_content" />
 
             <TextView
-                style="@style/Widget.TgPhotoLy.BackgroundHealth.Detail"
+                style="@style/Widget.TgPhotoLy.PreferenceDetail"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="@string/background_health_media_help" />
 
             <Button
                 android:id="@+id/btnBackgroundHealthMedia"
-                style="@style/Widget.TgPhotoLy.Secondary"
+                style="@style/Widget.TgPhotoLy.PreferenceAction"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/ui_space_8"
@@ -113,7 +115,7 @@
             app:glassVariant="card">
 
             <TextView
-                style="@style/Widget.TgPhotoLy.BackgroundHealth.Title"
+                style="@style/Widget.TgPhotoLy.PreferenceHeading"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="@string/background_health_notification_title" />
@@ -133,7 +135,7 @@
 
             <Button
                 android:id="@+id/btnBackgroundHealthNotifications"
-                style="@style/Widget.TgPhotoLy.Secondary"
+                style="@style/Widget.TgPhotoLy.PreferenceAction"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/ui_space_8"
@@ -148,7 +150,7 @@
             app:glassVariant="card">
 
             <TextView
-                style="@style/Widget.TgPhotoLy.BackgroundHealth.Title"
+                style="@style/Widget.TgPhotoLy.PreferenceHeading"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="@string/background_health_battery_title" />
@@ -167,13 +169,13 @@
 
             <TextView
                 android:id="@+id/backgroundHealthPowerSaverState"
-                style="@style/Widget.TgPhotoLy.BackgroundHealth.Detail"
+                style="@style/Widget.TgPhotoLy.PreferenceDetail"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content" />
 
             <Button
                 android:id="@+id/btnBackgroundHealthBattery"
-                style="@style/Widget.TgPhotoLy.Secondary"
+                style="@style/Widget.TgPhotoLy.PreferenceAction"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/ui_space_8"
@@ -188,20 +190,21 @@
             app:glassVariant="card">
 
             <TextView
-                style="@style/Widget.TgPhotoLy.BackgroundHealth.Title"
+                style="@style/Widget.TgPhotoLy.PreferenceHeading"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:drawableStart="@drawable/ic_row_network"
                 android:text="@string/background_health_network_title" />
 
             <TextView
                 android:id="@+id/backgroundHealthNetworkState"
-                style="@style/Widget.TgPhotoLy.BackgroundHealth.Detail"
+                style="@style/Widget.TgPhotoLy.PreferenceDetail"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content" />
 
             <Button
                 android:id="@+id/btnBackgroundHealthNetwork"
-                style="@style/Widget.TgPhotoLy.Secondary"
+                style="@style/Widget.TgPhotoLy.PreferenceAction"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/ui_space_8"
@@ -209,7 +212,7 @@
 
             <Button
                 android:id="@+id/btnBackgroundHealthDataSaver"
-                style="@style/Widget.TgPhotoLy.Secondary"
+                style="@style/Widget.TgPhotoLy.PreferenceAction"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/ui_space_8"
@@ -227,13 +230,13 @@
             app:glassVariant="card">
 
             <TextView
-                style="@style/Widget.TgPhotoLy.BackgroundHealth.Title"
+                style="@style/Widget.TgPhotoLy.PreferenceHeading"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="@string/background_health_redmi_title" />
 
             <TextView
-                style="@style/Widget.TgPhotoLy.BackgroundHealth.Detail"
+                style="@style/Widget.TgPhotoLy.PreferenceDetail"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="@string/background_health_redmi_steps" />
@@ -246,7 +249,7 @@
 
             <Button
                 android:id="@+id/btnBackgroundHealthRedmi"
-                style="@style/Widget.TgPhotoLy.Secondary"
+                style="@style/Widget.TgPhotoLy.PreferenceAction"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/ui_space_8"

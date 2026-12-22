@@ -26,6 +26,7 @@
         android:paddingBottom="@dimen/ui_space_12">
 
         <ImageView
+            android:id="@+id/homeHistoryArt"
             android:layout_width="40dp"
             android:layout_height="40dp"
             android:background="@drawable/setup_badge_next"
@@ -43,6 +44,7 @@
             android:orientation="vertical">
 
             <TextView
+                android:id="@+id/homeHistoryTitle"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:fontFamily="sans-serif-medium"
@@ -51,6 +53,7 @@
                 android:textSize="@dimen/ui_body_text" />
 
             <TextView
+                android:id="@+id/homeHistoryDetail"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
@@ -60,6 +63,7 @@
         </LinearLayout>
 
         <ImageView
+            android:id="@+id/homeHistoryArrow"
             android:layout_width="20dp"
             android:layout_height="20dp"
             android:importantForAccessibility="no"

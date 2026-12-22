@@ -42,7 +42,8 @@
             android:layout_marginBottom="@dimen/ui_space_12"
             android:drawableStart="@drawable/ic_row_lock"
             android:drawablePadding="@dimen/ui_space_8"
-            android:maxLines="3"
+            android:foreground="@drawable/onboarding_focus"
+            android:maxLines="5"
             android:text="@string/pin_unlock_token"
             android:visibility="gone" />
 
@@ -51,33 +52,16 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:padding="@dimen/ui_space_16"
+            android:padding="@dimen/ui_space_12"
             app:glassVariant="card">
 
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:labelFor="@id/etToken"
                 android:text="@string/settings_realtime_token_title"
                 android:textColor="@color/app_ink"
                 android:textSize="@dimen/ui_section_title"
-                android:fontFamily="sans-serif-medium" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/ui_space_8"
-                android:text="@string/settings_realtime_token_help"
-                android:textColor="@color/app_muted"
-                android:textSize="@dimen/ui_body_text" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/ui_space_16"
-                android:labelFor="@id/etToken"
-                android:text="@string/bot_token_label"
-                android:textColor="@color/app_ink"
-                android:textSize="@dimen/ui_control_text"
                 android:fontFamily="sans-serif-medium" />
 
             <LinearLayout
@@ -94,8 +78,8 @@
                     android:layout_weight="1"
                     android:ellipsize="end"
                     android:background="@drawable/settings_input_background"
-                    android:hint="@string/bot_token_hint"
-                    android:imeOptions="actionDone|flagNoPersonalizedLearning"
+                    android:hint="@string/onboarding_token_hint"
+                    android:imeOptions="actionDone|flagNoPersonalizedLearning|flagNoExtractUi"
                     android:importantForAutofill="no"
                     android:inputType="textPassword"
                     android:minHeight="52dp"
@@ -109,7 +93,8 @@
 
                 <ImageButton
                     android:id="@+id/btnToggleToken"
-                    style="@style/TokenEyeButton" />
+                    style="@style/TokenEyeButton"
+                    android:foreground="@drawable/onboarding_focus" />
 
             </LinearLayout>
 
@@ -119,13 +104,10 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/ui_space_8"
                 android:accessibilityLiveRegion="polite"
+                android:lineSpacingExtra="2dp"
                 android:textColor="@color/app_muted"
                 android:textSize="@dimen/ui_body_text"
                 android:visibility="gone" />
-
-            <Button
-                android:id="@+id/btnRealtimeTokenGuide"
-                style="@style/TokenGuideLink" />
 
             <Button
                 android:id="@+id/btnSaveSettings"
@@ -133,7 +115,26 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/ui_space_12"
+                android:foreground="@drawable/onboarding_focus"
+                android:maxLines="4"
                 android:text="@string/forwarding_save_token" />
+
+            <Button
+                android:id="@+id/btnRealtimeTokenGuide"
+                style="@style/TokenGuideLink"
+                android:layout_marginTop="@dimen/ui_space_4"
+                android:drawableEnd="@drawable/ic_row_chevron"
+                android:drawableTint="@color/app_accent"
+                android:foreground="@drawable/onboarding_focus"
+                android:maxLines="5"
+                android:paddingStart="@dimen/ui_space_8"
+                android:textColor="@color/app_accent" />
+
+            <TextView
+                style="@style/Widget.TgPhotoLy.SettingsHint"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/settings_realtime_token_help" />
 
         </com.local.tgphotosync.FrostedGlassLayout>
 
@@ -144,6 +145,8 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/ui_space_12"
+            android:foreground="@drawable/onboarding_focus"
+            android:maxLines="5"
             android:text="@string/token_next_routes" />
 
         <TextView
@@ -161,6 +164,8 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/ui_space_8"
+            android:foreground="@drawable/onboarding_focus"
+            android:maxLines="5"
             android:text="@string/transfer_export" />
 
         <Button
@@ -169,6 +174,8 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/ui_space_8"
+            android:foreground="@drawable/onboarding_focus"
+            android:maxLines="5"
             android:text="@string/transfer_import" />
 
     </LinearLayout>

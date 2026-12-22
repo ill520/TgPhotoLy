@@ -13,16 +13,17 @@
         android:duplicateParentState="true"
         android:minHeight="72dp"
         android:orientation="vertical"
-        android:padding="@dimen/ui_space_16">
+        android:paddingHorizontal="@dimen/ui_space_16"
+        android:paddingVertical="@dimen/ui_space_12">
 
         <TextView
             android:id="@+id/recordRowMeta"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:textColor="@color/app_muted"
-            android:textSize="@dimen/ui_caption_text"
-            android:ellipsize="end"
-            android:maxLines="2" />
+            android:fontFamily="sans-serif-medium"
+            android:fontFeatureSettings="tnum"
+            android:textColor="@color/app_ink_soft"
+            android:textSize="@dimen/ui_caption_text" />
 
         <TextView
             android:id="@+id/failureFileName"
@@ -30,7 +31,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/ui_space_4"
             android:ellipsize="end"
-            android:maxLines="2"
+            android:maxLines="3"
             android:textColor="@color/app_ink"
             android:textSize="@dimen/ui_control_text"
             android:fontFamily="sans-serif-medium" />
@@ -40,9 +41,8 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/ui_space_4"
-            android:ellipsize="end"
-            android:maxLines="3"
-            android:textColor="@color/app_muted"
+            android:lineSpacingExtra="2dp"
+            android:textColor="@color/app_ink_soft"
             android:textSize="@dimen/ui_body_text" />
 
         <TextView
@@ -50,10 +50,14 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/ui_space_8"
+            android:drawableEnd="@drawable/ic_row_chevron"
+            android:drawablePadding="@dimen/ui_space_4"
+            android:drawableTint="@color/app_accent"
+            android:gravity="end|center_vertical"
             android:importantForAccessibility="no"
             android:text="@string/record_view_details"
-            android:textColor="@color/app_ink"
-            android:textSize="@dimen/ui_body_text"
+            android:textColor="@color/app_accent"
+            android:textSize="@dimen/ui_caption_text"
             android:fontFamily="sans-serif-medium" />
     </LinearLayout>
 </LinearLayout>

@@ -68,7 +68,8 @@ internal object GlassWindowHelper {
         }
         window.setBackgroundDrawable(backdrop)
         val glow = AuroraGlowView(activity)
-        glow.lightButton(activity.findViewById(R.id.btnOverviewRealtime))
+        // 星弧按钮自绘发光盘，普通按钮的高光会在盘面外形成游离白斑。
+        if (appearance != Appearance.STARRY) glow.lightButton(activity.findViewById(R.id.btnOverviewRealtime))
         glow.lightButton(activity.findViewById(R.id.btnStart))
         val content = activity.findViewById<FrameLayout>(android.R.id.content)
         content.addView(

@@ -55,12 +55,8 @@
                 android:textSize="@dimen/ui_section_title" />
 
             <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/ui_space_16"
-                android:text="@string/token_guide_step_search"
-                android:textColor="@color/app_ink"
-                android:textSize="@dimen/ui_body_text" />
+                style="@style/Widget.TgPhotoLy.TokenGuideStep"
+                android:text="@string/token_guide_step_search" />
 
             <ImageView
                 android:layout_width="match_parent"
@@ -77,15 +73,13 @@
                 style="@style/Widget.TgPhotoLy.TextButton"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:foreground="@drawable/onboarding_focus"
+                android:maxLines="5"
                 android:text="@string/token_guide_open_official" />
 
             <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/ui_space_16"
-                android:text="@string/token_guide_step_newbot"
-                android:textColor="@color/app_ink"
-                android:textSize="@dimen/ui_body_text" />
+                style="@style/Widget.TgPhotoLy.TokenGuideStep"
+                android:text="@string/token_guide_step_newbot" />
 
             <ImageView
                 android:layout_width="match_parent"
@@ -98,12 +92,8 @@
                 android:src="@drawable/token_guide_newbot" />
 
             <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/ui_space_16"
-                android:text="@string/token_guide_step_username"
-                android:textColor="@color/app_ink"
-                android:textSize="@dimen/ui_body_text" />
+                style="@style/Widget.TgPhotoLy.TokenGuideStep"
+                android:text="@string/token_guide_step_username" />
 
             <ImageView
                 android:layout_width="match_parent"
@@ -116,12 +106,8 @@
                 android:src="@drawable/token_guide_username" />
 
             <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/ui_space_16"
-                android:text="@string/token_guide_step_copy"
-                android:textColor="@color/app_ink"
-                android:textSize="@dimen/ui_body_text" />
+                style="@style/Widget.TgPhotoLy.TokenGuideStep"
+                android:text="@string/token_guide_step_copy" />
 
             <ImageView
                 android:layout_width="match_parent"
@@ -134,12 +120,8 @@
                 android:src="@drawable/token_guide_copy" />
 
             <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/ui_space_16"
-                android:text="@string/token_guide_step_save"
-                android:textColor="@color/app_ink"
-                android:textSize="@dimen/ui_body_text" />
+                style="@style/Widget.TgPhotoLy.TokenGuideStep"
+                android:text="@string/token_guide_step_save" />
 
             <ImageView
                 android:id="@+id/guideSaveIllustration"
@@ -190,12 +172,22 @@
                     android:textSize="@dimen/ui_body_text" />
             </LinearLayout>
 
+            <TextView
+                style="@style/Widget.TgPhotoLy.SettingsHint"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/ui_space_12"
+                android:text="@string/onboarding_token_retry"
+                android:textColor="@color/app_ink_soft" />
+
             <Button
                 android:id="@+id/btnGuideReturnToToken"
                 style="@style/Widget.TgPhotoLy.Secondary"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/ui_space_16"
+                android:foreground="@drawable/onboarding_focus"
+                android:maxLines="5"
                 android:text="@string/token_guide_go_to_field" />
         </com.local.tgphotosync.FrostedGlassLayout>
 

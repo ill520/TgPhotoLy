@@ -60,7 +60,7 @@ EXPECT = {
     "gallery-changed-while-running": ("changed_receipt_progress",),
     "bounded-live-retry": ("bounded_ordered_retry",),
     "gallery-history-resume": ("gallery_history_first_pause_and_resume", "gallery_history_receipt_checkpoint"),
-    "home-sync-counts": ("home_sync_counts", "home_elapsed_timer"),
+    "home-sync-counts": ("home_sync_counts", "home_elapsed_timer", "star_flight"),
     "history-wait-notice": ("history_wait_notice", "end_history_priority_from_notice", "history_rejection_isolated",
                             "live_index_failure_isolated"),
     "realtime-divider-rejected": ("realtime_divider_rejected", "blocking_receipt_snapshot", "channel_recheck"),

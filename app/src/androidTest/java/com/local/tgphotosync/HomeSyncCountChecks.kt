@@ -142,6 +142,8 @@ internal fun checkHomeSyncCounts(test: Instrumentation, output: Bundle) {
         test.runOnMainSync { check(activity.findViewById<Button>(R.id.btnOverviewRealtime).text.toString() == "实时同步") }
         start(activity)
         checkCounts(activity, 0, 0)
+        val flight = StarFlightChecks(test, activity)
+        flight.visitSettingsAndReturn()
         // 开启后按钮第二行显示「已开启 时:分:秒」，并随时间递增。
         val elapsedPattern = Regex("已开启 (\\d{2}):(\\d{2}):(\\d{2})")
         fun elapsedSeconds(): Long? {
@@ -169,10 +171,15 @@ internal fun checkHomeSyncCounts(test: Instrumentation, output: Bundle) {
         }
         checkCounts(activity, 1, 2)
         check(requests.toSet() == expected && requests.size == expected.size)
+        flight.focusBeforePause()
         tapButton(activity)
         await("主页实时同步已停止", ::stopFinished)
+        await("暂停后主页恢复可操作", flight::readyAfterPause)
+        flight.checkPaused()
         start(activity)
         checkCounts(activity, 0, 0)
+        flight.checkResumed()
+        output.putString("star_flight", "PASS: flight clock and Button semantics, settings round trip, focus retained on pause, restart")
         check(requests.toSet() == expected && requests.size == expected.size)
         output.putString("home_sync_counts", "PASS: 1 photo and 2 videos confirmed with simulated receipts; new session showed 0/0; no test or listening prompt on home")
     } finally {

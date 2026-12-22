@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 使用说明入口：两本说明放进同一张卡片，带图标和向右箭头，一看就知道可以点。 -->
+<!-- 使用说明入口：新手清单、用户说明和开发者说明。 -->
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
@@ -39,21 +39,21 @@
 
             <Button
                 android:id="@+id/btnReopenSetup"
-                style="@style/Widget.TgPhotoLy.DrawerItem"
+                style="@style/Widget.TgPhotoLy.GuideEntry"
                 android:drawableEnd="@drawable/ic_row_chevron"
                 android:drawableStart="@drawable/ic_records"
                 android:text="@string/guide_setup_name" />
 
             <Button
                 android:id="@+id/btnUserGuide"
-                style="@style/Widget.TgPhotoLy.DrawerItem"
+                style="@style/Widget.TgPhotoLy.GuideEntry"
                 android:drawableEnd="@drawable/ic_row_chevron"
                 android:drawableStart="@drawable/ic_drawer_help"
                 android:text="@string/guide_user_name" />
 
             <Button
                 android:id="@+id/btnDeveloperGuide"
-                style="@style/Widget.TgPhotoLy.DrawerItem"
+                style="@style/Widget.TgPhotoLy.GuideEntry"
                 android:layout_marginBottom="0dp"
                 android:drawableEnd="@drawable/ic_row_chevron"
                 android:drawableStart="@drawable/ic_settings"

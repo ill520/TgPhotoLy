@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- 横屏主页：左栏放新手清单 / 后台状态，右栏放主按钮、来源卡片、补传入口和传输提醒，一屏看全。 -->
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<com.local.tgphotosync.StarFlightScene xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -27,6 +27,12 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:orientation="vertical">
+
+            <Space
+                android:id="@+id/flightWing"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:visibility="gone" />
 
             <include layout="@layout/home_setup_checklist" />
 
@@ -93,4 +99,4 @@
             <include layout="@layout/home_transfer_alert" />
         </LinearLayout>
     </LinearLayout>
-</ScrollView>
+</com.local.tgphotosync.StarFlightScene>

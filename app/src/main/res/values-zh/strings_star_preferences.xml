@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="prefs_advanced_session">应用进程退出后，高级功能会自动锁定。</string>
+    <string name="prefs_advanced_connection">连接与权限</string>
+    <string name="prefs_advanced_files">文件与转发</string>
+    <string name="prefs_advanced_permissions_hint">检查相册、通知、电池限制和后台运行状态</string>
+</resources>

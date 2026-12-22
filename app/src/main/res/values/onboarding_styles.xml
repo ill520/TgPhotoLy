@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Widget.TgPhotoLy.GuideEntry" parent="Widget.TgPhotoLy.DrawerItem">
+        <item name="android:foreground">@drawable/onboarding_focus</item>
+        <item name="android:minHeight">60dp</item>
+        <item name="android:paddingStart">@dimen/ui_space_12</item>
+        <item name="android:paddingEnd">@dimen/ui_space_12</item>
+        <item name="android:drawablePadding">@dimen/ui_space_8</item>
+        <item name="android:drawableTint">@color/app_accent</item>
+        <item name="android:maxLines">5</item>
+    </style>
+
+    <style name="Widget.TgPhotoLy.TokenGuideStep" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">@dimen/ui_space_16</item>
+        <item name="android:lineSpacingExtra">3dp</item>
+        <item name="android:textColor">@color/app_ink</item>
+        <item name="android:textSize">@dimen/ui_body_text</item>
+    </style>
+</resources>

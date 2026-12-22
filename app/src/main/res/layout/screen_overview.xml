@@ -119,6 +119,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/ui_space_8"
                 android:accessibilityLiveRegion="polite"
+                android:lineSpacingExtra="2dp"
                 android:textColor="@color/app_muted"
                 android:textSize="@dimen/ui_body_text"
                 android:visibility="gone" />
@@ -133,6 +134,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/ui_space_12"
+                android:maxLines="4"
                 android:text="@string/settings_save_history_token" />
 
         </com.local.tgphotosync.FrostedGlassLayout>
@@ -188,15 +190,14 @@
                     android:accessibilityLiveRegion="polite"
                     android:fontFamily="sans-serif-medium"
                     android:textColor="@color/app_hero_text"
-                    android:textSize="@dimen/ui_caption_text"
-                    android:ellipsize="end"
-                    android:maxLines="2" />
+                    android:textSize="@dimen/ui_control_text" />
             </LinearLayout>
 
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/ui_space_12"
+                android:gravity="center"
                 android:text="@string/dashboard_uploaded"
                 android:textColor="@color/app_hero_muted"
                 android:textSize="@dimen/ui_body_text" />
@@ -210,24 +211,31 @@
 
                 <TextView
                     android:id="@+id/tvUploadValue"
-                    android:layout_width="wrap_content"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
+                    android:layout_weight="1.25"
+                    android:autoSizeMaxTextSize="32sp"
+                    android:autoSizeMinTextSize="@dimen/ui_caption_text"
+                    android:autoSizeStepGranularity="1sp"
+                    android:autoSizeTextType="uniform"
                     android:fontFamily="sans-serif-medium"
+                    android:fontFeatureSettings="tnum"
+                    android:gravity="end"
                     android:includeFontPadding="false"
                     android:importantForAccessibility="no"
                     android:maxLines="1"
                     android:textColor="@color/app_hero_text"
-                    android:textSize="36sp" />
+                    android:textSize="32sp" />
 
                 <TextView
                     android:id="@+id/tvProgress"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="@dimen/ui_space_8"
-                    android:layout_marginBottom="@dimen/ui_space_4"
                     android:layout_weight="1"
+                    android:fontFeatureSettings="tnum"
                     android:importantForAccessibility="no"
-                    android:textColor="@color/app_hero_muted"
+                    android:textColor="@color/app_ink_soft"
                     android:textSize="@dimen/ui_control_text" />
             </LinearLayout>
 
@@ -266,6 +274,8 @@
                         android:id="@+id/pendingCount"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:fontFeatureSettings="tnum"
+                        android:gravity="center"
                         android:textColor="@color/app_hero_text"
                         android:textSize="@dimen/ui_section_title"
                         android:textStyle="bold" />
@@ -273,6 +283,7 @@
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:gravity="center"
                         android:text="@string/dashboard_pending"
                         android:textColor="@color/app_hero_muted"
                         android:textSize="@dimen/ui_caption_text" />
@@ -288,13 +299,14 @@
                     android:focusable="true"
                     android:minHeight="@dimen/ui_touch_target"
                     android:orientation="vertical"
-                    android:paddingHorizontal="@dimen/ui_space_8"
-                    android:paddingTop="@dimen/ui_space_4">
+                    android:padding="@dimen/ui_space_4">
 
                     <TextView
                         android:id="@+id/failedCount"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:fontFeatureSettings="tnum"
+                        android:gravity="center"
                         android:importantForAccessibility="no"
                         android:textColor="@color/app_danger"
                         android:textSize="@dimen/ui_section_title"
@@ -303,6 +315,7 @@
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:gravity="center"
                         android:importantForAccessibility="no"
                         android:text="@string/dashboard_failed_link"
                         android:textColor="@color/app_hero_text"
@@ -320,6 +333,8 @@
                         android:id="@+id/skippedCount"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:fontFeatureSettings="tnum"
+                        android:gravity="center"
                         android:textColor="@color/app_hero_text"
                         android:textSize="@dimen/ui_section_title"
                         android:textStyle="bold" />
@@ -327,6 +342,7 @@
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:gravity="center"
                         android:text="@string/dashboard_skipped"
                         android:textColor="@color/app_hero_muted"
                         android:textSize="@dimen/ui_caption_text" />
@@ -341,6 +357,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:minHeight="48dp"
+            android:maxLines="5"
             android:visibility="gone" />
 
         <Button
@@ -349,6 +366,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/ui_space_12"
+            android:maxLines="4"
             android:text="@string/overview_start_history" />
 
         <Button
@@ -357,6 +375,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/ui_space_8"
+            android:maxLines="4"
             android:text="@string/end_history_priority"
             android:visibility="gone" />
 
@@ -366,6 +385,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/ui_space_12"
+            android:maxLines="4"
             android:text="@string/overview_pause_history"
             android:visibility="gone" />
 
@@ -382,10 +402,9 @@
                 android:id="@+id/tvLog"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:textColor="@color/app_muted"
-                android:textSize="@dimen/ui_body_text"
-                android:ellipsize="end"
-                android:maxLines="5" />
+                android:lineSpacingExtra="2dp"
+                android:textColor="@color/app_ink_soft"
+                android:textSize="@dimen/ui_body_text" />
 
             <Button
                 android:id="@+id/btnTargetQueue"
@@ -493,9 +512,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/ui_space_8"
                 android:textColor="@color/app_muted"
-                android:textSize="@dimen/ui_caption_text"
-                android:ellipsize="end"
-                android:maxLines="6" />
+                android:textSize="@dimen/ui_caption_text" />
 
             <TextView
                 android:id="@+id/albumScopeHelp"
@@ -519,6 +536,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginEnd="@dimen/ui_space_8"
                     android:layout_weight="1"
+                    android:maxLines="5"
                     android:text="@string/refresh_media_counts" />
 
                 <Button
@@ -527,6 +545,7 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
+                    android:maxLines="5"
                     android:text="@string/media_permissions" />
             </LinearLayout>
         </com.local.tgphotosync.FrostedGlassLayout>
@@ -537,6 +556,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/ui_space_16"
+            android:maxLines="4"
             android:text="@string/nav_history_logs" />
 
         <FrameLayout

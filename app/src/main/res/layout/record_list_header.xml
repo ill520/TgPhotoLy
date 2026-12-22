@@ -17,6 +17,8 @@
         <Button
             android:id="@+id/btnFilterAll"
             style="@style/Widget.TgPhotoLy.RecordFilter"
+            android:maxLines="4"
+            android:textSize="@dimen/ui_caption_text"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
@@ -25,6 +27,8 @@
         <Button
             android:id="@+id/btnFilterSuccess"
             style="@style/Widget.TgPhotoLy.RecordFilter"
+            android:maxLines="4"
+            android:textSize="@dimen/ui_caption_text"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginStart="@dimen/ui_space_4"
@@ -34,6 +38,8 @@
         <Button
             android:id="@+id/btnFilterFailure"
             style="@style/Widget.TgPhotoLy.RecordFilter"
+            android:maxLines="4"
+            android:textSize="@dimen/ui_caption_text"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginStart="@dimen/ui_space_4"
@@ -43,6 +49,8 @@
         <Button
             android:id="@+id/btnFilterSkip"
             style="@style/Widget.TgPhotoLy.RecordFilter"
+            android:maxLines="4"
+            android:textSize="@dimen/ui_caption_text"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginStart="@dimen/ui_space_4"
@@ -66,7 +74,8 @@
             android:accessibilityLiveRegion="polite"
             android:drawablePadding="@dimen/ui_space_8"
             android:drawableTint="@color/app_accent"
-            android:textColor="@color/app_muted"
+            android:lineSpacingExtra="2dp"
+            android:textColor="@color/app_ink_soft"
             android:textSize="@dimen/ui_body_text" />
     </com.local.tgphotosync.FrostedGlassLayout>
 
@@ -75,6 +84,8 @@
         style="@style/Widget.TgPhotoLy.Secondary"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/ui_space_8"
+        android:maxLines="6"
         android:text="@string/gallery_review_uncertain"
         android:visibility="gone" />
 
@@ -83,6 +94,8 @@
         style="@style/Widget.TgPhotoLy.Secondary"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/ui_space_8"
+        android:maxLines="6"
         android:text="@string/gallery_retry_reads"
         android:visibility="gone" />
 
@@ -92,6 +105,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="@dimen/ui_space_8"
+        android:maxLines="6"
         android:text="@string/failure_retry_all"
         android:visibility="gone" />
 </LinearLayout>

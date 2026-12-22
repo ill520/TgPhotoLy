@@ -37,26 +37,23 @@
         <com.local.tgphotosync.FrostedGlassLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/ui_space_12"
             android:orientation="vertical"
             android:padding="@dimen/ui_space_16"
             app:glassVariant="card">
 
             <TextView
+                style="@style/Widget.TgPhotoLy.PreferenceHeading"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="@string/settings_device_permissions"
-                android:textColor="@color/app_ink"
-                android:textSize="@dimen/ui_section_title"
-                android:fontFamily="sans-serif-medium" />
+                android:drawableStart="@drawable/ic_row_permissions"
+                android:text="@string/settings_device_permissions" />
 
             <TextView
+                style="@style/Widget.TgPhotoLy.SettingsHint"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/ui_space_8"
-                android:text="@string/settings_media_access"
-                android:textColor="@color/app_muted"
-                android:textSize="@dimen/ui_body_text" />
+                android:text="@string/settings_media_access" />
 
             <Button
                 android:id="@+id/btnMediaPermissions"
@@ -64,6 +61,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/ui_space_8"
+                android:maxLines="6"
                 android:text="@string/settings_manage_media" />
 
             <View
@@ -81,15 +79,14 @@
                 android:visibility="gone">
 
                 <TextView
+                    style="@style/Widget.TgPhotoLy.SettingsHint"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="@string/settings_media_location_explanation"
-                    android:textColor="@color/app_muted"
-                    android:textSize="@dimen/ui_body_text" />
+                    android:text="@string/settings_media_location_explanation" />
 
                 <Button
                     android:id="@+id/btnMediaLocation"
-                    style="@style/Widget.TgPhotoLy.Secondary"
+                    style="@style/Widget.TgPhotoLy.PreferenceAction"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="@dimen/ui_space_8"
@@ -104,19 +101,40 @@
             </LinearLayout>
 
             <TextView
+                style="@style/Widget.TgPhotoLy.PreferenceHeading"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="@string/settings_notice_access"
-                android:textColor="@color/app_muted"
-                android:textSize="@dimen/ui_body_text" />
+                android:text="@string/background_health_notification_title" />
+
+            <TextView
+                style="@style/Widget.TgPhotoLy.SettingsHint"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/ui_space_8"
+                android:text="@string/settings_notice_access" />
 
             <Button
                 android:id="@+id/btnNotificationSettings"
-                style="@style/Widget.TgPhotoLy.Secondary"
+                style="@style/Widget.TgPhotoLy.PreferenceAction"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/ui_space_8"
                 android:text="@string/settings_manage_notices" />
+
+            <Button
+                android:id="@+id/btnSyncNoticeSettings"
+                style="@style/Widget.TgPhotoLy.PreferenceAction"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/ui_space_8"
+                android:text="@string/sync_notice_settings" />
+
+            <TextView
+                style="@style/Widget.TgPhotoLy.SettingsHint"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/ui_space_8"
+                android:text="@string/sync_notice_help" />
 
         </com.local.tgphotosync.FrostedGlassLayout>
 
@@ -129,20 +147,18 @@
             app:glassVariant="card">
 
             <TextView
+                style="@style/Widget.TgPhotoLy.PreferenceHeading"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="@string/background_title"
-                android:textColor="@color/app_ink"
-                android:textSize="@dimen/ui_section_title"
-                android:fontFamily="sans-serif-medium" />
+                android:drawableStart="@drawable/ic_record_refresh"
+                android:text="@string/background_title" />
 
             <TextView
+                style="@style/Widget.TgPhotoLy.SettingsHint"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/ui_space_8"
-                android:text="@string/background_description"
-                android:textColor="@color/app_muted"
-                android:textSize="@dimen/ui_body_text" />
+                android:text="@string/background_description" />
 
             <androidx.appcompat.widget.SwitchCompat
                 android:id="@+id/swResumeAfterBoot"
@@ -154,46 +170,31 @@
                 android:text="@string/background_resume_switch"
                 android:textColor="@color/app_ink"
                 android:textSize="@dimen/ui_control_text"
+                app:switchPadding="@dimen/ui_space_8"
                 app:thumbTint="@color/switch_thumb_tint"
                 app:trackTint="@color/switch_track_tint"
                 android:background="@drawable/glass_press_darken_rounded" />
 
             <TextView
+                style="@style/Widget.TgPhotoLy.SettingsHint"
                 android:id="@+id/tvBackgroundStatus"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:accessibilityLiveRegion="polite"
-                android:textColor="@color/app_muted"
-                android:textSize="@dimen/ui_body_text" />
-
-            <Button
-                android:id="@+id/btnSyncNoticeSettings"
-                style="@style/Widget.TgPhotoLy.Secondary"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/ui_space_8"
-                android:text="@string/sync_notice_settings" />
+                android:layout_marginTop="@dimen/ui_space_4"
+                android:accessibilityLiveRegion="polite" />
 
             <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/sync_notice_help"
-                android:textColor="@color/app_muted"
-                android:textSize="@dimen/ui_body_text" />
-
-            <TextView
+                style="@style/Widget.TgPhotoLy.SettingsHint"
                 android:id="@+id/tvRedmiBackgroundHelp"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/ui_space_8"
                 android:text="@string/background_redmi_help"
-                android:textColor="@color/app_muted"
-                android:textSize="@dimen/ui_body_text"
                 android:visibility="gone" />
 
             <Button
                 android:id="@+id/btnBackgroundBatterySettings"
-                style="@style/Widget.TgPhotoLy.Secondary"
+                style="@style/Widget.TgPhotoLy.PreferenceAction"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/ui_space_8"
@@ -201,7 +202,7 @@
 
             <Button
                 android:id="@+id/btnBackgroundHealth"
-                style="@style/Widget.TgPhotoLy.Secondary"
+                style="@style/Widget.TgPhotoLy.PreferenceAction"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/ui_space_8"

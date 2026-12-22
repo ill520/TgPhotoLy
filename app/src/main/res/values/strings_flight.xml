@@ -1,0 +1,6 @@
+<resources>
+    <string name="flight_continue">Resume sync</string>
+    <string name="flight_configure">Finish setup</string>
+    <string name="flight_start">Start sync</string>
+    <string name="flight_previous">Last sync · %1$s photos and %2$s videos</string>
+</resources>

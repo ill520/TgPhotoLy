@@ -2,11 +2,11 @@
 <!-- 新手向导：一屏欢迎 + 主页「开始前 4 步」清单。文字面向第一次用的人，少而直白。 -->
 <resources>
     <string name="welcome_title">Welcome to TgPhotoLy</string>
-    <string name="welcome_subtitle">Automatically save new photos, videos and recordings to your own Telegram.</string>
-    <string name="welcome_point_once">Set up once, then backups run in the background</string>
-    <string name="welcome_point_private">Sent straight to your Telegram, no third party</string>
-    <string name="welcome_point_steps">Follow the checklist and you\'re done in 4 steps</string>
-    <string name="welcome_need">All you need: a Telegram account you can sign in to</string>
+    <string name="welcome_subtitle">Back up photos, videos and recordings to a Telegram chat you choose.</string>
+    <string name="welcome_point_once"><b>Keep the originals</b>\nFiles on your phone stay unchanged.</string>
+    <string name="welcome_point_private"><b>Use your own bot</b>\nSend files directly to your chat, group or channel.</string>
+    <string name="welcome_point_steps"><b>Set up in four steps</b>\nReturn to any step from the checklist.</string>
+    <string name="welcome_need">Have your Telegram account ready before you start.</string>
     <string name="welcome_start">Start setup</string>
     <string name="welcome_skip">Skip, I\'ll do it myself</string>
 
@@ -17,13 +17,13 @@
     <string name="setup_skip_done">Checklist skipped. You can reopen it in \"Guide\"</string>
     <string name="setup_all_done">All set. Backups will now run in the background</string>
     <string name="setup_step_token">Create a bot and enter its token</string>
-    <string name="setup_step_token_hint">Get a token from @BotFather; there\'s an illustrated guide</string>
+    <string name="setup_step_token_hint">Copy the full token from @BotFather.</string>
     <string name="setup_step_target">Set the destination</string>
-    <string name="setup_step_target_hint">Where photos go: yourself, a group or a channel</string>
+    <string name="setup_step_target_hint">Check the name of the chat, group or channel.</string>
     <string name="setup_step_access">Allow required permissions</string>
-    <string name="setup_step_access_hint">Allow reading photos and sending notifications so backups can keep running</string>
+    <string name="setup_step_access_hint">Allow full gallery access and notifications. Check background limits.</string>
     <string name="setup_step_start">Start syncing</string>
-    <string name="setup_step_start_hint">One tap to start; it then runs in the background</string>
+    <string name="setup_step_start_hint">Tap to start syncing in the background.</string>
     <string name="setup_step_done">Done</string>
     <string name="setup_step_next">Next</string>
     <string name="setup_step_state_desc">Step %1$d, %2$s, %3$s</string>
@@ -31,4 +31,6 @@
 
     <string name="guide_setup_name">Setup checklist</string>
     <string name="guide_setup_reopened">The setup checklist is back on Home</string>
+    <string name="onboarding_token_hint">Paste token</string>
+    <string name="onboarding_token_retry">If the format is wrong, clear the field and paste only the token from @BotFather. Leave out the rest of the message.</string>
 </resources>
