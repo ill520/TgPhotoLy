@@ -184,6 +184,7 @@ internal class GalleryScanner(private val context: Context) {
                 val key = if (image) "img_$rawId" else "vid_$rawId"
                 val name = galleryDisplayName(it.getString(nameColumn), image, rawId)
                 val relativePath = it.stringOrNull(relativePathColumn) ?: legacyRelativePath(it.stringOrNull(legacyPathColumn))
+                if (RestoredMedia.isRestored(relativePath)) continue
                 val owner = it.stringOrNull(ownerColumn)
                 val origin = classifyPhotoOrigin(name, relativePath, owner, it.longOrNull(downloadColumn) == 1L)
                 val source = if (image) inferPhotoSource(name, relativePath, owner) else null

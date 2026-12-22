@@ -52,7 +52,16 @@ internal fun checkGalleryRecovery(context: Context) {
         val archive = db.beginPendingDelivery("archive:fixture", "legacy.zip", "archive-channel", "2000-03-01", false, LogMediaScope.HISTORY)
         db.writableDatabase.execSQL("INSERT INTO pending_archive_members VALUES (?, ?, ?)",
             arrayOf(archive, "img_4", archiveMember.name))
+        // 改键时取回凭证跟着走。目标编号已有凭证时保留新凭证，不能因唯一约束中断整次改键。
+        fun cloud(id: String, name: String, file: String) = db.saveCloudParts(CloudTarget(id, "test", 7, name, 1, null,
+            CloudForm.DOCUMENT, 1, 0), 1, listOf(StoredFile(file, 1, 1, StoredFile.DOCUMENT)))
+        cloud("img_1", sent.name, "moved")
+        cloud("img_2@$card", pending.name, "old")
+        cloud(pending.id, pending.name, "new")
         val held = db.reconcileGalleryKeys(gallery, initial)
+        fun cloudFile(id: String) = db.cloudFilesFor(listOf(id))[id]?.let { db.cloudParts(it.id).single().file.fileId }
+        check(cloudFile(sent.id) == "moved" && cloudFile("img_1") == null)
+        check(cloudFile(pending.id) == "new") { "改键覆盖了较新的取回凭证" }
         check(held == ambiguous.map { it.id }.toSet())
         check(db.getDoneRecords()[sent.id] == "ok" && "img_1" !in db.getDoneRecords())
         check(db.getPendingDeliveryHolds().map { it.channelKey to it.mediaId }

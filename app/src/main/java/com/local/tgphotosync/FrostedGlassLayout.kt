@@ -91,8 +91,6 @@ class FrostedGlassLayout @JvmOverloads constructor(
     private var rimMidColor = 0
     private var rimBottomColor = 0
 
-    private var liveBackdropSource: View? = null
-    private var liveCapturer: GlassBackdropEngine.LiveBackdropCapturer? = null
     private var lastWindowX = Int.MIN_VALUE
     private var lastWindowY = Int.MIN_VALUE
 
@@ -156,22 +154,6 @@ class FrostedGlassLayout @JvmOverloads constructor(
         setWillNotDraw(false)
         if (!flatSurface || starryPlate) resolveColors()
         applyElevationAndOutline()
-    }
-
-    fun bindLiveBackdrop(source: View) {
-        if (flatSurface) return
-        liveBackdropSource = source
-        if (liveCapturer == null) {
-            liveCapturer = GlassBackdropEngine.LiveBackdropCapturer()
-        }
-        liveCapturer?.markDirty()
-        invalidate()
-    }
-
-    fun invalidateLiveBackdrop() {
-        if (flatSurface) return
-        liveCapturer?.markDirty()
-        invalidate()
     }
 
     private fun resolveColors() {
@@ -259,7 +241,6 @@ class FrostedGlassLayout @JvmOverloads constructor(
         if (!flatSurface && viewTreeObserver.isAlive) {
             viewTreeObserver.removeOnScrollChangedListener(scrollListener)
         }
-        liveCapturer?.release()
         super.onDetachedFromWindow()
     }
 
@@ -365,15 +346,7 @@ class FrostedGlassLayout @JvmOverloads constructor(
         val save = canvas.save()
         canvas.clipPath(clipPath)
 
-        val source = liveBackdropSource
-        val drewLive = if (source != null && liveCapturer != null && !GlassBackdropEngine.isCapturingLiveBackdrop()) {
-            liveCapturer!!.drawLiveBackdrop(this, source, canvas, lastWindowX, lastWindowY, blurRadiusPx)
-        } else {
-            false
-        }
-        if (!drewLive) {
-            GlassBackdropEngine.drawWindowBackdrop(this, canvas, lastWindowX, lastWindowY, blurRadiusPx, backdropResource)
-        }
+        GlassBackdropEngine.drawWindowBackdrop(this, canvas, lastWindowX, lastWindowY, blurRadiusPx, backdropResource)
 
         // 1. 磨砂半透明基底渐变
         canvas.drawRect(boundsRect, tintPaint)

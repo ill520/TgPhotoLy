@@ -1,6 +1,7 @@
 package com.local.tgphotosync
 
 import android.content.Context
+import android.net.Uri
 import java.io.IOException
 import java.io.InterruptedIOException
 import java.net.InetSocketAddress
@@ -129,6 +130,20 @@ internal class TelegramRouteTransport(context: Context) {
             }
             "/bot$token/$method"
         }
+        return open(path, configure)
+    }
+
+    /** 打开 getFile 返回的下载地址。路径只接受 Telegram 的相对路径格式，不能借此访问其他地址。 */
+    fun connectFile(token: String, filePath: String, configure: (HttpsURLConnection) -> Unit = {}): TelegramRoutedConnection {
+        require(token.length <= 512 && BOT_TOKEN.matches(token)) { "Telegram 机器人令牌或请求方法无效。" }
+        val segments = filePath.split('/')
+        require(filePath.length <= 1024 && segments.none { it.isEmpty() || it == "." || it == ".." }) {
+            "Telegram 返回的文件路径无效。"
+        }
+        return open("/file/bot$token/" + segments.joinToString("/", transform = Uri::encode), configure)
+    }
+
+    private fun open(path: String, configure: (HttpsURLConnection) -> Unit): TelegramRoutedConnection {
         val endpoint = URL("https://api.telegram.org$path")
         val config = settings.read()
         val kind = settings.nodeKind()
@@ -183,6 +198,6 @@ internal class TelegramRouteTransport(context: Context) {
 
     companion object {
         private val BOT_TOKEN = Regex("[0-9]+:[A-Za-z0-9_-]+")
-        private val METHODS = setOf("getMe", "getChat", "getChatMember", "getUpdates", "sendMessage", "sendDocument", SEND_LIVE_PHOTO, SEND_MEDIA_GROUP)
+        private val METHODS = setOf("getFile", "getMe", "getChat", "getChatMember", "getUpdates", "sendMessage", "sendDocument", SEND_LIVE_PHOTO, SEND_MEDIA_GROUP)
     }
 }

@@ -20,7 +20,7 @@ GROUPS = {
     "appearance": ("appearance", "onboarding", "language-english"),
     "navigation": ("home-transfer-alerts", "home-sync-counts", "history-wait-notice"),
     "media": ("gallery-integrity", "gallery-integrity-flow", "motion-photo",
-              "motion-photo-realtime", "photo-attachment-privacy", "media-sources", "split-archive",
+              "motion-photo-realtime", "photo-attachment-privacy", "media-sources", "split-archive", "cloud-restore",
               "recording-sync", "recording-locked", "recording-share"),
     "permissions": ("notice-denied", "source-revocation", "gallery-locked", "security-boundaries",
                     "realtime-sources-all", "budget-timeout"),

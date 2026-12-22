@@ -31,8 +31,6 @@ internal object GlassBackdropEngine {
     private const val HARDWARE_DOWNSCALE = 8
     private const val FALLBACK_DOWNSCALE = 8
 
-    private var capturingLiveBackdrop = false
-
     private data class BackdropKey(@DrawableRes val resource: Int, val radius: Int)
 
     private class BackdropCache(
@@ -43,8 +41,6 @@ internal object GlassBackdropEngine {
         val renderNodes = HashMap<BackdropKey, Any>()
         val fallbackBitmaps = HashMap<BackdropKey, Bitmap>()
     }
-
-    fun isCapturingLiveBackdrop(): Boolean = capturingLiveBackdrop
 
     fun drawWindowBackdrop(
         view: View,
@@ -176,77 +172,6 @@ internal object GlassBackdropEngine {
         bitmap.setPixels(pixels, 0, w, 0, 0, w, h)
     }
 
-    /**
-     * 用于侧边栏等覆盖主内容层的降采样实时模糊捕获器（仅对同级主内容视图进行离屏 RenderNode 模糊）。
-     */
-    internal class LiveBackdropCapturer {
-        private var nodeHolder: Any? = null
-        private var lastW = 0
-        private var lastH = 0
-        private var lastRadius = 0
-        private var dirty = true
-
-        fun markDirty() {
-            dirty = true
-        }
-
-        fun release() {
-            val existing = nodeHolder
-            nodeHolder = null
-            dirty = true
-            if (existing != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                Api31.discardSingle(existing)
-            }
-        }
-
-        fun drawLiveBackdrop(
-            target: View,
-            source: View,
-            canvas: Canvas,
-            targetWindowX: Int,
-            targetWindowY: Int,
-            blurRadiusPx: Float
-        ): Boolean {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || !canvas.isHardwareAccelerated || capturingLiveBackdrop) {
-                return false
-            }
-            val srcW = source.width
-            val srcH = source.height
-            if (srcW <= 0 || srcH <= 0) return false
-
-            val scaledW = (srcW / HARDWARE_DOWNSCALE).coerceAtLeast(16)
-            val scaledH = (srcH / HARDWARE_DOWNSCALE).coerceAtLeast(16)
-            val scaledRadius = (blurRadiusPx / HARDWARE_DOWNSCALE).coerceIn(2f, 24f)
-            val radiusKey = (scaledRadius * 10f).roundToInt()
-
-            val node = Api31.ensureLiveNode(nodeHolder, scaledW, scaledH, scaledRadius)
-            val sizeChanged = scaledW != lastW || scaledH != lastH || radiusKey != lastRadius
-            nodeHolder = node
-
-            if (dirty || sizeChanged || !Api31.hasDisplayList(node)) {
-                capturingLiveBackdrop = true
-                try {
-                    Api31.recordLiveBackdrop(target.context, source, node, srcW, srcH, scaledW, scaledH)
-                    lastW = scaledW
-                    lastH = scaledH
-                    lastRadius = radiusKey
-                    dirty = false
-                } finally {
-                    capturingLiveBackdrop = false
-                }
-            }
-
-            val srcLoc = IntArray(2)
-            source.getLocationInWindow(srcLoc)
-            canvas.save()
-            canvas.translate((srcLoc[0] - targetWindowX).toFloat(), (srcLoc[1] - targetWindowY).toFloat())
-            canvas.scale(srcW.toFloat() / scaledW.toFloat(), srcH.toFloat() / scaledH.toFloat())
-            Api31.drawNode(canvas, node)
-            canvas.restore()
-            return true
-        }
-    }
-
     private val FALLBACK_PAINT = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
 
     @RequiresApi(Build.VERSION_CODES.S)
@@ -305,51 +230,10 @@ internal object GlassBackdropEngine {
             }
         }
 
-        fun ensureLiveNode(existing: Any?, scaledW: Int, scaledH: Int, scaledRadiusPx: Float): RenderNode {
-            val node = (existing as? RenderNode) ?: RenderNode("GlassLiveBackdrop")
-            node.setPosition(0, 0, scaledW, scaledH)
-            node.setUseCompositingLayer(true, null)
-            node.setRenderEffect(
-                RenderEffect.createBlurEffect(scaledRadiusPx, scaledRadiusPx, Shader.TileMode.CLAMP)
-            )
-            return node
-        }
-
-        fun hasDisplayList(node: RenderNode): Boolean = node.hasDisplayList()
-
-        fun recordLiveBackdrop(
-            context: Context,
-            source: View,
-            node: RenderNode,
-            srcW: Int,
-            srcH: Int,
-            scaledW: Int,
-            scaledH: Int
-        ) {
-            val rec = node.beginRecording(scaledW, scaledH)
-            try {
-                val drawable = ContextCompat.getDrawable(context, R.drawable.main_flag_background)
-                drawable?.setBounds(0, 0, scaledW, scaledH)
-                drawable?.draw(rec)
-                rec.scale(scaledW.toFloat() / srcW.toFloat(), scaledH.toFloat() / srcH.toFloat())
-                source.draw(rec)
-            } finally {
-                node.endRecording()
-            }
-        }
-
-        fun drawNode(canvas: Canvas, node: RenderNode) {
-            canvas.drawRenderNode(node)
-        }
-
         fun discardAll(nodes: Collection<Any>) {
             for (item in nodes) {
                 (item as? RenderNode)?.discardDisplayList()
             }
-        }
-
-        fun discardSingle(node: Any) {
-            (node as? RenderNode)?.discardDisplayList()
         }
     }
 }

@@ -16,6 +16,7 @@ class TgPhotoLyApplication : Application() {
         PinAccess.install(this)
         RuntimeText.init(this)
         AppLanguage.restore(this)
+        SplitArchive.load(this)
         AppCompatDelegate.setDefaultNightMode(Appearance.current(this).nightMode)
         Thread({
             releaseRetiredFolderAccess(this)

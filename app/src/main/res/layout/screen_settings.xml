@@ -135,6 +135,30 @@
                 android:paddingHorizontal="@dimen/ui_space_8"
                 android:paddingBottom="@dimen/ui_space_8"
                 android:text="@string/native_motion_photos_help" />
+
+            <View style="@style/Widget.TgPhotoLy.PreferenceDivider" />
+
+            <androidx.appcompat.widget.SwitchCompat
+                android:id="@+id/swRestorableVolumes"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/glass_press_darken_rounded"
+                android:minHeight="@dimen/ui_touch_target"
+                app:switchPadding="@dimen/ui_space_8"
+                app:thumbTint="@color/switch_thumb_tint"
+                app:trackTint="@color/switch_track_tint"
+                android:paddingHorizontal="@dimen/ui_space_8"
+                android:text="@string/restorable_volumes"
+                android:textColor="@color/app_ink"
+                android:textSize="@dimen/ui_control_text" />
+
+            <TextView
+                style="@style/Widget.TgPhotoLy.SettingsHint"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingHorizontal="@dimen/ui_space_8"
+                android:paddingBottom="@dimen/ui_space_8"
+                android:text="@string/restorable_volumes_help" />
         </com.local.tgphotosync.FrostedGlassLayout>
 
         <TextView

@@ -18,4 +18,6 @@
     <string name="trace_error_time">Error recorded at　%1$s</string>
     <string name="trace_skip_time">Skipped at　%1$s</string>
     <string name="trace_backfill">[MEDIA-REINDEX] Held back %1$d items that look like old files; they won\'t be sent automatically. You can check them in older photo backup.</string>
+    <string name="trace_retry_title">Retries</string>
+    <string name="trace_retry_line">%1$s %2$s</string>
 </resources>

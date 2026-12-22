@@ -56,24 +56,6 @@ internal fun addLiveCompressDeferral(db: SQLiteDatabase) {
     }
 }
 
-/** 仅在尚未发出任何请求时登记让路，已开始发送的项目保持原规则。 */
-internal fun SyncDbHelper.markCompressDeferred(id: String, key: String): Boolean =
-    writableDatabase.compileStatement("""UPDATE live_send_queue SET compress_deferred=1
-        WHERE media_id=? AND channel_key=? AND attempts=0 AND skipped=0 AND compress_deferred=0""").use {
-        it.bindString(1, id)
-        it.bindString(2, key)
-        it.executeUpdateDelete()
-    } > 0
-
-internal fun SyncDbHelper.isCompressDeferred(id: String, key: String): Boolean =
-    readableDatabase.rawQuery("SELECT compress_deferred FROM live_send_queue WHERE media_id=? AND channel_key=?",
-        arrayOf(id, key)).use { it.moveToFirst() && it.getInt(0) != 0 }
-
-/** 同一视频是否仍有其他接收方未确认、未结束（可能还需要压缩版补发）。 */
-internal fun SyncDbHelper.hasOtherLiveRecipients(id: String, key: String): Boolean =
-    readableDatabase.rawQuery("""SELECT 1 FROM live_send_queue WHERE media_id=? AND channel_key<>?
-        AND skipped=0 AND attempts<2 AND $LIVE_UNCONFIRMED LIMIT 1""", arrayOf(id, key)).use { it.moveToFirst() }
-
 internal fun createLiveRevisionIndex(db: SQLiteDatabase) {
     db.execSQL("""CREATE INDEX IF NOT EXISTS live_revision_lookup ON live_send_queue(channel_key,content_digest)
         WHERE content_digest IS NOT NULL""")

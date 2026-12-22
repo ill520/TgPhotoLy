@@ -11,8 +11,12 @@ import java.util.zip.CRC32
 
 /**
  * 超限文件分卷（用户 2026-12-16 确认「全部用分卷压缩包」）：
- * 超过机器人 49.5 MiB 上限的照片、视频和录音不改画质，原件以「存储」方式装进一个标准 ZIP，
- * 再按 48 MiB 切成 .zip.001、.zip.002……依次发送，每卷配文标注「分卷 几/几」。
+ * 照片、视频和录音不改画质，原件以「存储」方式装进一个标准 ZIP，
+ * 再切成 .zip.001、.zip.002……依次发送，每卷配文标注「分卷 几/几」。
+ *
+ * 机器人能上传 50 MB，却只能下载 20 MB。为了以后能取回，默认超过 20 MB 就按 19 MiB 切卷，
+ * 每卷都能用同一个机器人令牌下载并还原原件（做法参考 Avithegod2010/photogrambot，MIT）。
+ * 用户可关闭「便于取回」，恢复为超过 49.5 MiB 才按 48 MiB 切卷。
  * 接收方下载全部分卷后，用 7-Zip、ZArchiver 等打开 .001 即可解压出与原件逐字节相同的文件。
  *
  * 采用单文件 ZIP（无 Zip64），所以原件上限为 3.5 GiB，留出离 4 GiB 格式上限足够的余量。
@@ -20,32 +24,68 @@ import java.util.zip.CRC32
 internal object SplitArchive {
     const val VOLUME_BYTES = 48L * 1024 * 1024
     const val MAX_ORIGINAL_BYTES = 3584L * 1024 * 1024
+    /** 机器人下载上限为 20 MB。单文件门槛按十进制取整，分卷再留余量。 */
+    const val RESTORABLE_SINGLE_BYTES = 20_000_000L
+    /** 旧版发送的文件先按二进制 20 MB 尝试直接下载，被拒绝时再改用增强通道。 */
+    const val DOWNLOAD_LIMIT_BYTES = 20L * 1024 * 1024
+    const val RESTORABLE_VOLUME_BYTES = 19L * 1024 * 1024
+    private const val KEY_RESTORABLE = "restorable_volumes"
 
-    /** 仅供离线测试用小样片模拟超限文件；正式运行始终等于 Telegram 机器人上限与 48 MiB。 */
-    @Volatile internal var threshold = MAX_MEDIA_BYTES
-    @Volatile internal var volumeBytes = VOLUME_BYTES
+    /** 由 [load] 按设置写入；离线测试可用小样片模拟超限文件。 */
+    @Volatile internal var threshold = RESTORABLE_SINGLE_BYTES
+    @Volatile internal var volumeBytes = RESTORABLE_VOLUME_BYTES
 
-    /** 超过机器人单文件上限时改用分卷。 */
+    private fun prefs(context: Context) =
+        context.getSharedPreferences(SyncConfig.PREFS_NAME, Context.MODE_PRIVATE)
+
+    fun restorable(context: Context) = prefs(context).getBoolean(KEY_RESTORABLE, true)
+
+    fun setRestorable(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_RESTORABLE, enabled).apply()
+        apply(enabled)
+    }
+
+    /** 进程启动时读取设置。正在发送的文件沿用各自开始时的卷大小。 */
+    fun load(context: Context) = apply(restorable(context))
+
+    private fun apply(restorable: Boolean) {
+        threshold = if (restorable) RESTORABLE_SINGLE_BYTES else MAX_MEDIA_BYTES
+        volumeBytes = if (restorable) RESTORABLE_VOLUME_BYTES else VOLUME_BYTES
+    }
+
+    /** 超过当前单文件门槛时改用分卷。 */
     fun needed(size: Long) = size > threshold
 
     fun tooLarge(size: Long) = size > MAX_ORIGINAL_BYTES
 
     /** 同一原件、同一接收方的进度键。原件内容（大小与 CRC）变化时自然换成新键，从第 1 卷重新发送。 */
-    fun progressKey(source: String, size: Long, crc: Long, target: String): String {
+    fun progressKey(source: String, size: Long, crc: Long, target: String, volume: Long = VOLUME_BYTES): String {
+        // 旧版固定 48 MiB，键里没有卷大小。其他卷大小单独成键，两种切法的断点不会混用。
+        val layout = if (volume == VOLUME_BYTES) "" else "|$volume"
         val digest = MessageDigest.getInstance("SHA-256")
-            .digest("$source|$size|$crc|$target".toByteArray(Charsets.UTF_8))
+            .digest("$source|$size|$crc|$target$layout".toByteArray(Charsets.UTF_8))
         return digest.take(16).joinToString("") { "%02x".format(Locale.ROOT, it.toInt() and 0xff) }
+    }
+
+    /** 已有断点时沿用当时的卷大小续发，否则按当前设置开始。返回进度键和卷大小。 */
+    fun resume(progress: SplitArchiveProgress, source: String, size: Long, crc: Long, target: String): Pair<String, Long> {
+        val current = volumeBytes
+        val started = listOf(current, RESTORABLE_VOLUME_BYTES, VOLUME_BYTES).distinct()
+            .map { progressKey(source, size, crc, target, it) to it }
+        return started.firstOrNull { progress.sent(it.first) > 0 } ?: started.first()
     }
 }
 
 /** 单个原件对应的 ZIP 分卷布局：本地文件头 + 原件字节 + 中央目录 + 目录结尾。 */
-internal class SplitArchiveLayout(originalName: String, val size: Long, val crc: Long, time: LocalDateTime) {
+internal class SplitArchiveLayout(
+    originalName: String, val size: Long, val crc: Long, time: LocalDateTime,
+    /** 每卷字节数，创建时确定，同一原件的所有卷保持一致。 */
+    val volume: Long = SplitArchive.volumeBytes
+) {
     val entryName: String = originalName.replace('/', '_').replace('\\', '_').ifBlank { "media" }
     private val nameBytes = entryName.toByteArray(Charsets.UTF_8)
     private val dosTime: Int
     private val dosDate: Int
-    /** 每卷字节数，创建时确定，同一原件的所有卷保持一致。 */
-    val volume: Long = SplitArchive.volumeBytes
     val header: ByteArray
     val footer: ByteArray
     val total: Long

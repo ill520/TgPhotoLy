@@ -4,7 +4,6 @@
     <string name="divider_target_rejected_notice">Check the bot\'s posting permission in that chat, pause, and verify the destination again.</string>
     <string name="rejected_history_target_help">Check the bot\'s posting permission in that chat first, then pause syncing and re-verify the destination under \"Older photo backup → Destinations\".</string>
     <string name="rejected_combined_target_help">Check the bot\'s posting permission in that chat. After pausing, verify the live destination under \"Settings → Live forwarding\" and the backfill destinations under \"Older photo backup → Destinations\".</string>
-    <string name="realtime_title">Live forwarding settings</string>
     <string name="realtime_switch_save_failed">Can\'t save the live sync switch right now. Please try again later.</string>
     <string name="realtime_target_required">Please confirm a destination under \"Settings → Live forwarding\".</string>
     <string name="realtime_current_explicit">Current separate destination: %1$s</string>

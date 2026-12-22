@@ -82,7 +82,10 @@ class SyncRecoveryInstrumentation : Instrumentation() {
                 check(android.os.Build.HARDWARE == "ranchu")
                 SyncDbHelper(targetContext).use { store ->
                     val db = store.writableDatabase
-                    check(db.version == 23)
+                    check(db.version == 24)
+                    for (table in listOf("cloud_files", "cloud_parts")) check(db.rawQuery(
+                        "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", arrayOf(table)).use { it.moveToFirst() }) {
+                        "升级后缺少取回凭证表" }
                     check(db.rawQuery("SELECT 1 FROM sqlite_master WHERE type='table' AND name='recording_deliveries'", null)
                         .use { it.moveToFirst() }) { "升级后缺少录音发送记录表" }
                     check(db.rawQuery("PRAGMA table_info(live_send_queue)", null).use { columns ->
@@ -274,6 +277,11 @@ class SyncRecoveryInstrumentation : Instrumentation() {
                 } finally {
                     isolated.cleanUp()
                 }
+                finish(Activity.RESULT_OK, output)
+                return
+            }
+            if (scenario == "cloud-restore") {
+                checkCloudRestore(this, output)
                 finish(Activity.RESULT_OK, output)
                 return
             }

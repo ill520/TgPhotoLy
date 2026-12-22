@@ -1939,8 +1939,22 @@ class SyncService : BackupForegroundService() {
                     throw EarlierLiveItemQueued()
             }
         }
+        fun cloudTarget(form: CloudForm, size: Long, crc: Long?, parts: Int) = CloudTarget(item.id, targetKey, transport.botId,
+            item.name, size, crc, form, parts, item.savedSecondOr(0L) * 1_000L)
+        // 回执确认后、登记送达前保存取回凭证。这一步失败只影响以后取回，不影响送达结果。
+        fun rememberCloudCopy(staged: File, volume: SplitVolume?, archive: SplitArchiveLayout?) {
+            val files = transport.stored
+            if (volume != null && archive != null) {
+                db.noteCloudParts(cloudTarget(CloudForm.VOLUMES, archive.size, archive.crc, volume.count), volume.index, files)
+                return
+            }
+            val live = files.any { it.role != StoredFile.DOCUMENT }
+            val crc = if (live) null else try { crc32Of(staged) } catch (_: IOException) { null }
+            db.noteCloudParts(cloudTarget(if (live) CloudForm.LIVE else CloudForm.DOCUMENT, if (live) 0 else staged.length(), crc,
+                files.size), 1, files)
+        }
         // 原件与分卷的最后一卷共用同一套检查点、去重与发送流程，校验值始终来自原件。
-        fun deliver(staged: File, sendName: String, volume: SplitVolume? = null) {
+        fun deliver(staged: File, sendName: String, volume: SplitVolume? = null, archive: SplitArchiveLayout? = null) {
             val revision = digest.galleryHex()
             val contentDigest = bytesHash?.galleryHex()
             checkStillWanted(revision, contentDigest)
@@ -2002,6 +2016,7 @@ class SyncService : BackupForegroundService() {
                                 throw RetryGalleryConnection(issue, phase)
                             db.noteUploadEvent(item.id, entry.logScope, "retry", phase, issue)
                         }, videoMime = videoMime, fallbackCaption = annotation.telegramCaption(true, volume).takeIf { entry.liveSlot != null })
+                    rememberCloudCopy(staged, volume, archive)
                 } catch (failure: MediaFailure) {
                     // An established connection can repeatedly fail while opening its output stream.
                     // Count that failed media operation once; an offline, cancelled or rerouted wait is free.
@@ -2032,11 +2047,12 @@ class SyncService : BackupForegroundService() {
                 }
                 annotation = mediaAnnotations.describe(item, captionTime(), rules)
             }
-            val layout = SplitArchiveLayout(item.name, length, crc.value, captionTime())
             val revision = digest.galleryHex()
             val contentDigest = bytesHash?.galleryHex()
             val progress = SplitArchiveProgress(this)
-            val progressKey = SplitArchive.progressKey("gallery:${item.id}", length, crc.value, targetKey)
+            // 已有断点时沿用当时的卷大小，升级或改设置后不会把两种切法拼在一起。
+            val (progressKey, volumeSize) = SplitArchive.resume(progress, "gallery:${item.id}", length, crc.value, targetKey)
+            val layout = SplitArchiveLayout(item.name, length, crc.value, captionTime(), volumeSize)
             val confirmed = progress.sent(progressKey).coerceAtMost(layout.count - 1)
             var last: File? = null
             try {
@@ -2081,13 +2097,14 @@ class SyncService : BackupForegroundService() {
                                 // 前面的卷没有单独的送达检查点：回执不明时按网络问题稍后重发本卷，最多多出一份同名分卷。
                                 throw MediaFailure(unconfirmed.reason, code = "NET-BODY")
                             }
+                            rememberCloudCopy(staged, volume, layout)
                             progress.mark(progressKey, index)
                         } finally {
                             if (staged !== last) staged.delete()
                         }
                     }
                 }
-                deliver(checkNotNull(last), layout.volumeName(layout.count), SplitVolume(layout.count, layout.count))
+                deliver(checkNotNull(last), layout.volumeName(layout.count), SplitVolume(layout.count, layout.count), layout)
             } finally {
                 last?.delete()
             }
@@ -2115,8 +2132,7 @@ class SyncService : BackupForegroundService() {
     }
 
     private fun sendDividerIfNeeded(
-        db: SyncDbHelper, entry: RoutedItem, transport: TelegramSender, checkRoute: () -> Unit, onTransmit: (Boolean) -> Unit,
-        skipOlder: Boolean = false
+        db: SyncDbHelper, entry: RoutedItem, transport: TelegramSender, checkRoute: () -> Unit, onTransmit: (Boolean) -> Unit
     ) {
         val target = checkNotNull(entry.target)
         val date = entry.local.toLocalDate()
@@ -2124,8 +2140,6 @@ class SyncService : BackupForegroundService() {
         if (dividerKey in rejectedTextDividers) return
         val state = db.getChannelState(target)
         val previous = state.lastDividerDate ?: state.lastMediaDate
-        // 让路后补发的压缩版早于已发内容时，不在后面补插旧日期的分割线。
-        if (skipOlder && previous != null && date.toString() < previous) return
         val divider = dividerFor(date, previous) ?: return
         if (db.hasPendingDivider(dividerKey.first, dividerKey.second)) return
         try {

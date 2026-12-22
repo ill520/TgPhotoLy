@@ -512,6 +512,10 @@ class MainActivity : AppCompatActivity(), PinEditor {
             isChecked = MotionPhotoDelivery.nativeEnabled(this@MainActivity)
             setOnCheckedChangeListener { _, enabled -> MotionPhotoDelivery.setNative(this@MainActivity, enabled) }
         }
+        findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.swRestorableVolumes).apply {
+            isChecked = SplitArchive.restorable(this@MainActivity)
+            setOnCheckedChangeListener { _, enabled -> SplitArchive.setRestorable(this@MainActivity, enabled) }
+        }
         findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.swOriginalAttachment).apply {
             isVisible = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
             isChecked = GalleryAttachmentAccess.current(this@MainActivity).original

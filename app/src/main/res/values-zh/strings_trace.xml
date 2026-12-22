@@ -19,4 +19,6 @@
     <string name="trace_error_time">错误记录时间　%1$s</string>
     <string name="trace_skip_time">跳过时间　%1$s</string>
     <string name="trace_backfill">[MEDIA-REINDEX] 已隔离 %1$d 项疑似旧文件，不自动发送。可在历史相册核对。</string>
+    <string name="trace_retry_title">期间的重试</string>
+    <string name="trace_retry_line">%1$s %2$s</string>
 </resources>

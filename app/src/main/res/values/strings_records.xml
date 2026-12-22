@@ -5,7 +5,7 @@
     <string name="records_scope_realtime">Live sync log</string>
     <string name="records_scope_legacy">Old records</string>
     <string name="records_scope_back">Back to this page\'s log</string>
-    <string name="records_scope_legacy_hint">These records were kept during an upgrade. Old versions didn\'t mark whether they belonged to backfill or live sync.</string>
+    <string name="records_scope_legacy_hint">These records are from before an upgrade, when backfill and live sync weren\'t marked separately. Uploads found in your channel are also listed here.</string>
     <string name="records_scope_retry_all">Queue the currently failed items in \"%1$s\" for retry.</string>
     <string name="records_scope_retry_queued">Queued %1$d files for retry. Please start the matching sync task.</string>
     <string name="records_refresh">Refresh records</string>

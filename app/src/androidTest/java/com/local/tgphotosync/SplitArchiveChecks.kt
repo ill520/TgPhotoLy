@@ -44,7 +44,7 @@ internal fun checkSplitArchive(test: Instrumentation, output: Bundle) {
 
     checkSplitFormat(ctx)
     // 覆盖 3.5 GiB 上限内所有卷数和旧版可能留下的任意断点。
-    for (total in 2..75) {
+    for (total in 2..189) {
         for (confirmed in 0 until total) {
             var first = confirmed + 1
             var groups = 0
@@ -60,7 +60,7 @@ internal fun checkSplitArchive(test: Instrumentation, output: Bundle) {
     }
     check(recordingGroup(1, 11) == 1..9 && recordingGroup(10, 11) == 10..11)
     check(recordingGroupLabel(11..13, 13).contains("2/2"))
-    output.putString("recording_group_layout", "PASS: 2–75 卷及旧版断点，续发无缺卷、无重叠、组数最少")
+    output.putString("recording_group_layout", "PASS: 2–189 卷及旧版断点，续发无缺卷、无重叠、组数最少")
     output.putString("split_archive_format", "PASS: stored ZIP volumes reassemble byte-identically with UTF-8 name, CRC guard rejects changed originals, 3.5 GiB cap, captions")
 
     val token = "123456789:OnlyForOfflineFixtureABCDEFGHIJKLMNOP"
@@ -73,7 +73,7 @@ internal fun checkSplitArchive(test: Instrumentation, output: Bundle) {
     val smallName = prefix + "after.jpg"
     val big = noiseJpeg(420, seed = 7)
     val small = noiseJpeg(16, seed = 9)
-    // 测试中把数百 KB 的照片当作超限文件、每卷 96 KB；正式运行为 49.5 MiB 门槛和 48 MiB 每卷。
+    // 测试中把数百 KB 的照片当作超限文件、每卷 96 KB；正式运行为 20 MB 门槛和 19 MiB 每卷。
     SplitArchive.threshold = 200L * 1024
     SplitArchive.volumeBytes = 96L * 1024
     check(big.size > SplitArchive.threshold && small.size < SplitArchive.threshold) { "样片大小不符：${big.size} / ${small.size}" }
@@ -111,7 +111,7 @@ internal fun checkSplitArchive(test: Instrumentation, output: Bundle) {
         arrived.add(name)
         HttpURLConnection.HTTP_OK to JSONObject(TelegramReceiptFixtures.document(8501 + arrived.size, target.toLong())).apply {
             getJSONObject("result").getJSONObject("document")
-                .put("file_name", name).put("mime_type", "application/octet-stream").put("file_size", document.size)
+                .put("file_name", name).put("file_id", "id-$name").put("mime_type", "application/octet-stream").put("file_size", document.size)
         }.toString()
     }
 
@@ -129,8 +129,7 @@ internal fun checkSplitArchive(test: Instrumentation, output: Bundle) {
     }
     check(RealtimePhotoSources.save(ctx, setOf(PhotoOrigin.CAMERA)))
     Closeable {
-        SplitArchive.threshold = MAX_MEDIA_BYTES
-        SplitArchive.volumeBytes = SplitArchive.VOLUME_BYTES
+        SplitArchive.load(ctx)
         ctx.stopService(intent)
         await("结束测试服务") { !SyncService.snapshot.running }
         try {
@@ -183,6 +182,14 @@ internal fun checkSplitArchive(test: Instrumentation, output: Bundle) {
         }
         check(!captions.getValue(smallName).contains("分卷"))
         SyncDbHelper(ctx).use { store ->
+            // 送达的每一卷和单张照片都留下取回凭证，校验值来自原件。
+            val saved = store.restorableCloudFiles().associateBy { it.target.name }
+            check(saved.keys == setOf(bigName, smallName)) { "取回凭证不符：${saved.keys}" }
+            val volumes = saved.getValue(bigName)
+            check(volumes.target.form == CloudForm.VOLUMES && volumes.target.size == big.size.toLong() &&
+                volumes.target.crc == CRC32().apply { update(big) }.value)
+            check(store.cloudParts(volumes.id).map { it.file.fileId } == names.map { "id-$it" })
+            check(saved.getValue(smallName).target.crc == CRC32().apply { update(small) }.value)
             check(store.readableDatabase.rawQuery("SELECT COUNT(*) FROM pending_delivery", null).use {
                 it.moveToFirst() && it.getInt(0) == 0
             })
@@ -198,7 +205,10 @@ internal fun checkSplitArchive(test: Instrumentation, output: Bundle) {
 }
 
 private fun checkSplitFormat(context: Context) {
-    // 门槛与上限。
+    // 门槛与上限。默认按机器人能下载的大小切卷，关闭「便于取回」后恢复旧规则。
+    check(SplitArchive.restorable(context) && !SplitArchive.needed(20_000_000) && SplitArchive.needed(20_000_001))
+    check(SplitArchiveLayout("VID.mp4", SplitArchive.MAX_ORIGINAL_BYTES, 1, LocalDateTime.of(2026, 12, 16, 9, 30)).count == 189)
+    SplitArchive.setRestorable(context, false)
     check(!SplitArchive.needed(MAX_MEDIA_BYTES) && SplitArchive.needed(MAX_MEDIA_BYTES + 1))
     check(!SplitArchive.tooLarge(SplitArchive.MAX_ORIGINAL_BYTES) && SplitArchive.tooLarge(SplitArchive.MAX_ORIGINAL_BYTES + 1))
     val largest = SplitArchiveLayout("VID.mp4", SplitArchive.MAX_ORIGINAL_BYTES, 0xfedcba98L, LocalDateTime.of(2026, 12, 16, 9, 30))
@@ -252,7 +262,7 @@ private fun checkSplitFormat(context: Context) {
         check(rejects(bytes + byteArrayOf(1))) { "文件变长未被拒绝" }
         check(rejects(bytes.copyOf(bytes.size - 1))) { "文件变短未被拒绝" }
     } finally {
-        SplitArchive.volumeBytes = SplitArchive.VOLUME_BYTES
+        SplitArchive.setRestorable(context, true)
     }
 
     // 配文。

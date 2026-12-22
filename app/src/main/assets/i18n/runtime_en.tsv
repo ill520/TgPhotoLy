@@ -136,7 +136,7 @@ ZIP 分卷缺少成员记录	The ZIP split archive is missing member records
 原件内容和首次发送时不同，已跳过。	The original differs from the first send, so it was skipped.
 原件在读取期间或两次发送之间发生变化，请检查保存后的文件。	The original changed while being read or between two sends. Check the saved file.
 原件已移除或发生变化，请重新预览。	The original was removed or changed. Please preview again.
-原件超过 49.5 MiB，已分成 {0} 卷。下载全部分卷后，用 7-Zip 或 ZArchiver 打开 .001 解压即可得到原件。	The original is over 49.5 MiB and was split into {0} parts. Download all parts, then open the .001 file with 7-Zip or ZArchiver to extract the original.
+原件已分成 {0} 卷发送，内容不变。下载全部分卷后，用 7-Zip 或 ZArchiver 打开 .001 解压即可得到原件。	The original was split into {0} parts without changing its content. Download all parts, then open the .001 file with 7-Zip or ZArchiver to extract the original.
 原文件为空，请等待相册保存完成。	The original file is empty. Wait until the gallery finishes saving it.
 原文件已移除或相册索引已重建，此条记录无法重新备份。	The original was removed or the gallery index was rebuilt, so this record can't be backed up again.
 发现时，同一接收方已开始发送排在它后面的文件。为保持顺序，已跳过此件。	When found, this destination had already started sending files queued after it. Skipped to keep the order.

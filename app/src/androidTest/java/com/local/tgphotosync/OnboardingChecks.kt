@@ -11,6 +11,7 @@ import android.view.KeyEvent
 import android.view.View
 import android.widget.TextView
 import java.util.concurrent.atomic.AtomicReference
+import kotlin.math.roundToInt
 
 /**
  * 新手向导：欢迎页（开始设置 / 一键跳过 / 返回键）、主页四步清单、跳过后从「使用说明」重新打开、老用户升级不弹欢迎页。
@@ -80,9 +81,12 @@ internal fun checkOnboarding(test: Instrumentation, result: Bundle) {
         val buttonTop = IntArray(2)
         button.getLocationOnScreen(buttonTop)
         val remaining = frame.bottom - home.verticalFadingEdgeLength - buttonTop[1] - button.height
+        val complete = button.getGlobalVisibleRect(visible) && visible.height() == button.height
+        // 主页会在按钮下方多留 4dp。剩余空间不超过这段留白时插画应收起，按钮仍须完整可见。
+        val reserve = (4 * activity.resources.displayMetrics.density).roundToInt()
         // 清单本身过高的小窗允许滚动；空间足够则必须同时看到插画与完整按钮。
-        if (remaining <= 0 && hero.height == 0) return@await true
-        hero.height > 0 && remaining >= 0 && button.getGlobalVisibleRect(visible) && visible.height() == button.height
+        if (hero.height == 0) return@await remaining < 0 || (remaining <= reserve && complete)
+        remaining >= 0 && complete
     }
 
     app.registerActivityLifecycleCallbacks(observer)

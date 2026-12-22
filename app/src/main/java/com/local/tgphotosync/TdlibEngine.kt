@@ -70,37 +70,36 @@ internal object TdlibEngine {
 
     fun authorizationState(): TdApi.AuthorizationState? = session?.auth?.get()
 
-    fun connectionState(): TdApi.ConnectionState? = session?.connection?.get()
-
     /**
      * 确保已登录并配置好网络路线，返回机器人用户名。失败时抛出带中文说明的异常。
      * 在后台线程调用。
      */
     @Synchronized
-    fun connect(context: Context, timeoutMs: Long = READY_TIMEOUT_MS): TdlibConnection {
+    fun connect(context: Context, timeoutMs: Long = READY_TIMEOUT_MS, token: String? = null): TdlibConnection {
         val app = context.applicationContext
         if (!available()) throw TdlibFailure(0, "NO_LIBRARY", "这台手机的处理器不支持增强通道（只支持 64 位 ARM 手机）")
         if (!TdlibSettings.configured(app)) throw TdlibFailure(0, "NO_API", "请先填写应用编号（api_id）和应用密钥（api_hash）")
-        val token = try {
-            ForwardingRoutes.usableToken(app, ForwardingRoutes.botToken(app))
+        // 取回时须使用当初发送的机器人，其他场合使用主页的主令牌。
+        val bot = try {
+            ForwardingRoutes.usableToken(app, token ?: ForwardingRoutes.botToken(app))
         } catch (_: IllegalArgumentException) {
             throw TdlibFailure(0, "NO_TOKEN", "请先在主页填写并验证机器人令牌")
         }
         val apiId = TdlibSettings.apiId(app)
         val apiHash = TdlibSettings.apiHash(app)
-        val key = digest("$apiId:$apiHash:$token")
+        val key = digest("$apiId:$apiHash:$bot")
         val dbKey = TdlibSettings.databaseKey(app)
             ?: throw TdlibFailure(0, "NO_VAULT", "无法使用安卓安全存储，请在手机解锁后重试")
         val cacheReady = TdlibSettings.migrateCache(app) { clearLoginCache(File(app.filesDir, TDLIB_DIR)) }
         if (!cacheReady) throw cacheError(app)
         val end = SystemClock.elapsedRealtime() + timeoutMs
         val (current, route) = try {
-            login(app, key, apiId, apiHash, token, dbKey.bytes, end)
+            login(app, key, apiId, apiHash, bot, dbKey.bytes, end)
         } catch (error: TdlibFailure) {
             if (!databaseRejected(error)) throw error
             // 本地数据库与密钥对不上（例如文件损坏）：清空这个令牌的数据库目录，重建一次。
             if (!clearLoginCache(File(app.filesDir, "$TDLIB_DIR/${key.take(16)}"))) throw cacheError(app)
-            login(app, key, apiId, apiHash, token, dbKey.bytes, end)
+            login(app, key, apiId, apiHash, bot, dbKey.bytes, end)
         }
         val me = query(current, TdApi.GetMe(), QUERY_TIMEOUT_MS)
         val username = (me.usernames?.activeUsernames?.firstOrNull())?.let { "@$it" } ?: me.firstName

@@ -85,7 +85,7 @@ internal fun formatMediaCaption(
     // 只在第 1 卷说明怎么还原，后面的卷保持简短。
     if (volume != null && volume.index == 1) {
         append('\n')
-        append(RuntimeText.outgoing("原件超过 49.5 MiB，已分成 ${volume.count} 卷。下载全部分卷后，用 7-Zip 或 ZArchiver 打开 .001 解压即可得到原件。"))
+        append(RuntimeText.outgoing("原件已分成 ${volume.count} 卷发送，内容不变。下载全部分卷后，用 7-Zip 或 ZArchiver 打开 .001 解压即可得到原件。"))
     }
 }
 
@@ -112,6 +112,13 @@ internal class TelegramSender(
 ) {
     @Volatile private var connection: HttpsURLConnection? = null
     private val rate = rate.forToken(token)
+
+    /** 发送本次请求的机器人编号。文件编号只能由同一个机器人取回。 */
+    val botId: Long = token.substringBefore(':').toLongOrNull() ?: 0L
+
+    /** 最近一次发送成功的回执里可用于取回的文件，按发送顺序排列。每次新请求开始时清空。 */
+    @Volatile var stored: List<StoredFile> = emptyList()
+        private set
     private val transport = TelegramRouteTransport(context)
     private val routes = TelegramRouteSettings(context)
 
@@ -357,6 +364,7 @@ internal class TelegramSender(
     ) {
         val chatId = channel.toLongOrNull()?.takeIf { it != 0L }
             ?: throw MediaFailure("请重新核验接收目标的数字 ID。", scope = FailureScope.CHANNEL, code = "TARGET-MISSING")
+        stored = emptyList()
         var incompleteBodies = 0
         while (true) {
             checkActive()
@@ -532,6 +540,7 @@ internal class TelegramSender(
         if (code in 200..299 && receipt?.ok == true && receipt.errorCode == null && group != null) {
             val anchor = receipt.group?.validatedAnchor(chatId, group.map { it.size })
                 ?: throw DeliveryUnconfirmed("录音文件组回执缺失或与分卷不符，无法确认整组送达。")
+            stored = receipt.group.map { StoredFile(it.fileId, it.messageId, it.bytes, StoredFile.DOCUMENT) }
             onGroupReceipt(anchor)
             return Delivery.SENT
         }
@@ -550,6 +559,7 @@ internal class TelegramSender(
                 else -> null
             }
             if (mismatch != null) throw DeliveryUnconfirmed("Telegram $mismatch（HTTP $code）。请到目标会话核对。")
+            stored = receipt.files.map { it.copy(messageId = receipt.messageId) }
             return Delivery.SENT
         }
         val apiCode = receipt?.confirmedRejection(code)
@@ -713,7 +723,8 @@ private data class DeliveryReceipt(
     val method: String?,
     val documentBytes: Long?,
     val video: VideoIdentity?,
-    val group: List<GroupItem>?
+    val group: List<GroupItem>?,
+    val files: List<StoredFile> = emptyList()
 ) {
     fun confirmedRejection(http: Int): Int? {
         if (ok != false || messageId != null || group != null) return null
@@ -725,7 +736,7 @@ private data class DeliveryReceipt(
 
 internal fun confirmedTelegramRejection(raw: String, status: Int): Int? = parseReceipt(raw)?.confirmedRejection(status)
 
-private data class GroupItem(val messageId: Long, val chat: Long, val album: String, val bytes: Long)
+private data class GroupItem(val messageId: Long, val chat: Long, val album: String, val bytes: Long, val fileId: String)
 
 private fun JsonReader.readGroup(): List<GroupItem> = buildList {
     beginArray()
@@ -735,7 +746,7 @@ private fun JsonReader.readGroup(): List<GroupItem> = buildList {
         var chat = 0L
         var album = ""
         var bytes = 0L
-        var file = false
+        var file = ""
         readUniqueFields { name ->
             when (name) {
                 "message_id" -> id = readWholeNumber()
@@ -748,7 +759,7 @@ private fun JsonReader.readGroup(): List<GroupItem> = buildList {
                     when (it) {
                         "file_id" -> {
                             require(peek() == JsonToken.STRING)
-                            file = nextString().isNotBlank()
+                            file = nextString()
                         }
                         "file_size" -> bytes = readWholeNumber()
                         else -> skipValue()
@@ -757,8 +768,8 @@ private fun JsonReader.readGroup(): List<GroupItem> = buildList {
                 else -> skipValue()
             }
         }
-        require(id > 0 && chat != 0L && album.isNotBlank() && file && bytes > 0)
-        add(GroupItem(id, chat, album, bytes))
+        require(id > 0 && chat != 0L && album.isNotBlank() && file.isNotBlank() && bytes > 0)
+        add(GroupItem(id, chat, album, bytes, file))
     }
     endArray()
 }
@@ -785,6 +796,7 @@ private fun parseReceipt(raw: String): DeliveryReceipt? = try {
         var documentBytes: Long? = null
         var video: VideoIdentity? = null
         var group: List<GroupItem>? = null
+        val files = mutableListOf<StoredFile>()
         reader.readUniqueFields { name ->
             when (name) {
                 "ok" -> {
@@ -802,18 +814,26 @@ private fun parseReceipt(raw: String): DeliveryReceipt? = try {
                             }
                             "document", "live_photo" -> {
                                 require(method == null)
-                                var hasFileId = false
+                                var fileId = ""
+                                var bytes: Long? = null
                                 reader.readUniqueFields { key ->
                                     if (key == "file_id") {
                                         require(reader.peek() == JsonToken.STRING)
-                                        hasFileId = reader.nextString().isNotBlank()
+                                        fileId = reader.nextString()
                                     } else if (field == "document" && key == "file_size") {
-                                        documentBytes = reader.readWholeNumber().also { require(it >= 0) }
+                                        bytes = reader.readWholeNumber().also { require(it >= 0) }
+                                        documentBytes = bytes
                                     } else reader.skipValue()
                                 }
-                                require(hasFileId)
+                                require(fileId.isNotBlank())
+                                files += StoredFile(fileId, 0, bytes ?: 0,
+                                    if (field == "document") StoredFile.DOCUMENT else StoredFile.LIVE_VIDEO)
                                 method = if (field == "document") "sendDocument" else SEND_LIVE_PHOTO
                             }
+                            // 实况照片的静态图。只供取回使用，格式不认识时忽略，不影响送达判断。
+                            "photo" -> if (reader.peek() == JsonToken.BEGIN_ARRAY) {
+                                reader.readLargestPhoto()?.let { files.add(0, it) }
+                            } else reader.skipValue()
                             "text" -> {
                                 require(method == null && reader.peek() == JsonToken.STRING && reader.nextString().isNotBlank())
                                 method = "sendMessage"
@@ -840,6 +860,7 @@ private fun parseReceipt(raw: String): DeliveryReceipt? = try {
                                     }
                                 }
                                 require(fileId.isNotBlank())
+                                files += StoredFile(fileId, 0, size ?: 0, StoredFile.DOCUMENT)
                                 method = "video"
                                 if (fileName != null && mime != null && size != null)
                                     video = VideoIdentity(checkNotNull(fileName), checkNotNull(mime), checkNotNull(size))
@@ -862,7 +883,9 @@ private fun parseReceipt(raw: String): DeliveryReceipt? = try {
             }
         }
         require(reader.peek() == JsonToken.END_DOCUMENT)
-        DeliveryReceipt(ok, messageId, errorCode, retryAfter, description, chatId, method, documentBytes, video, group)
+        // 普通文档回执里的封面图不是用户上传的文件。
+        val kept = if (files.any { it.role == StoredFile.LIVE_VIDEO }) files else files.filter { it.role == StoredFile.DOCUMENT }
+        DeliveryReceipt(ok, messageId, errorCode, retryAfter, description, chatId, method, documentBytes, video, group, kept)
     }
 } catch (_: IOException) {
     null
@@ -870,6 +893,38 @@ private fun parseReceipt(raw: String): DeliveryReceipt? = try {
     null
 } catch (_: IllegalStateException) {
     null
+}
+
+/** photo 数组里同一张图有多种尺寸，取像素最多的一份。 */
+private fun JsonReader.readLargestPhoto(): StoredFile? {
+    var best: StoredFile? = null
+    var area = -1L
+    beginArray()
+    while (hasNext()) {
+        if (peek() != JsonToken.BEGIN_OBJECT) { skipValue(); continue }
+        var id = ""
+        var bytes = 0L
+        var width = 0L
+        var height = 0L
+        beginObject()
+        while (hasNext()) {
+            val name = nextName()
+            when {
+                name == "file_id" && peek() == JsonToken.STRING -> id = nextString()
+                name == "file_size" && peek() == JsonToken.NUMBER -> bytes = nextString().toLongOrNull() ?: 0L
+                name == "width" && peek() == JsonToken.NUMBER -> width = nextString().toLongOrNull() ?: 0L
+                name == "height" && peek() == JsonToken.NUMBER -> height = nextString().toLongOrNull() ?: 0L
+                else -> skipValue()
+            }
+        }
+        endObject()
+        if (id.isNotBlank() && width * height > area) {
+            area = width * height
+            best = StoredFile(id, 0, bytes, StoredFile.LIVE_PHOTO)
+        }
+    }
+    endArray()
+    return best
 }
 
 private inline fun JsonReader.readUniqueFields(visit: (String) -> Unit) {

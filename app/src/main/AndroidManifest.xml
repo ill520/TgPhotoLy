@@ -9,6 +9,8 @@
     <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
     <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <!-- 只在 Android 9 及以下把取回的文件存进相册和下载目录时使用，更高版本不需要。 -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
@@ -130,6 +132,12 @@
         <activity android:name=".SecondRouteActivity" android:exported="false" />
         <service android:name=".BackupResumeReminder" android:exported="true"
             android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <!-- 从 Telegram 取回文件，与同步服务互不影响。 -->
+        <service
+            android:name=".CloudRestoreService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
 
         <service
             android:name=".SyncService"

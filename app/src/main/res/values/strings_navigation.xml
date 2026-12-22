@@ -1,9 +1,5 @@
 <resources>
-    <string name="drawer_open_menu">Open menu</string>
-    <string name="drawer_close_menu">Close menu</string>
-    <string name="nav_return_home">Back to Home</string>
     <string name="nav_return_up">Back</string>
-    <string name="drawer_records">Live sync log</string>
     <string name="nav_settings">Settings</string>
     <string name="nav_advanced_settings">Advanced features</string>
     <string name="nav_permissions">Permissions</string>

@@ -4,6 +4,5 @@
     <string name="theme_dark">Dark</string>
     <string name="theme_flag">Blue-pink-white</string>
     <string name="theme_starry">Starry</string>
-    <string name="theme_switch">Switch theme</string>
     <string name="theme_switch_description">Current theme: %1$s. Tap to switch to %2$s</string>
 </resources>

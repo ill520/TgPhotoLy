@@ -6,7 +6,7 @@
     <string name="records_scope_realtime">实时同步日志</string>
     <string name="records_scope_legacy">旧版记录</string>
     <string name="records_scope_back">返回本页日志</string>
-    <string name="records_scope_legacy_hint">升级保留了这些记录。旧版本没有标记它们属于历史还是实时。</string>
+    <string name="records_scope_legacy_hint">这里有升级前的记录，旧版本没有标记它们属于历史还是实时。从频道找回的记录也放在这里。</string>
     <string name="records_scope_retry_all">将「%1$s」中当前失败的项目加入重试队列。</string>
     <string name="records_scope_retry_queued">已加入 %1$d 个待重试文件。请开始相应的同步任务。</string>
     <string name="records_refresh">刷新记录</string>

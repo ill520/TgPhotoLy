@@ -30,31 +30,12 @@ internal enum class LogMediaScope(val storedValue: String) {
     }
 }
 
-internal class SyncDbHelper(context: Context) : SQLiteOpenHelper(context, "tg_sync.db", null, 23) {
+internal class SyncDbHelper(context: Context) : SQLiteOpenHelper(context, "tg_sync.db", null, 24) {
 
     // 日志、统计和同步各自持有 helper。序列化打开过程，避免并发实例重复迁移。
     override fun getReadableDatabase(): SQLiteDatabase = synchronized(openLock) { super.getReadableDatabase() }
 
     override fun getWritableDatabase(): SQLiteDatabase = synchronized(openLock) { super.getWritableDatabase() }
-
-    data class FailureRecord(
-        val mediaId: String,
-        val fileName: String?,
-        val detail: String,
-        val updatedAt: Long,
-        val status: String
-    )
-
-    data class SyncLogRecord(
-        val mediaId: String,
-        val fileName: String?,
-        val detail: String,
-        val updatedAt: Long,
-        val status: String,
-        val logId: Long = 0
-    )
-
-    data class FailureCounts(val failed: Int, val queued: Int)
 
     data class ChannelState(val lastMediaDate: String?, val lastDividerDate: String?)
 
@@ -102,6 +83,7 @@ internal class SyncDbHelper(context: Context) : SQLiteOpenHelper(context, "tg_sy
         createLiveGalleryQueue(db)
         addLiveCompressDeferral(db)
         createRecordingLedger(db)
+        createCloudLedger(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -190,6 +172,8 @@ internal class SyncDbHelper(context: Context) : SQLiteOpenHelper(context, "tg_sy
         if (oldVersion < 22) addLiveCompressDeferral(db)
         // 23：恢复录音同步，只新增录音发送记录表。
         if (oldVersion < 23) createRecordingLedger(db)
+        // 24：保存取回凭证，只新增两张表。升级前已发送的内容没有凭证，可用「查找以前发过的内容」补录。
+        if (oldVersion < 24) createCloudLedger(db)
     }
 
     private fun addGalleryAlertTarget(db: SQLiteDatabase) {
@@ -566,78 +550,6 @@ internal class SyncDbHelper(context: Context) : SQLiteOpenHelper(context, "tg_sy
         }
     }
 
-    fun getFailureCounts(scope: LogMediaScope): FailureCounts = readableDatabase.rawQuery(
-        """
-        SELECT COUNT(CASE WHEN status = 'fail' THEN 1 END),
-               COUNT(CASE WHEN status = 'retry' THEN 1 END)
-        FROM media_records
-        WHERE log_scope = ? AND status IN ('fail', 'retry')
-          AND NOT (status = 'fail' AND detail IS '手动停止')
-        """.trimIndent(), arrayOf(scope.storedValue)
-    ).use { cursor ->
-        cursor.moveToFirst()
-        FailureCounts(cursor.getInt(0), cursor.getInt(1))
-    }
-
-    fun getFailureRecords(scope: LogMediaScope, offset: Int = 0, limit: Int = 100): List<FailureRecord> =
-        readableDatabase.rawQuery(
-            """
-            SELECT media_id, file_name, detail, updated_at, status
-            FROM media_records
-            WHERE log_scope = ? AND status IN ('fail', 'retry')
-              AND NOT (status = 'fail' AND detail IS '手动停止')
-            ORDER BY CASE status WHEN 'fail' THEN 0 ELSE 1 END, updated_at DESC, media_id
-            LIMIT ? OFFSET ?
-            """.trimIndent(),
-            arrayOf(scope.storedValue, limit.coerceIn(1, 101).toString(), offset.coerceAtLeast(0).toString())
-        ).use { cursor ->
-            buildList {
-                while (cursor.moveToNext()) {
-                    val id = cursor.getString(0)
-                    add(FailureRecord(id, cursor.getString(1), cursor.getString(2).orEmpty(),
-                        cursor.getLong(3), cursor.getString(4)))
-                }
-            }
-        }
-
-    fun requestRetry(scope: LogMediaScope, mediaId: String? = null, localReadsOnly: Boolean = false): Int {
-        val values = ContentValues().apply {
-            put("status", "retry")
-            put("updated_at", System.currentTimeMillis())
-        }
-        val failed = """log_scope = ? AND status = 'fail' AND detail IS NOT '手动停止'
-            AND (NOT EXISTS (SELECT 1 FROM pending_delivery p WHERE p.media_id=media_records.media_id)
-                 OR EXISTS (SELECT 1 FROM gallery_target_failure f WHERE f.media_id=media_records.media_id))
-            AND NOT EXISTS (SELECT 1 FROM pending_archive_members a WHERE a.media_id=media_records.media_id)""" +
-            if (localReadsOnly) " AND ($LOCAL_READ_ERRORS)" else ""
-        return writableDatabase.update(
-            "media_records", values,
-            if (mediaId == null) failed else "$failed AND media_id = ?",
-            if (mediaId == null) arrayOf(scope.storedValue) else arrayOf(scope.storedValue, mediaId)
-        )
-    }
-
-    fun getSyncLog(scope: LogMediaScope, status: String? = null, offset: Int = 0, limit: Int = 100): List<SyncLogRecord> {
-        val bounds = arrayOf(limit.coerceIn(1, 101).toString(), offset.coerceAtLeast(0).toString())
-        val where = when (status) {
-            null -> "log_scope = ?"
-            "fail" -> "log_scope = ? AND status IN (?, '$GALLERY_TRANSFER_BLOCKED')"
-            else -> "log_scope = ? AND status = ?"
-        }
-        return readableDatabase.rawQuery(
-            "SELECT media_id, file_name, status, detail, updated_at, log_id FROM sync_log WHERE $where ORDER BY log_id DESC LIMIT ? OFFSET ?",
-            if (status == null) arrayOf(scope.storedValue, *bounds) else arrayOf(scope.storedValue, status, *bounds)
-        ).use { cursor ->
-            buildList {
-                while (cursor.moveToNext()) {
-                    val state = cursor.getString(2)
-                    add(SyncLogRecord(cursor.getString(0), cursor.getString(1), cursor.getString(3).orEmpty(),
-                        cursor.getLong(4), if (state == GALLERY_TRANSFER_BLOCKED) "fail" else state, cursor.getLong(5)))
-                }
-            }
-        }
-    }
-
     fun getChannelState(channelId: String): ChannelState {
         readableDatabase.rawQuery(
             "SELECT last_media_date, last_divider_date FROM channel_sync_state WHERE channel_key = ?",
@@ -786,13 +698,6 @@ internal class SyncDbHelper(context: Context) : SQLiteOpenHelper(context, "tg_sy
 
     fun getPendingDeliveryKeys(): List<Pair<String, String>> = getPendingDeliveryHolds().map { it.channelKey to it.mediaId }
 
-    fun getPendingDeliveries(scope: LogMediaScope, offset: Int = 0, limit: Int = 100): List<PendingDelivery> = readableDatabase.rawQuery(
-        "SELECT $pendingColumns FROM pending_delivery WHERE log_scope = ? ORDER BY id DESC LIMIT ? OFFSET ?",
-        arrayOf(scope.storedValue, limit.coerceIn(1, 101).toString(), offset.coerceAtLeast(0).toString())
-    ).use { cursor ->
-        buildList { while (cursor.moveToNext()) add(cursor.pendingDelivery()) }
-    }
-
     fun savePendingDiagnostic(id: Long, diagnostic: String) {
         val values = ContentValues().apply { put("diagnostic", diagnostic) }
         check(writableDatabase.update("pending_delivery", values, "id = ?", arrayOf(id.toString())) == 1)
@@ -897,7 +802,7 @@ internal class SyncDbHelper(context: Context) : SQLiteOpenHelper(context, "tg_sy
         }
     }
 
-    private fun android.database.Cursor.pendingDelivery() = PendingDelivery(
+    internal fun android.database.Cursor.pendingDelivery() = PendingDelivery(
         getLong(0), getString(1), getString(2), getString(3), getString(4), getInt(5) != 0, getLong(6),
         LogMediaScope.fromStored(getString(7)), getString(8), getInt(9) != 0, getInt(10) != 0
     )
@@ -941,10 +846,10 @@ internal class SyncDbHelper(context: Context) : SQLiteOpenHelper(context, "tg_sy
         }
     }
 
-    private companion object {
+    internal companion object {
         const val LOCAL_READ_ERRORS = """detail LIKE '[MEDIA-READ] %' OR detail LIKE '[MEDIA-EMPTY] %'
             OR detail LIKE '[MEDIA-CHANGED] %' OR detail IN ('无法打开媒体', '无法打开媒体，原文件可能已移动或移除', '无法读取媒体', '空文件')"""
-        val openLock = Any()
+        private val openLock = Any()
         const val LEGACY_ARCHIVE_SIZE_SKIP = "打包后超过 49.5 MiB，可切换为逐个发送原文件"
         const val MISSING_TARGET_REASON = "COALESCE(detail, '') LIKE '未配置%' OR COALESCE(detail, '') LIKE '[TARGET-MISSING] %'"
         const val pendingColumns = "id, media_id, file_name, channel_key, send_date, divider, updated_at, log_scope, diagnostic, target_scoped, numeric_target"

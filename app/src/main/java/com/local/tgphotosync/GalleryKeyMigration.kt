@@ -105,10 +105,11 @@ private fun migrateGalleryKeys(
             }
         }
     }
-    for (table in listOf("media_records", "pending_delivery", "pending_archive_members", "sync_log")) {
-        val sameName = if (table == "sync_log") " AND m.name = $table.file_name" else ""
+    // 目标编号已有取回凭证时保留新凭证，旧编号的那份不改名。
+    for (table in listOf("media_records", "pending_delivery", "pending_archive_members", "sync_log", "cloud_files")) {
+        val sameName = if (table == "sync_log" || table == "cloud_files") " AND m.name = $table.file_name" else ""
         db.execSQL("""
-            UPDATE $table SET media_id = (SELECT m.new_id FROM gallery_key_moves m WHERE m.old_id = $table.media_id)
+            UPDATE ${if (table == "cloud_files") "OR IGNORE " else ""}$table SET media_id = (SELECT m.new_id FROM gallery_key_moves m WHERE m.old_id = $table.media_id)
             WHERE EXISTS (SELECT 1 FROM gallery_key_moves m WHERE m.old_id = $table.media_id $sameName)
         """.trimIndent())
     }

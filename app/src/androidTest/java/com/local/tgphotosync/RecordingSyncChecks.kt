@@ -114,7 +114,7 @@ internal fun checkRecordingSync(test: Instrumentation, output: Bundle) {
     val key = telegramChannelKey(target)
     fun progressKey(doc: RecordingDocument, bytes: ByteArray): String {
         val crc = CRC32().apply { update(bytes) }.value
-        return SplitArchive.progressKey("recording:${doc.documentId}", doc.size, crc, key)
+        return SplitArchive.progressKey("recording:${doc.documentId}", doc.size, crc, key, SplitArchive.volumeBytes)
     }
     val groups = CopyOnWriteArrayList<List<String>>()
     val nextId = AtomicInteger(8600)
@@ -241,8 +241,7 @@ internal fun checkRecordingSync(test: Instrumentation, output: Bundle) {
         RecordingRelay.stableMs = RecordingRelay.STABLE_MS
         RecordingRelay.testConnectionRetry = null
         RecordingAccess.source = previousSource
-        SplitArchive.threshold = MAX_MEDIA_BYTES
-        SplitArchive.volumeBytes = SplitArchive.VOLUME_BYTES
+        SplitArchive.load(ctx)
         RecordingAccess.prefs(ctx).edit().clear().commit()
         RealtimePhotoSources.save(ctx, previousSources)
         folder.deleteRecursively()
@@ -392,6 +391,14 @@ internal fun checkRecordingSync(test: Instrumentation, output: Bundle) {
             check(groups.size == 5 && groups.takeLast(2) == allParts.chunked(10))
             check(arrived.takeLast(13) == allParts && progress.replyTo(multiKey) == null)
             checkRecordingZip(multiName, allParts, bodies, multiBytes)
+            // 每组确认后都要留下取回凭证，编号与收到的分卷逐一对应，并写入同步日志。
+            val cloud = db.cloudFilesFor(listOf(RECORDING_LOG_PREFIX + multi.documentId)).values.single()
+            check(cloud.complete && cloud.target.form == CloudForm.VOLUMES && db.cloudParts(cloud.id).size == 13)
+            check(db.cloudParts(cloud.id).map { it.file.messageId }.let { it == it.sorted() && it.distinct().size == 13 })
+            check(!checkNotNull(db.cloudFilesFor(listOf(RECORDING_LOG_PREFIX + legacy.documentId)).values.singleOrNull()).complete) {
+                "旧版已发的第 1 卷没有凭证，不能显示为可取回"
+            }
+            check(db.getSyncLog(LogMediaScope.REALTIME, "ok").any { it.fileName == multiName })
         }
         output.putString("recording_group_reply", "PASS: 十三卷按 10+3 发送，第二组引用首组第一条，卷号与引用编号一同保存，合并解压原件一致")
         output.putString("recording_consent_and_year", "PASS: 往年三卷合组可还原，缺项回执撤权后暂停，重新授权整组补发，旧版断点只续传剩余两卷")

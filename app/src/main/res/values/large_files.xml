@@ -2,7 +2,7 @@
 <resources>
     <string name="large_files_bot">Bot API (automatic backup)</string>
     <string name="large_files_account">Telegram account (send manually in the official app)</string>
-    <string name="large_files_bot_help">Automatic backup sends with your bot. Files over 49.5 MiB are split automatically (48 MiB per part, up to 3.5 GiB); download all parts and extract them after they arrive. To open large files directly in Telegram, choose \"Telegram account\". Switching doesn\'t affect tasks in progress.</string>
+    <string name="large_files_bot_help">Automatic backup sends with your bot. Files over 20 MB are split automatically (up to 3.5 GiB) and can be retrieved from the log. To avoid splitting files up to 49.5 MiB, turn off \"Split large files so they can be retrieved\" in Settings. To open large files directly in Telegram, choose \"Telegram account\". Switching doesn\'t affect tasks in progress.</string>
     <string name="large_files_title">Large file sending</string>
     <string name="large_files_instructions">A standard Telegram account can send files up to 2 GB, Premium up to 4 GB. Sign in to the official Telegram app first. After picking a photo or video from this phone, check the chat in Telegram and confirm sending. The original file may contain the shooting location; Telegram shows the final delivery result.</string>
     <string name="large_files_pick">Pick a photo or video on this phone</string>

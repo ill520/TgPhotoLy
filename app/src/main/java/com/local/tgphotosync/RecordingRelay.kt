@@ -15,6 +15,7 @@ import java.time.ZoneId
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.TimeUnit
 import java.util.zip.CRC32
+import java.util.zip.CheckedInputStream
 
 /**
  * 实时录音发送。与相册队列完全分开，独立线程定时检查已授权的录音文件夹：
@@ -352,7 +353,7 @@ internal class RecordingRelay(
         checkActive()
         val attempt = db.beginRecordingDelivery(file, key)
         if (SplitArchive.tooLarge(file.size)) {
-            db.finishRecordingDelivery(file.documentId, key, "skipped", "文件超过分卷自动发送的 3.5 GiB 上限。", refundAttempt = true)
+            finish(db, file, key, "skipped", "文件超过分卷自动发送的 3.5 GiB 上限。", refundAttempt = true)
             return
         }
         val time = Instant.ofEpochMilli(file.recordedAt).atZone(ZoneId.systemDefault()).toLocalDateTime()
@@ -361,9 +362,10 @@ internal class RecordingRelay(
         var notDelivered = batch != null || SplitArchive.needed(file.size)
         var completedArchive: String? = null
         val digest = if (recorder) MessageDigest.getInstance("SHA-256") else null
+        fun remember(crc: Long) = db.noteCloudParts(cloudTarget(transport, file, key, CloudForm.DOCUMENT, crc, 1), 1, transport.stored)
         try {
             if (SplitArchive.needed(file.size)) {
-                completedArchive = sendVolumes(transport, file, target, key, time, source, attempt > 1, digest) { notDelivered = it }
+                completedArchive = sendVolumes(db, transport, file, target, key, time, source, attempt > 1, digest) { notDelivered = it }
             } else if (batch != null) {
                 // 核对完毕才建立上传请求，重试只读同一份应用私有暂存文件。
                 OriginalMediaStage.withStaged(context.cacheDir, ::checkActive, { consume ->
@@ -375,36 +377,40 @@ internal class RecordingRelay(
                         galleryOriginal = true, beforeGalleryAttempt = { checkRequest(file, target) }) {
                         staged.inputStream()
                     }
+                    remember(crc32Of(staged))
                 }
             } else {
+                val crc = CRC32()
                 transport.sendDocument(target, file.name, caption, file.size,
                     definitelyNotDelivered = { notDelivered = true }, onRequestStart = { notDelivered = false },
                     galleryOriginal = true, beforeGalleryAttempt = { checkRequest(file, target) }) {
                     // 网络重试会重新打开输入流，丢弃未完成那次的部分摘要。
                     digest?.reset()
-                    if (digest == null) open(file) else DigestInputStream(open(file), digest)
+                    crc.reset()
+                    CheckedInputStream(if (digest == null) open(file) else DigestInputStream(open(file), digest), crc)
                 }
+                remember(crc.value)
             }
-            db.finishRecordingDelivery(file.documentId, key, "sent", digest?.let { "sha256:${it.hexDigest()}" })
+            finish(db, file, key, "sent", digest?.let { "sha256:${it.hexDigest()}" })
             completedArchive?.let { SplitArchiveProgress(context).clear(it) }
         } catch (failure: MediaFailure) {
             if (failure.status == "skip" || failure.code == "MEDIA-SIZE") {
-                db.finishRecordingDelivery(file.documentId, key, "skipped", failure.diagnostic, refundAttempt = true)
+                finish(db, file, key, "skipped", failure.diagnostic, refundAttempt = true)
             } else {
-                db.finishRecordingDelivery(file.documentId, key, "unconfirmed", failure.diagnostic, refundAttempt = notDelivered)
+                finish(db, file, key, "unconfirmed", failure.diagnostic, refundAttempt = notDelivered)
                 if (failure.scope != FailureScope.ITEM) reportFailure("录音接收方暂时不可用：${failure.reason}")
             }
         } catch (unknown: DeliveryUnconfirmed) {
-            db.finishRecordingDelivery(file.documentId, key, "unconfirmed", unknown.diagnostic)
+            finish(db, file, key, "unconfirmed", unknown.diagnostic)
         } catch (interrupted: InterruptedException) {
             // 已写完但回执不明由 TelegramSender 转为 DeliveryUnconfirmed；卷间暂停不消耗补发次数。
-            db.finishRecordingDelivery(file.documentId, key, "unconfirmed", "发送被中断", refundAttempt = true)
+            finish(db, file, key, "unconfirmed", "发送被中断", refundAttempt = true)
             throw interrupted
         } catch (revoked: SecurityException) {
-            db.finishRecordingDelivery(file.documentId, key, "unconfirmed", "录音读取权限已失效", refundAttempt = true)
+            finish(db, file, key, "unconfirmed", "录音读取权限已失效", refundAttempt = true)
             throw revoked
         } catch (error: IOException) {
-            db.finishRecordingDelivery(file.documentId, key, "unconfirmed", "[NET-IO] ${error.javaClass.simpleName}",
+            finish(db, file, key, "unconfirmed", "[NET-IO] ${error.javaClass.simpleName}",
                 refundAttempt = notDelivered)
             reportFailure(if (batch == null) "网络不可用，录音稍后自动发送" else "网络不可用，恢复后请重新核验并继续")
         }
@@ -419,12 +425,29 @@ internal class RecordingRelay(
         throw MediaFailure("无法读取录音", code = "MEDIA-READ")
     }
 
+    /** 保存结果，并把最终结果写进同步日志。中途中断或仍会自动补发的不写，避免刷屏。 */
+    private fun finish(db: SyncDbHelper, file: RecordingDocument, key: String, state: String, detail: String? = null,
+                       refundAttempt: Boolean = false) {
+        db.finishRecordingDelivery(file.documentId, key, state, detail, refundAttempt)
+        val status = when {
+            state == "sent" -> "ok"
+            state == "skipped" -> "skip"
+            (db.recordingDelivery(file.documentId, key)?.attempts ?: 0) >= MAX_ATTEMPTS -> "fail"
+            else -> return
+        }
+        db.logRecording(file, key, if (batch == null) LogMediaScope.REALTIME else LogMediaScope.HISTORY, status,
+            detail.takeIf { status != "ok" }.orEmpty())
+    }
+
+    private fun cloudTarget(transport: TelegramSender, file: RecordingDocument, key: String, form: CloudForm, crc: Long, parts: Int) =
+        CloudTarget(RECORDING_LOG_PREFIX + file.documentId, key, transport.botId, file.name, file.size, crc, form, parts, file.recordedAt)
+
     /**
      * 先算 CRC，再按文件组暂存。每组回执确认后保存末卷号和首条消息编号。
      * 最后一组断点要等数据库标记成功后再清理，避免崩溃后重新发送整份录音。
      */
     private fun sendVolumes(
-        transport: TelegramSender, file: RecordingDocument, target: String, key: String,
+        db: SyncDbHelper, transport: TelegramSender, file: RecordingDocument, target: String, key: String,
         time: LocalDateTime, source: String, resend: Boolean, digest: MessageDigest?, notDelivered: (Boolean) -> Unit
     ): String {
         val crc = CRC32()
@@ -442,9 +465,10 @@ internal class RecordingRelay(
             }
         }
         if (length != file.size) throw MediaFailure("录音仍在写入，稍后自动重试", code = "MEDIA-CHANGED")
-        val layout = SplitArchiveLayout(file.name, length, crc.value, time)
         val progress = SplitArchiveProgress(context)
-        val progressKey = SplitArchive.progressKey("recording:${file.documentId}", length, crc.value, key)
+        val (progressKey, volumeSize) = SplitArchive.resume(progress, "recording:${file.documentId}", length, crc.value, key)
+        val layout = SplitArchiveLayout(file.name, length, crc.value, time, volumeSize)
+        val cloud = cloudTarget(transport, file, key, CloudForm.VOLUMES, crc.value, layout.count)
         val confirmed = progress.sent(progressKey).takeIf { it in 0..layout.count } ?: 0
         var replyTo = if (confirmed > 0) progress.replyTo(progressKey) else null
         if (batch != null) checkDocument(file)
@@ -483,12 +507,13 @@ internal class RecordingRelay(
                             append(formatMediaCaption(time, source = source, resend = resend))
                             append('\n').append(label)
                             if (first == 1) append('\n').append(RuntimeText.outgoing(
-                                "原件超过 49.5 MiB，已分成 ${layout.count} 卷。下载全部分卷后，用 7-Zip 或 ZArchiver 打开 .001 解压即可得到原件。"))
+                                "原件已分成 ${layout.count} 卷发送，内容不变。下载全部分卷后，用 7-Zip 或 ZArchiver 打开 .001 解压即可得到原件。"))
                         }
                         replyTo = transport.sendRecordingGroup(target, parts, caption, replyTo,
                             beforePart = { checkRequest(file, target) },
                             definitelyNotDelivered = { notDelivered(true) }, onRequestStart = { notDelivered(false) })
                     }
+                    db.noteCloudParts(cloud, first, transport.stored)
                     progress.mark(progressKey, range.last, replyTo)
                     first = range.last + 1
                 } finally {

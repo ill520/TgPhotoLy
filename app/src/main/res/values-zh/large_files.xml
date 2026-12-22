@@ -3,7 +3,7 @@
 <resources>
     <string name="large_files_bot">机器人 Bot API（自动备份）</string>
     <string name="large_files_account">Telegram 账号（在官方客户端手动发送）</string>
-    <string name="large_files_bot_help">自动备份用机器人发送，单个文件超过 49.5 MiB 会自动分卷（每卷 48 MiB，最大 3.5 GiB），收到后需下载全部分卷解压。想让大文件在 Telegram 里直接打开，请选「Telegram 账号」。切换不影响正在进行的任务。</string>
+    <string name="large_files_bot_help">自动备份用机器人发送，单个文件超过 20 MB 会自动分卷（最大 3.5 GiB），可在日志里取回原件。不想分卷可在「设置」关闭「大文件分成小卷，便于取回」，49.5 MiB 以内就会整个发送。想让大文件在 Telegram 里直接打开，请选「Telegram 账号」。切换不影响正在进行的任务。</string>
     <string name="large_files_title">超限文件发送方式</string>
     <string name="large_files_instructions">标准 Telegram 账号每个文件最高 2 GB，Premium 最高 4 GB。请先在官方 Telegram 登录。选取本机照片或视频后，在 Telegram 核对接收会话并确认发送。原文件可能包含拍摄地点，送达结果以 Telegram 为准。</string>
     <string name="large_files_pick">选择本机照片或视频</string>

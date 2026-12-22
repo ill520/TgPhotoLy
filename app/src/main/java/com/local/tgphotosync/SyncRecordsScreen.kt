@@ -1,7 +1,10 @@
 package com.local.tgphotosync
 
-import android.content.Context
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.database.SQLException
+import android.os.Build
 import android.os.CancellationSignal
 import android.os.OperationCanceledException
 import android.text.format.DateUtils
@@ -16,6 +19,7 @@ import android.widget.ListView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
+import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
 import java.text.DateFormat
@@ -32,6 +36,7 @@ internal class SyncRecordsScreen(
 ) : AutoCloseable {
     private val dbExecutor = Executors.newSingleThreadExecutor()
     private val mediaExecutor = Executors.newSingleThreadExecutor()
+    private val store = SyncLogStore(activity.applicationContext)
     private val mediaInspector = RecordMediaInspector(activity.applicationContext)
     private val dateFormat = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
     private val list = root.findViewById<ListView>(R.id.syncLogList)
@@ -53,6 +58,8 @@ internal class SyncRecordsScreen(
     private val retryAll = header.findViewById<Button>(R.id.btnRetryAllFailures)
     private val retryReads = header.findViewById<Button>(R.id.btnRetryLocalReads)
     private val uncertain = header.findViewById<Button>(R.id.btnUncertainGallery)
+    private val restoreButton = header.findViewById<Button>(R.id.btnCloudRestore)
+    private val scanButton = header.findViewById<Button>(R.id.btnCloudScan)
     private val galleryReview = GalleryReviewDialog(activity, ::refresh)
     private val filters = listOf(
         null to header.findViewById<Button>(R.id.btnFilterAll),
@@ -61,10 +68,9 @@ internal class SyncRecordsScreen(
         "skip" to header.findViewById<Button>(R.id.btnFilterSkip)
     )
 
-    private enum class Mode { LOG, FAILURES, PENDING }
     private enum class Resolution { SAVED, NOT_FOUND, SYNC_ACTIVE, ERROR }
 
-    private var mode = Mode.LOG
+    private var mode = SyncLogMode.LOG
     private var scope = primaryScope
     private var currentFilter: String? = null
     private var offset = 0
@@ -73,29 +79,10 @@ internal class SyncRecordsScreen(
     private var closed = false
     private var retrying = false
     private var canRetryAll = false
+    private var restorable = 0
+    private var restoring = CloudRestoreJob.state.running
+    private val restoreObserver: () -> Unit = ::onRestoreChanged
     private var prompt: AlertDialog? = null
-
-    private data class Row(
-        val fileName: String?,
-        val detail: String,
-        val time: Long,
-        val status: String,
-        val mediaId: String,
-        val retryAvailable: Boolean = false,
-        val pending: SyncDbHelper.PendingDelivery? = null,
-        val logId: Long? = null
-    ) {
-        val automatic: Boolean get() = pending != null && pending.numericTarget && pending.scope != LogMediaScope.LEGACY &&
-            !pending.mediaId.startsWith("archive:") && isGalleryNetworkRetry(pending.diagnostic)
-    }
-
-    private data class Page(
-        val offset: Int,
-        val rows: List<Row>,
-        val hasNext: Boolean,
-        val failures: SyncDbHelper.FailureCounts? = null,
-        val focus: Int? = null
-    )
 
     init {
         if (embedded) {
@@ -108,11 +95,11 @@ internal class SyncRecordsScreen(
         list.addHeaderView(header, null, false)
         list.adapter = RecordsAdapter(emptyList())
         list.setOnItemClickListener { parent, _, position, _ ->
-            (parent.getItemAtPosition(position) as? Row)?.let(::openRow)
+            (parent.getItemAtPosition(position) as? SyncLogRow)?.let(::openRow)
         }
-        logButton.setOnClickListener { if (mode != Mode.LOG) showMode(Mode.LOG) }
-        failureButton.setOnClickListener { if (mode != Mode.FAILURES) showMode(Mode.FAILURES) }
-        pendingButton.setOnClickListener { if (mode != Mode.PENDING) showMode(Mode.PENDING) }
+        logButton.setOnClickListener { if (mode != SyncLogMode.LOG) showMode(SyncLogMode.LOG) }
+        failureButton.setOnClickListener { if (mode != SyncLogMode.FAILURES) showMode(SyncLogMode.FAILURES) }
+        pendingButton.setOnClickListener { if (mode != SyncLogMode.PENDING) showMode(SyncLogMode.PENDING) }
         switchScopeButton.setOnClickListener {
             selectScope(if (scope == LogMediaScope.LEGACY) primaryScope else LogMediaScope.LEGACY)
             load(0)
@@ -137,22 +124,25 @@ internal class SyncRecordsScreen(
                 }
             }
         }
+        restoreButton.setOnClickListener { if (CloudRestoreJob.state.running) confirmStopRestore() else confirmRestoreAll() }
+        scanButton.setOnClickListener { confirmScan() }
+        CloudRestoreJob.observe(restoreObserver)
         updateControls()
     }
 
     fun show(failures: Boolean = false, pending: Boolean = false, scope: LogMediaScope = primaryScope) {
         selectScope(scope)
         showMode(when {
-            pending -> Mode.PENDING
-            failures -> Mode.FAILURES
-            else -> Mode.LOG
+            pending -> SyncLogMode.PENDING
+            failures -> SyncLogMode.FAILURES
+            else -> SyncLogMode.LOG
         })
     }
 
     fun showTransferAlert(alert: TransferAlert) {
         selectScope(alert.source.galleryScope)
         currentFilter = alert.status.takeUnless { it == "pending" }
-        mode = if (alert.status == "pending") Mode.PENDING else Mode.LOG
+        mode = if (alert.status == "pending") SyncLogMode.PENDING else SyncLogMode.LOG
         load(0, alert)
     }
 
@@ -164,7 +154,7 @@ internal class SyncRecordsScreen(
         loaded = false
     }
 
-    private fun showMode(next: Mode) {
+    private fun showMode(next: SyncLogMode) {
         val modeChanged = mode != next
         mode = next
         if (modeChanged || !loaded) load(0) else refresh()
@@ -186,16 +176,78 @@ internal class SyncRecordsScreen(
         val viewingLegacy = scope == LogMediaScope.LEGACY
         switchScopeButton.setText(if (viewingLegacy) R.string.records_scope_back else R.string.records_scope_legacy)
         legacyHint.isVisible = viewingLegacy
-        logButton.isSelected = mode == Mode.LOG
-        failureButton.isSelected = mode == Mode.FAILURES
-        pendingButton.isSelected = mode == Mode.PENDING
-        filterGroup.isVisible = mode == Mode.LOG
+        logButton.isSelected = mode == SyncLogMode.LOG
+        failureButton.isSelected = mode == SyncLogMode.FAILURES
+        pendingButton.isSelected = mode == SyncLogMode.PENDING
+        filterGroup.isVisible = mode == SyncLogMode.LOG
         filters.forEach { (status, button) -> button.isSelected = currentFilter == status }
-        retryAll.isVisible = mode == Mode.FAILURES && canRetryAll
+        retryAll.isVisible = mode == SyncLogMode.FAILURES && canRetryAll
         retryAll.isEnabled = canRetryAll && !retrying
-        retryReads.isVisible = mode == Mode.FAILURES && canRetryAll && scope == LogMediaScope.HISTORY
+        retryReads.isVisible = mode == SyncLogMode.FAILURES && canRetryAll && scope == LogMediaScope.HISTORY
         retryReads.isEnabled = !retrying
-        uncertain.isVisible = scope == LogMediaScope.HISTORY && mode == Mode.LOG
+        uncertain.isVisible = scope == LogMediaScope.HISTORY && mode == SyncLogMode.LOG
+        renderRestore()
+    }
+
+    private fun renderRestore() {
+        val job = CloudRestoreJob.state
+        restoreButton.isVisible = mode == SyncLogMode.LOG && (job.running || restorable > 0)
+        val text = if (job.running) activity.getString(R.string.cloud_job_tap_to_stop, describe(activity, job))
+            else activity.getString(R.string.cloud_restore_all, restorable)
+        if (restoreButton.text.toString() != text) restoreButton.text = text
+        scanButton.isVisible = mode == SyncLogMode.LOG && scope == LogMediaScope.LEGACY && !job.running
+    }
+
+    private fun onRestoreChanged() {
+        if (closed) return
+        val finished = restoring && !CloudRestoreJob.state.running
+        restoring = CloudRestoreJob.state.running
+        renderRestore()
+        // 两个日志页共用一个任务，只有正在显示的那页提示结果。
+        if (!finished || !loaded) return
+        if (list.isShown) CloudRestoreJob.state.message?.takeIf { it.isNotBlank() }?.let {
+            showPrompt(AlertDialog.Builder(activity).setMessage(it).setPositiveButton(R.string.close_dialog, null))
+        }
+        refresh()
+    }
+
+    private fun confirmRestoreAll() {
+        if (!canSaveFiles()) return
+        showPrompt(AlertDialog.Builder(activity).setTitle(R.string.cloud_restore_start)
+            .setMessage(activity.getString(R.string.cloud_restore_all_confirm, restorable))
+            .setNegativeButton(R.string.cancel_action, null)
+            .setPositiveButton(R.string.cloud_restore_start) { _, _ -> started(CloudRestoreJob.restoreAll(activity)) })
+    }
+
+    private fun confirmStopRestore() {
+        showPrompt(AlertDialog.Builder(activity).setTitle(R.string.cloud_restore_cancel)
+            .setMessage(R.string.cloud_restore_cancel_confirm)
+            .setNegativeButton(R.string.close_dialog, null)
+            .setPositiveButton(R.string.cloud_restore_cancel) { _, _ -> CloudRestoreJob.cancel(activity) })
+    }
+
+    private fun confirmScan() {
+        val ready = EnhancedArchive.current.ready(activity)
+        showPrompt(AlertDialog.Builder(activity).setTitle(R.string.cloud_scan_action).setMessage(R.string.cloud_scan_confirm)
+            .setNegativeButton(R.string.cancel_action, null)
+            .setPositiveButton(if (ready) R.string.cloud_scan_start else R.string.cloud_restore_setup) { _, _ ->
+                if (ready) started(CloudRestoreJob.scan(activity)) else openEnhancedChannel()
+            })
+    }
+
+    private fun openEnhancedChannel() = activity.startActivity(Intent(activity, TdlibActivity::class.java))
+
+    private fun started(accepted: Boolean) {
+        Toast.makeText(activity, if (accepted) R.string.cloud_restore_started else R.string.cloud_restore_busy, Toast.LENGTH_LONG).show()
+    }
+
+    /** Android 10 起存入自己的相册条目不需要授权，更早的版本需要先允许写入。 */
+    private fun canSaveFiles(): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q || ContextCompat.checkSelfPermission(activity,
+                Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED) return true
+        ActivityCompat.requestPermissions(activity, arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE), STORAGE_REQUEST)
+        Toast.makeText(activity, R.string.cloud_restore_permission, Toast.LENGTH_LONG).show()
+        return false
     }
 
     private fun load(requestedOffset: Int, alert: TransferAlert? = null) {
@@ -209,26 +261,18 @@ internal class SyncRecordsScreen(
         canRetryAll = false
         updateControls()
         renderSummary(activity.getString(when (requestedMode) {
-            Mode.FAILURES -> R.string.failure_records_loading
-            Mode.PENDING -> R.string.records_pending_loading
-            Mode.LOG -> R.string.sync_log_loading
+            SyncLogMode.FAILURES -> R.string.failure_records_loading
+            SyncLogMode.PENDING -> R.string.records_pending_loading
+            SyncLogMode.LOG -> R.string.sync_log_loading
         }))
         list.adapter = RecordsAdapter(emptyList())
         previous.isEnabled = false
         next.isEnabled = false
         refreshButton.isEnabled = false
         pager.isVisible = false
-        val context = activity.applicationContext
         dbExecutor.execute {
             val result = try {
-                SyncDbHelper(context).use { db ->
-                    val position = alert?.let { db.alertPosition(it) }
-                    val start = position?.let { it / PAGE_SIZE * PAGE_SIZE } ?: requestedOffset
-                    getPage(db, requestedScope, requestedMode, requestedFilter, start, context)
-                        .let { page -> if (alert == null) page else page.copy(focus = page.rows.indexOfFirst {
-                            (it.pending?.id ?: it.logId) == alert.id
-                        }) }
-                }
+                store.page(requestedScope, requestedMode, requestedFilter, requestedOffset, alert)
             } catch (_: SQLException) {
                 null
             }
@@ -237,9 +281,9 @@ internal class SyncRecordsScreen(
                 refreshButton.isEnabled = true
                 if (result == null) {
                     renderSummary(activity.getString(when (requestedMode) {
-                        Mode.FAILURES -> R.string.failure_records_error
-                        Mode.PENDING -> R.string.records_pending_error
-                        Mode.LOG -> R.string.sync_log_error
+                        SyncLogMode.FAILURES -> R.string.failure_records_error
+                        SyncLogMode.PENDING -> R.string.records_pending_error
+                        SyncLogMode.LOG -> R.string.sync_log_error
                     }), R.drawable.ic_record_refresh)
                 } else {
                     render(result)
@@ -248,88 +292,14 @@ internal class SyncRecordsScreen(
         }
     }
 
-    private fun getPage(
-        db: SyncDbHelper, scope: LogMediaScope, requestedMode: Mode, filter: String?, requestedOffset: Int, context: Context
-    ): Page {
-        if (requestedMode == Mode.PENDING) {
-            return getPendingPage(db, scope, requestedOffset, context)
-        }
-        if (requestedMode == Mode.FAILURES) {
-            val counts = db.getFailureCounts(scope)
-            val total = counts.failed + counts.queued
-            val lastOffset = ((total - 1).coerceAtLeast(0) / PAGE_SIZE) * PAGE_SIZE
-            val position = requestedOffset.coerceAtMost(lastOffset)
-            val rows = db.getFailureRecords(scope, position, PAGE_SIZE).map {
-                Row(it.fileName, it.detail, it.updatedAt, it.status, it.mediaId, it.status == "fail")
-            }
-            return Page(position, rows, position + PAGE_SIZE < total, counts)
-        }
-        val records = db.getSyncLog(scope, filter, requestedOffset, PAGE_SIZE + 1)
-        val rows = records.take(PAGE_SIZE).map { Row(it.fileName, it.detail, it.updatedAt, it.status, it.mediaId, logId = it.logId) }
-        return Page(requestedOffset, rows, records.size > PAGE_SIZE)
-    }
-
-    private fun getPendingPage(db: SyncDbHelper, scope: LogMediaScope, requestedOffset: Int, context: Context): Page {
-        val requested = db.getPendingDeliveries(scope, requestedOffset, PAGE_SIZE + 1)
-        val position = if (requested.isEmpty() && requestedOffset > 0) 0 else requestedOffset
-        val pending = if (position == requestedOffset) requested else db.getPendingDeliveries(scope, 0, PAGE_SIZE + 1)
-        if (pending.isEmpty()) return Page(position, emptyList(), false)
-        val channels = currentTargets(context, scope).associateByTo(mutableMapOf(), ::telegramChannelKey)
-        if (scope != LogMediaScope.LEGACY && pending.any { it.channelKey !in channels }) {
-            // 原映射可能已经删除。另一项任务已配置的相同数字会话仍能与原回执的哈希精确匹配。
-            val otherScope = if (scope == LogMediaScope.HISTORY) LogMediaScope.REALTIME else LogMediaScope.HISTORY
-            currentTargets(context, otherScope).filter { it.toLongOrNull() != null }
-                .associateByTo(channels, ::telegramChannelKey)
-        }
-        val recordedTimeFormat = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.MEDIUM)
-        val rows = pending.take(PAGE_SIZE).map { record ->
-            val title = if (record.divider) context.getString(R.string.records_pending_divider) else record.fileName
-            val channel = channels[record.channelKey]?.let { context.forwardingTargetLabel(null, it) }
-                ?: context.getString(R.string.records_pending_unknown_channel)
-            val diagnostic = context.galleryLogReason("pending", record.diagnostic)
-            val date = record.date.takeIf { it.matches(Regex("""\d{4}-\d{2}-\d{2}""")) }
-                ?: context.getString(R.string.trace_unknown)
-            val recordedTime = record.updatedAt.takeIf { it > 0 }
-                ?.let { recordedTimeFormat.format(Date(it)) } ?: context.getString(R.string.trace_unknown)
-            Row(
-                title, diagnostic + "\n" + context.getString(
-                    R.string.records_pending_destination, date, recordedTime, channel
-                ),
-                record.updatedAt, "pending", record.mediaId, pending = record
-            )
-        }
-        return Page(position, rows, pending.size > PAGE_SIZE)
-    }
-
-    private fun currentTargets(context: Context, scope: LogMediaScope): Collection<String> {
-        fun history(): List<String> {
-            val config = runCatching { ForwardingRoutes.activeConfig(context) }.getOrNull() ?: return emptyList()
-            val saved = ForwardingRoutes.load(context)
-            return config.channels.values + (saved?.years?.values.orEmpty() + listOfNotNull(saved?.unified))
-                .map { it.chatId.toString() }
-        }
-        fun realtime(): Collection<String> {
-            val config = runCatching { RealtimeSyncSettings.activeConfig(context, restoring = true) }.getOrNull()
-            val saved = LiveRouteSlot.entries.mapNotNull { slot ->
-                RealtimeSyncSettings.load(context, slot).target?.toLongOrNull()?.toString()
-            }
-            // The digest must still identify the original channel when its source or bot approval has changed.
-            return saved + config?.channels?.values.orEmpty() + LiveForwardRoutes.photoRoutes(context, restoring = true).targets
-        }
-        return when (scope) {
-            LogMediaScope.HISTORY -> history()
-            LogMediaScope.REALTIME -> realtime()
-            LogMediaScope.LEGACY -> history() + realtime() + ForwardingRoutes.legacyDraft(context).values
-        }
-    }
-
-    private fun render(page: Page) {
+    private fun render(page: SyncLogPage) {
         offset = page.offset
         canRetryAll = (page.failures?.failed ?: 0) > 0
+        restorable = page.restorable
         updateControls()
         val message = when {
-            mode == Mode.PENDING && page.rows.isEmpty() -> activity.getString(R.string.records_pending_empty)
-            mode == Mode.PENDING -> activity.getString(R.string.records_pending_page,
+            mode == SyncLogMode.PENDING && page.rows.isEmpty() -> activity.getString(R.string.records_pending_empty)
+            mode == SyncLogMode.PENDING -> activity.getString(R.string.records_pending_page,
                 page.offset + 1, page.offset + page.rows.size)
             page.failures != null && page.failures.failed + page.failures.queued == 0 ->
                 activity.getString(R.string.failure_records_empty)
@@ -357,7 +327,7 @@ internal class SyncRecordsScreen(
         summary.setCompoundDrawablesRelativeWithIntrinsicBounds(0, icon, 0, 0)
     }
 
-    private inner class RecordsAdapter(rows: List<Row>) : ArrayAdapter<Row>(activity, R.layout.item_sync_record, rows) {
+    private inner class RecordsAdapter(rows: List<SyncLogRow>) : ArrayAdapter<SyncLogRow>(activity, R.layout.item_sync_record, rows) {
         override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
             val view = convertView ?: activity.layoutInflater.inflate(R.layout.item_sync_record, parent, false)
             val row = requireNotNull(getItem(position))
@@ -386,7 +356,7 @@ internal class SyncRecordsScreen(
         }
     }
 
-    private fun openRow(row: Row) {
+    private fun openRow(row: SyncLogRow) {
         if (row.pending?.let { it.divider || it.mediaId.startsWith("archive:") } == true) {
             showPrompt(configurePendingButtons(
                 AlertDialog.Builder(activity).setTitle(name(row)).setMessage(pendingReason(row)), row
@@ -397,13 +367,15 @@ internal class SyncRecordsScreen(
         detail.findViewById<TextView>(R.id.recordDetailStatus).text = metadata(row)
         detail.findViewById<TextView>(R.id.recordDetailReason).text =
             if (row.pending == null) reason(row) else pendingReason(row)
+        cloudDetail(row)?.let { detail.findViewById<TextView>(R.id.recordDetailReason).append(it) }
         val builder = AlertDialog.Builder(activity).setTitle(name(row)).setView(detail)
+        configureRestore(builder, row)
         if (row.pending != null) {
             configurePendingButtons(builder, row)
         } else if (row.retryAvailable) {
             builder.setNegativeButton(R.string.close_dialog, null)
                 .setPositiveButton(R.string.failure_retry_one) { _, _ -> confirmRetry(row) }
-        } else if (row.isOversized) {
+        } else if (row.oversized) {
             builder.setNegativeButton(R.string.close_dialog, null)
                 .setPositiveButton(R.string.transfer_oversized_manual) { _, _ ->
                     AdvancedToolsGate.open(activity) { activity.startActivity(LargeFileActivity.intent(activity)) }
@@ -425,11 +397,16 @@ internal class SyncRecordsScreen(
             signal.cancel()
         }
         task = mediaExecutor.submit {
-            val timeline = try {
-                SyncDbHelper(activity.applicationContext).use { db ->
-                    db.galleryTimeline(activity.applicationContext, row.mediaId, traceScope, row.status, row.time,
-                        row.logId, row.pending?.id, UploadIssue.fromLegacyDetail(row.detail))
+            if (!row.gallery) {
+                activity.runOnUiThread {
+                    if (!closed && prompt === dialog && dialog.isShowing) detail.findViewById<TextView>(R.id.recordDetailMediaStatus)
+                        .setText(if (row.mediaId.startsWith(RECORDING_LOG_PREFIX)) R.string.record_media_recording
+                            else R.string.record_media_found)
                 }
+                return@submit
+            }
+            val timeline = try {
+                store.timeline(row, traceScope)
             } catch (_: SQLException) {
                 activity.getString(R.string.trace_unavailable)
             }
@@ -449,7 +426,38 @@ internal class SyncRecordsScreen(
         }
     }
 
-    private fun pendingReason(row: Row): String = if (row.automatic) {
+    /** 成功的记录说明能不能取回、取回的是什么。 */
+    private fun cloudDetail(row: SyncLogRow): String? {
+        if (row.status != "ok") return null
+        val file = row.cloud
+        val lines = if (file == null) listOf(activity.getString(R.string.cloud_detail_none)) else buildList {
+            val size = Formatter.formatShortFileSize(activity, file.target.size.takeIf { it > 0 } ?: file.bytes)
+            add(when {
+                !file.complete -> activity.getString(R.string.cloud_detail_incomplete, file.storedParts, file.target.parts)
+                file.target.form == CloudForm.LIVE -> activity.getString(R.string.cloud_detail_live)
+                file.target.form == CloudForm.VOLUMES -> activity.getString(R.string.cloud_detail_volumes, file.target.parts, size)
+                else -> activity.getString(R.string.cloud_detail_document, size)
+            })
+            if (needsSetup(file)) add(activity.getString(R.string.cloud_detail_enhanced))
+            file.restoredAt?.let { add(activity.getString(R.string.cloud_detail_restored, dateFormat.format(Date(it)))) }
+        }
+        return (if (reason(row).isBlank()) "" else "\n\n") + lines.joinToString("\n")
+    }
+
+    private fun needsSetup(file: CloudFile) = file.complete && !file.direct && !EnhancedArchive.current.ready(activity)
+
+    private fun configureRestore(builder: AlertDialog.Builder, row: SyncLogRow) {
+        val file = row.cloud?.takeIf { row.status == "ok" && it.complete } ?: return
+        if (needsSetup(file)) {
+            builder.setNeutralButton(R.string.cloud_restore_setup) { _, _ -> openEnhancedChannel() }
+            return
+        }
+        builder.setNeutralButton(if (file.restoredAt == null) R.string.cloud_restore_one else R.string.cloud_restore_again) { _, _ ->
+            if (canSaveFiles()) started(CloudRestoreJob.restoreOne(activity, file.id))
+        }
+    }
+
+    private fun pendingReason(row: SyncLogRow): String = if (row.automatic) {
         row.detail + "\n\n" + activity.getString(R.string.records_auto_retry_hint)
     } else listOfNotNull(
         row.detail,
@@ -461,7 +469,7 @@ internal class SyncRecordsScreen(
         R.string.records_pending_resume_realtime, activity.getString(R.string.overview_realtime_start)
     )
 
-    private fun configurePendingButtons(builder: AlertDialog.Builder, row: Row): AlertDialog.Builder {
+    private fun configurePendingButtons(builder: AlertDialog.Builder, row: SyncLogRow): AlertDialog.Builder {
         if (retrying || row.automatic) return builder.setPositiveButton(R.string.close_dialog, null)
         if (SyncService.snapshot.running) {
             return builder.setNegativeButton(R.string.close_dialog, null)
@@ -476,7 +484,7 @@ internal class SyncRecordsScreen(
             .setNegativeButton(R.string.records_pending_retry) { _, _ -> confirmPendingResult(row, false) }
     }
 
-    private fun confirmPendingResult(row: Row, delivered: Boolean) {
+    private fun confirmPendingResult(row: SyncLogRow, delivered: Boolean) {
         val pending = row.pending ?: return
         if (closed || retrying) return
         if (SyncService.snapshot.running) {
@@ -575,7 +583,7 @@ internal class SyncRecordsScreen(
         }
     }.joinToString("\n")
 
-    private fun confirmRetry(row: Row?) {
+    private fun confirmRetry(row: SyncLogRow?) {
         if (retrying) return
         val selectedScope = scope
         showPrompt(
@@ -643,10 +651,10 @@ internal class SyncRecordsScreen(
         }
     }
 
-    private fun name(row: Row): String = galleryLogName(row.fileName)
+    private fun name(row: SyncLogRow): String = galleryLogName(row.fileName)
         ?: activity.getString(R.string.failure_no_name)
 
-    private fun metadata(row: Row): String {
+    private fun metadata(row: SyncLogRow): String {
         val label = when (row.status) {
             "ok" -> R.string.sync_log_succeeded
             "fail" -> R.string.sync_log_failed
@@ -656,12 +664,19 @@ internal class SyncRecordsScreen(
             else -> R.string.sync_log_unknown
         }
         val time = if (row.time > 0) dateFormat.format(Date(row.time)) else activity.getString(R.string.trace_unknown)
-        return activity.getString(R.string.records_item_meta, activity.getString(label), time)
+        val cloud = row.cloud?.let {
+            when {
+                it.restoredAt != null -> R.string.cloud_state_restored
+                !it.complete -> null
+                needsSetup(it) -> R.string.cloud_state_enhanced
+                else -> R.string.cloud_state_ready
+            }
+        }
+        return activity.getString(R.string.records_item_meta,
+            if (cloud == null) activity.getString(label) else "${activity.getString(label)} · ${activity.getString(cloud)}", time)
     }
 
-    private val Row.isOversized get() = status == "skip" && UploadIssue.fromLegacyDetail(detail).code == "MEDIA-SIZE"
-
-    private fun reason(row: Row): String = if (row.pending != null) row.detail
+    private fun reason(row: SyncLogRow): String = if (row.pending != null) row.detail
         else activity.galleryLogReason(row.status, row.detail)
 
     private fun scopeLabel(scope: LogMediaScope): Int = when (scope) {
@@ -673,12 +688,14 @@ internal class SyncRecordsScreen(
     override fun close() {
         galleryReview.close()
         closed = true
+        CloudRestoreJob.stopObserving(restoreObserver)
         prompt?.dismiss()
         mediaExecutor.shutdownNow()
         dbExecutor.shutdown()
     }
 
     private companion object {
-        const val PAGE_SIZE = 50
+        const val PAGE_SIZE = SyncLogStore.PAGE_SIZE
+        const val STORAGE_REQUEST = 7301
     }
 }

@@ -84,6 +84,23 @@ internal fun SyncDbHelper.finishRecordingDelivery(documentId: String, channelKey
     )
 }
 
+/** 日志里录音条目的编号前缀，与相册条目区分。 */
+internal const val RECORDING_LOG_PREFIX = "rec:"
+
+/** 录音不参与主页的相册失败提醒，写入时直接标记为已处理。 */
+internal fun SyncDbHelper.logRecording(file: RecordingDocument, channelKey: String, scope: LogMediaScope, status: String, detail: String) {
+    writableDatabase.insertOrThrow("sync_log", null, ContentValues().apply {
+        put("media_id", RECORDING_LOG_PREFIX + file.documentId)
+        put("file_name", file.name)
+        put("status", status)
+        put("detail", detail)
+        put("updated_at", System.currentTimeMillis())
+        put("log_scope", scope.storedValue)
+        put("alert_target_key", channelKey)
+        put("alert_dismissed", 1)
+    })
+}
+
 /** 主页显示的录音发送概况。 */
 internal fun SyncDbHelper.recordingSummary(): RecordingSummary = readableDatabase.rawQuery(
     "SELECT SUM(state='sent'), MAX(CASE WHEN state='sent' THEN updated_at END), SUM(state='skipped'), " +
