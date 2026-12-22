@@ -11,6 +11,7 @@ import android.os.SystemClock
 import android.provider.Settings
 import android.view.View
 import android.widget.EditText
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.Closeable
@@ -25,6 +26,9 @@ import java.time.ZoneId
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.zip.CRC32
+import java.util.zip.ZipInputStream
 import javax.net.ssl.HttpsURLConnection
 
 /**
@@ -102,13 +106,25 @@ internal fun checkRecordingSync(test: Instrumentation, output: Bundle) {
     val bodies = ConcurrentHashMap<String, ByteArray>()
     val loseFirstQqReceipt = AtomicBoolean(true)
     val splitName = "微信录音 分卷_${pastYear}0601120000.aac"
+    val legacyName = "微信录音 旧进度_${pastYear}0601120100.aac"
+    val multiName = "微信录音 多组_${pastYear}0601120200.aac"
+    val multiBytes = ByteArray(12 * 1_024 + 200) { (it % 241).toByte() }
+    val firstGroupMessage = AtomicInteger()
+    val historyName = "微信录音 历史分卷_20261201123000.aac"
+    val key = telegramChannelKey(target)
+    fun progressKey(doc: RecordingDocument, bytes: ByteArray): String {
+        val crc = CRC32().apply { update(bytes) }.value
+        return SplitArchive.progressKey("recording:${doc.documentId}", doc.size, crc, key)
+    }
+    val groups = CopyOnWriteArrayList<List<String>>()
+    val nextId = AtomicInteger(8600)
     val rescanned = AtomicBoolean(false)
     val swappedName = "甲(13800000000)_20261201120000.mp3"
     val renamedName = "乙(13800000000)_20261201121000.mp3"
     val changedVolume = "丙(13800000000)_20261201122000.mp3"
     val block = 1024 * 1024
     interceptRecordingReceipts(expectedToken = { if (manualHistory.get()) historyToken else token }) { method, body ->
-        if (manualHistory.get() && method != "sendDocument") {
+        if (manualHistory.get() && method != "sendDocument" && method != "sendMediaGroup") {
             val bot = JSONObject().put("id", 2).put("is_bot", true)
             val info = when (method) {
                 "getChat" -> JSONObject().put("id", historyTarget.toLong()).put("type", "channel").put("title", "离线历史")
@@ -118,11 +134,52 @@ internal fun checkRecordingSync(test: Instrumentation, output: Bundle) {
             }
             return@interceptRecordingReceipts JSONObject().put("ok", true).put("result", info).toString()
         }
-        check(method == "sendDocument") { "收到未预期的请求 $method" }
         val wire = body.toString(Charsets.ISO_8859_1)
         val boundary = wire.substringBefore("\r\n").removePrefix("--")
         val destination = if (manualHistory.get()) historyTarget else target
         check(wire.contains("name=\"chat_id\"\r\n\r\n$destination\r\n"))
+        if (method == "sendMediaGroup") {
+            val (parts, reply) = parseRecordingGroup(wire, boundary)
+            val names = parts.map { it.name }
+            groups.add(names)
+            val result = JSONArray()
+            val firstId = nextId.get() + 1
+            val groupId = "9000000$firstId"
+            if (names.first() == "$multiName.zip.011") {
+                val anchor = firstGroupMessage.get().toLong()
+                check(anchor > 0 && reply?.getLong("message_id") == anchor) { "后组未引用前组首条消息" }
+                val saved = SplitArchiveProgress(ctx)
+                val savedKey = progressKey(files.single { it.name == multiName }, multiBytes)
+                check(saved.sent(savedKey) == 10 && saved.replyTo(savedKey) == anchor) { "卷号与引用编号未一起保存" }
+            } else {
+                check(reply == null) { "首组或无引用编号的旧进度不应引用其他消息" }
+                if (names.first() == "$multiName.zip.001") firstGroupMessage.set(firstId)
+            }
+            for (part in parts) {
+                captions.getOrPut(part.name) { CopyOnWriteArrayList() }.add(part.caption)
+                bodies[part.name] = part.bytes
+                val id = nextId.incrementAndGet()
+                val message = JSONObject(TelegramReceiptFixtures.document(id, destination.toLong(), part.bytes.size.toLong()))
+                    .getJSONObject("result").put("media_group_id", groupId)
+                message.getJSONObject("document").put("file_name", part.name).put("file_id", "part-$id")
+                    .put("file_unique_id", "unique-$id").put("mime_type", "application/octet-stream")
+                message.remove("caption_entities")
+                if (part.caption.isEmpty()) message.remove("caption") else message.put("caption", part.caption)
+                result.put(message)
+            }
+            if (groups.size == 1) {
+                // 整组已写完，但回执缺最后一项。关闭再勾选并移出文件，撤权期间不得重试。
+                result.remove(result.length() - 1)
+                check(RecordingAccess.setEnabled(ctx, LiveRouteSlot.FIRST, false))
+                files.removeAll { it.name == splitName }
+                check(RecordingAccess.setEnabled(ctx, LiveRouteSlot.FIRST, true))
+                granted.set(false)
+            } else {
+                arrived.addAll(names)
+            }
+            return@interceptRecordingReceipts JSONObject().put("ok", true).put("result", result).toString()
+        }
+        check(method == "sendDocument") { "收到未预期的请求 $method" }
         val rawName = wire.substringAfter("filename=\"").substringBefore('"')
         val name = String(rawName.toByteArray(Charsets.ISO_8859_1), Charsets.UTF_8)
         val caption = String(wire.substringAfter("name=\"caption\"\r\n\r\n").substringBefore("\r\n--$boundary")
@@ -138,23 +195,14 @@ internal fun checkRecordingSync(test: Instrumentation, output: Bundle) {
             // 第一个回执返回期间，替换一个同名、等长、时间戳也相同的排队文件。
             put("call_rec/", swappedName, ByteArray(400) { 99 }, old.modified)
             put("call_rec/", renamedName, ByteArray(401) { 4 }, old.modified + 1)
-        }
-        if (name == "$changedVolume.zip.001") {
-            // 第一卷已确认，再写入尚未读取的部分，不能混入第二卷。
+            // 历史队列已完成指纹采集。改写第二个块，整组都不能发出。
             java.io.RandomAccessFile(File(folder, changedVolume), "rw").use {
                 it.seek(block + 100L)
                 it.write(66)
             }
         }
         if (name == "stop-first.aac") check(RecordingAccess.setEnabled(ctx, LiveRouteSlot.FIRST, false))
-        if (name == "$splitName.zip.001") {
-            // 模拟关闭后立即重新勾选，此时文件已移出原目录。旧批次不得继续发送缓存分卷。
-            check(RecordingAccess.setEnabled(ctx, LiveRouteSlot.FIRST, false))
-            files.removeAll { it.name == splitName }
-            check(RecordingAccess.setEnabled(ctx, LiveRouteSlot.FIRST, true))
-        }
-        if (name == "$splitName.zip.002") granted.set(false)
-        JSONObject(TelegramReceiptFixtures.document(8600 + arrived.size, destination.toLong())).apply {
+        JSONObject(TelegramReceiptFixtures.document(nextId.incrementAndGet(), destination.toLong())).apply {
             getJSONObject("result").getJSONObject("document")
                 .put("file_name", name).put("mime_type", "audio/mpeg").put("file_size", document.size)
         }.toString()
@@ -177,7 +225,7 @@ internal fun checkRecordingSync(test: Instrumentation, output: Bundle) {
     RecordingAccess.source = object : RecordingAccess.Source {
         override fun granted(context: Context, tree: Uri) = granted.get()
         override fun list(context: Context, tree: Uri) = synchronized(files) {
-            if ("$splitName.zip.001" in arrived && files.none { it.name == splitName }) rescanned.set(true)
+            if (groups.isNotEmpty() && files.none { it.name == splitName }) rescanned.set(true)
             files.toList()
         }
     }
@@ -281,39 +329,72 @@ internal fun checkRecordingSync(test: Instrumentation, output: Bundle) {
         SyncService.requestRecordingScan()
         await("收到首份后关闭录音来源") { !RecordingAccess.anyEnabled(ctx) && RecordingRelay.trace == "未运行或未勾选" }
         check("stop-second.aac" !in arrived) { "撤销后同批录音仍在发送" }
-        val key = telegramChannelKey(target)
         SyncDbHelper(ctx).use { db ->
             check(db.recordingDelivery(first.documentId, key)?.state == "sent") { "撤销时丢失已写完请求的有效回执" }
         }
 
-        // 实时新文件的修改时间在启动后，文件名中的录音年份决定转发方向。分卷间撤销同意必须中止。
+        // 文件名中的录音年份决定转发方向。缺项回执不能确认整组，也不能推进部分进度。
         check(RealtimeSyncSettings.useHistory(ctx))
         SplitArchive.threshold = 1_024L
         SplitArchive.volumeBytes = 1_024L
         files.clear()
         check(RecordingAccess.setEnabled(ctx, LiveRouteSlot.FIRST, true))
         put("app_rec/", "no-target.aac", ByteArray(300))
-        val split = put("app_rec/", splitName, ByteArray(2_200) { 8 })
+        val splitBytes = ByteArray(2_200) { (it % 251).toByte() }
+        val split = put("app_rec/", splitName, splitBytes)
+        val splitParts = (1..3).map { "$splitName.zip.00$it" }
+        val progress = SplitArchiveProgress(ctx)
+        val splitKey = progressKey(split, splitBytes)
         check(split.recordedAt < since && split.modified > since)
         check(RealtimeSyncSettings.recordingTargets(ctx).isEmpty())
         check(RealtimeSyncSettings.recordingTargets(ctx, pastYear) == listOf(target))
-        await("往年第一卷确认后重新扫描") { rescanned.get() }
-        check("$splitName.zip.002" !in arrived && "no-target.aac" !in arrived)
-        // 此前文件已移出目录。重新写入合成文件以产生新事件，已确认的卷仍应跳过。
-        put("app_rec/", splitName, ByteArray(2_200) { 8 })
-        SyncService.requestRecordingScan()
-        await("第二卷回执期间授权失效") { !granted.get() && RecordingRelay.status?.contains("授权已失效") == true }
-        check("$splitName.zip.003" !in arrived)
+        await("分卷组回执不完整且授权失效") { !granted.get() && RecordingRelay.status?.contains("授权已失效") == true }
+        check(groups == listOf(splitParts) && "no-target.aac" !in arrived)
+        check(progress.sent(splitKey) == 0)
+        checkRecordingZip(splitName, splitParts, bodies, splitBytes)
         SyncDbHelper(ctx).use { db ->
             check(db.recordingDelivery(split.documentId, key)?.state == "unconfirmed")
             granted.set(true)
             SyncService.requestRecordingScan()
-            await("重新授权后只续传最后一卷") { db.recordingDelivery(split.documentId, key)?.state == "sent" }
+            await("重新授权后扫描已移出目录的录音") { rescanned.get() }
+            check(groups.size == 1 && splitParts.none { it in arrived })
+            put("app_rec/", splitName, splitBytes)
+            SyncService.requestRecordingScan()
+            await("重新加入后整组补发") {
+                db.recordingDelivery(split.documentId, key)?.state == "sent" && progress.sent(splitKey) == 0
+            }
+            check(groups == listOf(splitParts, splitParts))
+            check(arrived.takeLast(3) == splitParts)
+            checkRecordingZip(splitName, splitParts, bodies, splitBytes)
+            val firstCaptions = captions.getValue(splitParts.first())
+            check(firstCaptions.size == 2 && firstCaptions.none { "历史补传" in it })
+            check("（补）" !in firstCaptions.first() && "（补）" in firstCaptions.last())
+
+            // 模拟旧版已单卷确认 .001。只把剩余两卷组成一组，确认后清除进度。
+            val legacy = synchronized(files) {
+                put("app_rec/", legacyName, splitBytes).also { progress.mark(progressKey(it, splitBytes), 1) }
+            }
+            val legacyKey = progressKey(legacy, splitBytes)
+            SyncService.requestRecordingScan()
+            await("旧版断点续传剩余两卷") {
+                db.recordingDelivery(legacy.documentId, key)?.state == "sent" && progress.sent(legacyKey) == 0
+            }
+            val remaining = listOf("$legacyName.zip.002", "$legacyName.zip.003")
+            check(groups.size == 3 && groups.last() == remaining && "$legacyName.zip.001" !in captions.keys)
+
+            val multi = put("app_rec/", multiName, multiBytes)
+            val multiKey = progressKey(multi, multiBytes)
+            SyncService.requestRecordingScan()
+            await("十三卷分两组引用发送", 120_000L) {
+                db.recordingDelivery(multi.documentId, key)?.state == "sent" && progress.sent(multiKey) == 0
+            }
+            val allParts = (1..13).map { "$multiName.zip.${it.toString().padStart(3, '0')}" }
+            check(groups.size == 5 && groups.takeLast(2) == allParts.chunked(10))
+            check(arrived.takeLast(13) == allParts && progress.replyTo(multiKey) == null)
+            checkRecordingZip(multiName, allParts, bodies, multiBytes)
         }
-        check(arrived.filter { it.startsWith("$splitName.zip.") } ==
-            listOf("$splitName.zip.001", "$splitName.zip.002", "$splitName.zip.003"))
-        check("历史补传" !in captions.getValue("$splitName.zip.001").single())
-        output.putString("recording_consent_and_year", "PASS: 撤销阻断同批和后续分卷，保留已确认回执，按往年目标续传")
+        output.putString("recording_group_reply", "PASS: 十三卷按 10+3 发送，第二组引用首组第一条，卷号与引用编号一同保存，合并解压原件一致")
+        output.putString("recording_consent_and_year", "PASS: 往年三卷合组可还原，缺项回执撤权后暂停，重新授权整组补发，旧版断点只续传剩余两卷")
         output.putString("recording_access_lost", "PASS: 授权失效时暂停发送并提示重新授权，恢复授权后继续发送")
 
         // 独立历史任务：关闭实时和录音勾选，仅保留此前授权的合成目录，清单按乱序提供。
@@ -326,6 +407,9 @@ internal fun checkRecordingSync(test: Instrumentation, output: Bundle) {
         put("call_rec/", swappedName, ByteArray(400) { 1 }, old.modified)
         put("call_rec/", renamedName, ByteArray(401) { 4 }, old.modified)
         put("call_rec/", changedVolume, ByteArray(2 * block + 4096) { 2 }, old.modified)
+        val historyBytes = ByteArray(2 * block + 4096) { (it % 239).toByte() }
+        put("app_rec/", historyName, historyBytes, old.modified)
+        val historyParts = (1..3).map { "$historyName.zip.00$it" }
         put("app_rec/", "时间未知.aac", ByteArray(240), 0L)
         put("app_rec/", "启动之后.aac", ByteArray(245), System.currentTimeMillis() + 3_600_000L)
         val realtimeCount = arrived.size
@@ -354,15 +438,19 @@ internal fun checkRecordingSync(test: Instrumentation, output: Bundle) {
         check(RecordingHistory.active) { RecordingHistory.status }
         check(!RecordingHistory.start(ctx, historyToken, historyTarget))
         await("历史录音单次运行完成") { !RecordingHistory.active }
-        check(arrived.drop(realtimeCount) == listOf(olderName, oldName, "$changedVolume.zip.001", beforeStart.name)) {
+        val expectedHistory = listOf(olderName, oldName) + historyParts + beforeStart.name
+        check(arrived.drop(realtimeCount) == expectedHistory) {
             "历史录音范围或顺序不符：${RecordingHistory.status}"
         }
         check(bodies.getValue(olderName).contentEquals(ByteArray(400) { 5 }))
         check("历史补传" in captions.getValue(olderName).single())
-        check(listOf(swappedName, renamedName, "$changedVolume.zip.002").none { it in captions.keys })
+        check(groups.size == 6 && groups.last() == historyParts)
+        checkRecordingZip(historyName, historyParts, bodies, historyBytes)
+        check("历史补传" in captions.getValue(historyParts.first()).single())
+        check(captions.keys.none { it == swappedName || it == renamedName || it.startsWith("$changedVolume.zip.") })
         check(File(ctx.cacheDir, "tgphotosync-media-stage").listFiles().isNullOrEmpty())
         files.removeAll { it.name in setOf(swappedName, renamedName, changedVolume) }
-        output.putString("recording_history_changed", "PASS: 同名等长等时间替换、时间变化和分卷中途改写均被拦截，后续录音继续")
+        output.putString("recording_history_changed", "PASS: 同名等长等时间替换、时间变化和排队后第二块改写均被拦截，后续三卷合组可还原")
         test.runOnMainSync { screen.finish() }
         test.waitForIdleSync()
         check(RecordingHistory.start(ctx, historyToken, historyTarget))
@@ -370,9 +458,57 @@ internal fun checkRecordingSync(test: Instrumentation, output: Bundle) {
         await("取消历史录音") { !RecordingHistory.active }
         check(RecordingHistory.start(ctx, historyToken, historyTarget))
         await("已确认录音去重") { !RecordingHistory.active }
-        check(arrived.size == realtimeCount + 4)
+        check(arrived.drop(realtimeCount) == expectedHistory && groups.size == 6)
         check(!SyncService.snapshot.running && !RecordingAccess.anyEnabled(ctx))
         output.putString("recording_history_manual", "PASS: 历史录音单独启动、独立令牌和目标，按时序仅发送启动前的有效录音")
+    }
+}
+
+private data class RecordingGroupPart(val name: String, val caption: String, val bytes: ByteArray)
+
+private data class RecordingGroupRequest(val parts: List<RecordingGroupPart>, val reply: JSONObject?)
+
+private fun parseRecordingGroup(wire: String, boundary: String): RecordingGroupRequest {
+    // ISO-8859-1 逐字节保留二进制附件，仅对 JSON 和文件名解码 UTF-8。
+    fun utf8(value: String) = value.toByteArray(Charsets.ISO_8859_1).toString(Charsets.UTF_8)
+    val raw = wire.split("--$boundary")
+    check(raw.first().isEmpty() && raw.last() == "--\r\n")
+    val fields = linkedMapOf<String, String>()
+    for (part in raw.subList(1, raw.lastIndex)) {
+        check(part.startsWith("\r\n") && part.endsWith("\r\n") && "\r\n\r\n" in part)
+        val field = part.substringBefore("\r\n\r\n").substringAfter("name=\"").substringBefore('"')
+        check(fields.put(field, part.dropLast(2)) == null) { "重复的文件组字段 $field" }
+    }
+    check("caption" !in fields)
+    val reply = fields["reply_parameters"]?.let { JSONObject(utf8(it.substringAfter("\r\n\r\n"))) }
+    val media = JSONArray(utf8(fields.getValue("media").substringAfter("\r\n\r\n")))
+    check(media.length() in 2..10)
+    val files = fields.filterValues { "filename=\"" in it.substringBefore("\r\n\r\n") }
+    check(files.size == media.length())
+    val parts = List(media.length()) { index ->
+        val item = media.getJSONObject(index)
+        val field = "part$index"
+        check(item.getString("type") == "document" && item.getString("media") == "attach://$field")
+        val caption = item.optString("caption")
+        if (index == 0) {
+            check(caption.isNotBlank() && item.getString("parse_mode") == "HTML")
+        } else {
+            check(!item.has("caption") && !item.has("parse_mode"))
+        }
+        val file = files.getValue(field)
+        val name = utf8(file.substringBefore("\r\n\r\n").substringAfter("filename=\"").substringBefore('"'))
+        RecordingGroupPart(name, caption, file.substringAfter("\r\n\r\n").toByteArray(Charsets.ISO_8859_1))
+    }
+    return RecordingGroupRequest(parts, reply)
+}
+
+private fun checkRecordingZip(name: String, parts: List<String>, bodies: Map<String, ByteArray>, expected: ByteArray) {
+    val joined = ByteArrayOutputStream()
+    parts.forEach { joined.write(bodies.getValue(it)) }
+    ZipInputStream(joined.toByteArray().inputStream()).use { zip ->
+        check(zip.nextEntry?.name == name)
+        check(zip.readBytes().contentEquals(expected)) { "分卷解压后与合成录音不符" }
+        check(zip.nextEntry == null)
     }
 }
 

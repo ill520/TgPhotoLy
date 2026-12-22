@@ -158,15 +158,20 @@ internal class SplitArchiveProgress(context: Context) {
 
     fun sent(key: String): Int = prefs.getString(key, null)?.substringBefore('|')?.toIntOrNull() ?: 0
 
-    fun mark(key: String, index: Int) {
+    // 兼容旧进度 index|timestamp。卷号和引用编号在同一次写入中提交。
+    fun replyTo(key: String): Long? = prefs.getString(key, null)?.split('|')?.getOrNull(2)
+        ?.toLongOrNull()?.takeIf { it > 0 }
+
+    fun mark(key: String, index: Int, replyTo: Long? = null) {
         val now = System.currentTimeMillis()
         val editor = prefs.edit()
         // 顺带清理两周前中断且再未继续的记录，避免长期积累。
         prefs.all.forEach { (other, value) ->
-            val stamp = (value as? String)?.substringAfter('|', "")?.toLongOrNull() ?: 0L
+            val stamp = (value as? String)?.substringAfter('|', "")?.substringBefore('|')?.toLongOrNull() ?: 0L
             if (other != key && now - stamp > KEEP_MS) editor.remove(other)
         }
-        if (!editor.putString(key, "$index|$now").commit())
+        val record = if (replyTo == null) "$index|$now" else "$index|$now|$replyTo"
+        if (!editor.putString(key, record).commit())
             throw MediaFailure("无法保存分卷进度，请检查手机剩余空间。", code = "MEDIA-STAGE")
     }
 

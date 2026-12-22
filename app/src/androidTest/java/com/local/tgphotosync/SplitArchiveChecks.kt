@@ -43,6 +43,24 @@ internal fun checkSplitArchive(test: Instrumentation, output: Bundle) {
     check(ctx.getSystemService(ConnectivityManager::class.java).activeNetwork == null)
 
     checkSplitFormat(ctx)
+    // 覆盖 3.5 GiB 上限内所有卷数和旧版可能留下的任意断点。
+    for (total in 2..75) {
+        for (confirmed in 0 until total) {
+            var first = confirmed + 1
+            var groups = 0
+            while (first <= total) {
+                val range = recordingGroup(first, total)
+                check(range.first == first && range.last <= total)
+                check(range.count() in 2..10 || total - confirmed == 1)
+                first = range.last + 1
+                groups++
+            }
+            check(groups == (total - confirmed + 9) / 10)
+        }
+    }
+    check(recordingGroup(1, 11) == 1..9 && recordingGroup(10, 11) == 10..11)
+    check(recordingGroupLabel(11..13, 13).contains("2/2"))
+    output.putString("recording_group_layout", "PASS: 2–75 卷及旧版断点，续发无缺卷、无重叠、组数最少")
     output.putString("split_archive_format", "PASS: stored ZIP volumes reassemble byte-identically with UTF-8 name, CRC guard rejects changed originals, 3.5 GiB cap, captions")
 
     val token = "123456789:OnlyForOfflineFixtureABCDEFGHIJKLMNOP"

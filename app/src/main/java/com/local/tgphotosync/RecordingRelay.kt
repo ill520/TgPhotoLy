@@ -358,11 +358,12 @@ internal class RecordingRelay(
         val time = Instant.ofEpochMilli(file.recordedAt).atZone(ZoneId.systemDefault()).toLocalDateTime()
         val source = if (batch != null) "${file.kind.label}（历史补传）" else file.kind.label
         val caption = formatMediaCaption(time, source = source, resend = attempt > 1)
-        var notDelivered = batch != null
+        var notDelivered = batch != null || SplitArchive.needed(file.size)
+        var completedArchive: String? = null
         val digest = if (recorder) MessageDigest.getInstance("SHA-256") else null
         try {
             if (SplitArchive.needed(file.size)) {
-                sendVolumes(transport, file, target, key, time, source, attempt > 1, digest) { notDelivered = it }
+                completedArchive = sendVolumes(transport, file, target, key, time, source, attempt > 1, digest) { notDelivered = it }
             } else if (batch != null) {
                 // 核对完毕才建立上传请求，重试只读同一份应用私有暂存文件。
                 OriginalMediaStage.withStaged(context.cacheDir, ::checkActive, { consume ->
@@ -385,6 +386,7 @@ internal class RecordingRelay(
                 }
             }
             db.finishRecordingDelivery(file.documentId, key, "sent", digest?.let { "sha256:${it.hexDigest()}" })
+            completedArchive?.let { SplitArchiveProgress(context).clear(it) }
         } catch (failure: MediaFailure) {
             if (failure.status == "skip" || failure.code == "MEDIA-SIZE") {
                 db.finishRecordingDelivery(file.documentId, key, "skipped", failure.diagnostic, refundAttempt = true)
@@ -418,13 +420,13 @@ internal class RecordingRelay(
     }
 
     /**
-     * 超过 49.5 MiB 的录音按标准 ZIP 分卷发送原件：第一遍算 CRC，第二遍逐卷暂存并发送。
-     * 每卷确认后记下进度，中断后从下一卷继续，不重复发送前面的卷。
+     * 先算 CRC，再按文件组暂存。每组回执确认后保存末卷号和首条消息编号。
+     * 最后一组断点要等数据库标记成功后再清理，避免崩溃后重新发送整份录音。
      */
     private fun sendVolumes(
         transport: TelegramSender, file: RecordingDocument, target: String, key: String,
         time: LocalDateTime, source: String, resend: Boolean, digest: MessageDigest?, notDelivered: (Boolean) -> Unit
-    ) {
+    ): String {
         val crc = CRC32()
         var length = 0L
         val buffer = ByteArray(64 * 1024)
@@ -443,45 +445,58 @@ internal class RecordingRelay(
         val layout = SplitArchiveLayout(file.name, length, crc.value, time)
         val progress = SplitArchiveProgress(context)
         val progressKey = SplitArchive.progressKey("recording:${file.documentId}", length, crc.value, key)
-        val confirmed = progress.sent(progressKey)
+        val confirmed = progress.sent(progressKey).takeIf { it in 0..layout.count } ?: 0
+        var replyTo = if (confirmed > 0) progress.replyTo(progressKey) else null
         if (batch != null) checkDocument(file)
         open(file).use { input ->
             val writer = SplitArchiveWriter(layout, input, ::checkActive)
-            for (index in 1..layout.count) {
-                checkSource(file)
-                if (index <= confirmed) {
-                    writer.write(index, Discard)
-                    continue
-                }
-                val staged = try { File.createTempFile("split-", ".part", context.cacheDir) } catch (_: IOException) {
-                    throw MediaFailure("无法暂存分卷，请检查手机剩余空间。", code = "MEDIA-STAGE")
-                }
+            for (index in 1..confirmed) writer.write(index, Discard)
+            var first = confirmed + 1
+            while (first <= layout.count) {
+                val range = recordingGroup(first, layout.count)
+                val parts = mutableListOf<RecordingVolume>()
+                notDelivered(true)
                 try {
                     try {
-                        staged.outputStream().buffered().use { writer.write(index, it) }
-                    } catch (_: IOException) {
-                        throw MediaFailure("无法暂存分卷，请检查手机剩余空间。", code = "MEDIA-STAGE")
-                    }
-                    if (batch == null) trace = "正在发送录音分卷 $index/${layout.count}"
-                    val caption = formatMediaCaption(time, source = source, resend = resend, volume = SplitVolume(index, layout.count))
-                    if (batch != null) {
-                        notDelivered(true)
-                        checkRequest(file, target)
-                    }
-                    transport.sendDocument(target, layout.volumeName(index), caption, staged.length(),
-                        definitelyNotDelivered = { notDelivered(true) }, onRequestStart = { notDelivered(false) },
-                        galleryOriginal = true, beforeGalleryAttempt = { checkRequest(file, target) }) {
-                        try { staged.inputStream() } catch (_: IOException) {
-                            throw MediaFailure("无法打开分卷暂存文件，请检查存储空间后重试。", code = "MEDIA-STAGE")
+                        for (index in range) {
+                            checkSource(file)
+                            val staged = File.createTempFile("split-", ".part", context.cacheDir)
+                            parts += RecordingVolume(layout.volumeName(index), layout.volumeLength(index), staged)
+                            staged.outputStream().buffered().use { writer.write(index, it) }
                         }
+                    } catch (_: IOException) {
+                        throw MediaFailure("无法暂存录音文件组，请检查手机剩余空间。", code = "MEDIA-STAGE")
                     }
-                    progress.mark(progressKey, index)
+                    checkRequest(file, target)
+                    val label = recordingGroupLabel(range, layout.count)
+                    if (batch == null) trace = "正在发送录音 $label"
+                    if (parts.size == 1) {
+                        // 只有旧版断点可能剩最后一卷，Telegram 不接受单文件组。
+                        val part = parts.single()
+                        val caption = formatMediaCaption(time, source = source, resend = resend,
+                            volume = SplitVolume(first, layout.count))
+                        transport.sendDocument(target, part.name, caption, part.size,
+                            definitelyNotDelivered = { notDelivered(true) }, onRequestStart = { notDelivered(false) },
+                            galleryOriginal = true, beforeGalleryAttempt = { checkRequest(file, target) }, open = part::open)
+                    } else {
+                        val caption = buildString {
+                            append(formatMediaCaption(time, source = source, resend = resend))
+                            append('\n').append(label)
+                            if (first == 1) append('\n').append(RuntimeText.outgoing(
+                                "原件超过 49.5 MiB，已分成 ${layout.count} 卷。下载全部分卷后，用 7-Zip 或 ZArchiver 打开 .001 解压即可得到原件。"))
+                        }
+                        replyTo = transport.sendRecordingGroup(target, parts, caption, replyTo,
+                            beforePart = { checkRequest(file, target) },
+                            definitelyNotDelivered = { notDelivered(true) }, onRequestStart = { notDelivered(false) })
+                    }
+                    progress.mark(progressKey, range.last, replyTo)
+                    first = range.last + 1
                 } finally {
-                    staged.delete()
+                    parts.forEach { it.file.delete() }
                 }
             }
         }
-        progress.clear(progressKey)
+        return progressKey
     }
 
     /** 已确认送达的分卷只重新读一遍做校验，写入这里直接丢弃。 */

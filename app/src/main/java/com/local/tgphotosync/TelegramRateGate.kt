@@ -60,10 +60,12 @@ internal class TelegramRateGate private constructor(
         target: String,
         beforeTransmit: () -> Unit = {},
         definitelyNotDelivered: () -> Unit = {},
+        messageCount: Int = 1,
         checkActive: () -> Unit
     ) {
         val key = "channel_" + hashTarget(target)
-        val interval = telegramSendIntervalMs(target)
+        // 一次文件组请求会产生多条消息，为每个文件预留频道配额。
+        val interval = telegramSendIntervalMs(target) * messageCount
         val gate = state
         while (true) {
             awaitAvailability(gate, key, checkActive)

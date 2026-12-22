@@ -183,6 +183,6 @@ internal class TelegramRouteTransport(context: Context) {
 
     companion object {
         private val BOT_TOKEN = Regex("[0-9]+:[A-Za-z0-9_-]+")
-        private val METHODS = setOf("getMe", "getChat", "getChatMember", "getUpdates", "sendMessage", "sendDocument", SEND_LIVE_PHOTO)
+        private val METHODS = setOf("getMe", "getChat", "getChatMember", "getUpdates", "sendMessage", "sendDocument", SEND_LIVE_PHOTO, SEND_MEDIA_GROUP)
     }
 }

@@ -5,6 +5,8 @@ import android.os.OperationCanceledException
 import android.os.SystemClock
 import android.util.JsonReader
 import android.util.JsonToken
+import org.json.JSONArray
+import org.json.JSONObject
 import java.io.File
 import java.io.FilterInputStream
 import java.io.IOException
@@ -37,6 +39,7 @@ internal fun dividerFor(date: LocalDate, previous: String?): String? {
 
 internal const val MAX_MEDIA_BYTES = 51_904_512L
 internal const val SEND_LIVE_PHOTO = "sendLivePhoto"
+internal const val SEND_MEDIA_GROUP = "sendMediaGroup"
 private const val DEFAULT_MAX_INCOMPLETE_BODIES = 10
 // 建连后若因限流等待过久，服务器、节点或运营商可能已关闭这条空闲连接。
 // 此时写出的短请求会“看似写完”再读不到回执，被误记为回执不明，因此改为重新建连。
@@ -143,6 +146,69 @@ internal class TelegramSender(
         }
     }
 
+    private fun multipartName(name: String) =
+        name.replace("\\", "%5C").replace("\"", "%22").replace("\r", "%0D").replace("\n", "%0A")
+
+    /** 同一份录音的连续分卷。只在全部回执通过核验后返回本组首条消息编号。 */
+    fun sendRecordingGroup(
+        channel: String, parts: List<RecordingVolume>, caption: String, replyTo: Long?,
+        beforePart: () -> Unit, definitelyNotDelivered: () -> Unit, onRequestStart: () -> Unit
+    ): Long {
+        require(parts.size in 2..MAX_RECORDING_GROUP)
+        val boundary = UUID.randomUUID().toString()
+        val media = JSONArray()
+        val headers = parts.mapIndexed { index, part ->
+            require(part.size in 1..MAX_MEDIA_BYTES)
+            val field = "part$index"
+            val doc = JSONObject().put("type", "document").put("media", "attach://$field")
+                .put("disable_content_type_detection", true)
+            if (index == 0) doc.put("caption", caption).put("parse_mode", "HTML")
+            media.put(doc)
+            multipartFileHeader(boundary, field, multipartName(part.name), "application/octet-stream").toByteArray()
+        }
+        val start = buildString {
+            fun field(name: String, value: String) {
+                append("--$boundary\r\nContent-Disposition: form-data; name=\"$name\"\r\n\r\n$value\r\n")
+            }
+            field("chat_id", channel)
+            field("disable_notification", "true")
+            // 前组若已被用户删除，仍保留本组及配文中的卷号范围。
+            if (replyTo != null) field("reply_parameters", JSONObject().put("message_id", replyTo)
+                .put("allow_sending_without_reply", true).toString())
+            field("media", media.toString())
+        }.toByteArray()
+        val end = "--$boundary--\r\n".toByteArray()
+        val separator = "\r\n".toByteArray()
+        val length = parts.sumOf { it.size } + headers.sumOf { it.size } +
+            start.size + end.size + separator.size * parts.size
+        var anchor: Long? = null
+        send(channel, SEND_MEDIA_GROUP, "multipart/form-data; boundary=$boundary", length,
+            {}, definitelyNotDelivered, onRequestStart, { _, _ -> }, galleryRequest = true,
+            beforeGalleryAttempt = beforePart, group = parts, onGroupReceipt = { anchor = it }) { out ->
+            out.write(start)
+            val buffer = ByteArray(64 * 1024)
+            parts.forEachIndexed { index, part ->
+                beforePart()
+                out.write(headers[index])
+                part.open().use { input ->
+                    var remaining = part.size
+                    while (remaining > 0) {
+                        checkActive()
+                        val count = try { input.read(buffer, 0, minOf(buffer.size.toLong(), remaining).toInt()) }
+                            catch (_: IOException) { throw MediaFailure("分卷暂存文件读取失败。", code = "MEDIA-STAGE") }
+                        if (count <= 0) throw MediaFailure("分卷暂存文件不完整。", code = "MEDIA-STAGE")
+                        out.write(buffer, 0, count)
+                        remaining -= count
+                    }
+                }
+                out.write(separator)
+            }
+            beforePart()
+            out.write(end)
+        }
+        return checkNotNull(anchor)
+    }
+
     fun sendDocument(
         channel: String,
         name: String,
@@ -160,7 +226,7 @@ internal class TelegramSender(
         open: () -> InputStream
     ) {
         val boundary = UUID.randomUUID().toString()
-        val safeName = name.replace("\\", "%5C").replace("\"", "%22").replace("\r", "%0D").replace("\n", "%0A")
+        val safeName = multipartName(name)
         // 相册原件按文档发送，避免 Telegram 根据内容把 MP4 等识别成另一类消息。
         val documentOption = if (galleryOriginal)
             "--$boundary\r\nContent-Disposition: form-data; name=\"disable_content_type_detection\"\r\n\r\ntrue\r\n" else ""
@@ -285,6 +351,8 @@ internal class TelegramSender(
         expectedVideo: VideoIdentity? = null,
         maxIncompleteBodies: Int = DEFAULT_MAX_INCOMPLETE_BODIES,
         beforeGalleryAttempt: () -> Unit = {},
+        group: List<RecordingVolume>? = null,
+        onGroupReceipt: (Long) -> Unit = {},
         write: (OutputStream) -> Unit
     ) {
         val chatId = channel.toLongOrNull()?.takeIf { it != 0L }
@@ -310,7 +378,7 @@ internal class TelegramSender(
                     }
                     connectedAt = SystemClock.elapsedRealtime()
                 }) continue
-                rate.awaitTurn(channel, beforeTransmit, definitelyNotDelivered, checkActive)
+                rate.awaitTurn(channel, beforeTransmit, definitelyNotDelivered, group?.size ?: 1, checkActive)
                 // 请求体尚未写出：线路已改，或连接在限流等待中闲置过久，都可以安全地清除检查点后重新建连。
                 if (routes.read() != routed.config ||
                     SystemClock.elapsedRealtime() - connectedAt > idleConnectionLimitMs) {
@@ -331,7 +399,7 @@ internal class TelegramSender(
                     continue
                 }
                 val watchdog = if (galleryRequest)
-                    GalleryTransferTimeout(routed.connection, galleryInactivityMs, galleryTotalMs) else null
+                    GalleryTransferTimeout(routed.connection, galleryInactivityMs, galleryTotalMs * (group?.size ?: 1)) else null
                 val result = watchdog.use { timeout ->
                     val startBody = fun(): Boolean {
                         if (!galleryRequest) return rate.serverWaitRemainingMs() == 0L
@@ -352,12 +420,13 @@ internal class TelegramSender(
                         onRequestStart()
                         return true
                     }
-                    deliver(routed.connection, chatId, method, length, documentBytes, expectedVideo, timeout,
+                    deliver(routed.connection, chatId, method, length, documentBytes, expectedVideo, group, onGroupReceipt, timeout,
                         startBody, definitelyNotDelivered, onRetry, write)
                 }
                 when (result) {
                     Delivery.SENT -> {
-                        if (method == "sendDocument" || method == SEND_LIVE_PHOTO) routes.recordUpload(routed.route)
+                        if (method == "sendDocument" || method == SEND_LIVE_PHOTO || method == SEND_MEDIA_GROUP)
+                            routes.recordUpload(routed.route)
                         return
                     }
                     Delivery.RATE_LIMITED -> Unit
@@ -399,6 +468,8 @@ internal class TelegramSender(
         length: Long,
         documentBytes: Long?,
         expectedVideo: VideoIdentity?,
+        group: List<RecordingVolume>?,
+        onGroupReceipt: (Long) -> Unit,
         timeout: GalleryTransferTimeout?,
         startBody: () -> Boolean,
         definitelyNotDelivered: () -> Unit,
@@ -457,6 +528,12 @@ internal class TelegramSender(
             throw stoppedDuringSend(stopped, receivedStatus == null && bodyIncomplete(), definitelyNotDelivered)
         } catch (stopped: CancellationException) {
             throw stoppedDuringSend(stopped, receivedStatus == null && bodyIncomplete(), definitelyNotDelivered)
+        }
+        if (code in 200..299 && receipt?.ok == true && receipt.errorCode == null && group != null) {
+            val anchor = receipt.group?.validatedAnchor(chatId, group.map { it.size })
+                ?: throw DeliveryUnconfirmed("录音文件组回执缺失或与分卷不符，无法确认整组送达。")
+            onGroupReceipt(anchor)
+            return Delivery.SENT
         }
         if (code in 200..299 && receipt?.ok == true && receipt.messageId != null && receipt.errorCode == null) {
             // Telegram 用 0 表示已经安排发送但还没有可用的消息编号。
@@ -635,10 +712,11 @@ private data class DeliveryReceipt(
     val chatId: Long?,
     val method: String?,
     val documentBytes: Long?,
-    val video: VideoIdentity?
+    val video: VideoIdentity?,
+    val group: List<GroupItem>?
 ) {
     fun confirmedRejection(http: Int): Int? {
-        if (ok != false || messageId != null) return null
+        if (ok != false || messageId != null || group != null) return null
         val botCode = errorCode ?: return null
         if (botCode !in 400..499 || botCode == 408) return null
         return botCode.takeIf { http in 200..299 || http == botCode }
@@ -646,6 +724,52 @@ private data class DeliveryReceipt(
 }
 
 internal fun confirmedTelegramRejection(raw: String, status: Int): Int? = parseReceipt(raw)?.confirmedRejection(status)
+
+private data class GroupItem(val messageId: Long, val chat: Long, val album: String, val bytes: Long)
+
+private fun JsonReader.readGroup(): List<GroupItem> = buildList {
+    beginArray()
+    while (hasNext()) {
+        require(size < MAX_RECORDING_GROUP)
+        var id = 0L
+        var chat = 0L
+        var album = ""
+        var bytes = 0L
+        var file = false
+        readUniqueFields { name ->
+            when (name) {
+                "message_id" -> id = readWholeNumber()
+                "media_group_id" -> {
+                    require(peek() == JsonToken.STRING)
+                    album = nextString()
+                }
+                "chat" -> readUniqueFields { if (it == "id") chat = readWholeNumber() else skipValue() }
+                "document" -> readUniqueFields {
+                    when (it) {
+                        "file_id" -> {
+                            require(peek() == JsonToken.STRING)
+                            file = nextString().isNotBlank()
+                        }
+                        "file_size" -> bytes = readWholeNumber()
+                        else -> skipValue()
+                    }
+                }
+                else -> skipValue()
+            }
+        }
+        require(id > 0 && chat != 0L && album.isNotBlank() && file && bytes > 0)
+        add(GroupItem(id, chat, album, bytes))
+    }
+    endArray()
+}
+
+private fun List<GroupItem>.validatedAnchor(chatId: Long, sizes: List<Long>): Long? {
+    if (size != sizes.size || size !in 2..MAX_RECORDING_GROUP) return null
+    val first = first()
+    if (any { it.chat != chatId || it.album != first.album } ||
+        map { it.bytes } != sizes || distinctBy { it.messageId }.size != size) return null
+    return first.messageId
+}
 
 private fun parseReceipt(raw: String): DeliveryReceipt? = try {
     requireStrictJsonTokens(raw)
@@ -660,13 +784,16 @@ private fun parseReceipt(raw: String): DeliveryReceipt? = try {
         var method: String? = null
         var documentBytes: Long? = null
         var video: VideoIdentity? = null
+        var group: List<GroupItem>? = null
         reader.readUniqueFields { name ->
             when (name) {
                 "ok" -> {
                     require(reader.peek() == JsonToken.BOOLEAN)
                     ok = reader.nextBoolean()
                 }
-                "result" -> {
+                "result" -> if (reader.peek() == JsonToken.BEGIN_ARRAY) {
+                    group = reader.readGroup()
+                } else {
                     reader.readUniqueFields { field ->
                         when (field) {
                             "message_id" -> messageId = reader.readWholeNumber().also { value -> require(value >= 0) }
@@ -735,7 +862,7 @@ private fun parseReceipt(raw: String): DeliveryReceipt? = try {
             }
         }
         require(reader.peek() == JsonToken.END_DOCUMENT)
-        DeliveryReceipt(ok, messageId, errorCode, retryAfter, description, chatId, method, documentBytes, video)
+        DeliveryReceipt(ok, messageId, errorCode, retryAfter, description, chatId, method, documentBytes, video, group)
     }
 } catch (_: IOException) {
     null
