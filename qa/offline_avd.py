@@ -25,7 +25,7 @@ EXPECT = {
     "live-route-ui": ("window_a_only", "window_b_sources_recreation_and_draft_guard",
                       "window_b_only_and_numeric_dedup", "target_review_stale_revision",
                       "friendly_target_labels_and_private_id_preserved", "second_route_hidden_and_gated"),
-    "appearance": ("appearance", "navigation"),
+    "appearance": ("appearance", "navigation", "starry_default"),
     "language-english": ("english_pages", "english_compact_home", "language_switch", "runtime_text"),
     "onboarding": ("onboarding_welcome", "onboarding_checklist", "onboarding_skip_reopen",
                    "onboarding_welcome_skip_back", "onboarding_existing_user", "starry_first_run_guides"),

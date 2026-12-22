@@ -12,6 +12,7 @@ import androidx.appcompat.app.AppCompatDelegate
 class TgPhotoLyApplication : Application() {
     override fun onCreate() {
         super.onCreate()
+        Appearance.initialize(this)
         PinAccess.install(this)
         RuntimeText.init(this)
         AppLanguage.restore(this)
@@ -50,6 +51,15 @@ internal enum class Appearance(@StringRes val label: Int, val nightMode: Int, @D
     companion object {
         private const val PREFS = "appearance"
         private const val KEY = "palette"
+        private const val STARRY_INITIALIZED = "starry_initialized"
+
+        /** 此次升级和全新安装均从星空开始。标记不与版本号绑定，后续升级保留用户的选择。 */
+        fun initialize(context: Context) {
+            val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            if (prefs.getBoolean(STARRY_INITIALIZED, false)) return
+            prefs.edit().putString(KEY, STARRY.name).putBoolean(STARRY_INITIALIZED, true).apply()
+        }
+
         /**
          * 在页面创建前（super.onCreate 之前）调用：星空主题把配色叠加层套到本页主题上。
          * 对话框、弹窗从页面主题复制，因此会一并带上星空配色。
@@ -60,7 +70,6 @@ internal enum class Appearance(@StringRes val label: Int, val nightMode: Int, @D
 
         fun current(context: Context): Appearance {
             val saved = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null)
-            // 未选择过外观时使用星空。不要覆盖升级前保存的浅色、深色或蓝粉白。
             return entries.firstOrNull { it.name == saved } ?: STARRY
         }
     }

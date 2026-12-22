@@ -27,6 +27,22 @@ import androidx.appcompat.content.res.AppCompatResources
 internal fun checkAppearance(test: Instrumentation, result: Bundle) {
     val app = test.targetContext.applicationContext as Application
     check(app.packageName == "com.local.tgphotosync.preview")
+    // 仅在临时预览环境模拟老版本的外观文件，测试后恢复测试前的外观。
+    val prefs = app.getSharedPreferences("appearance", android.content.Context.MODE_PRIVATE)
+    val previous = Appearance.current(app)
+    try {
+        for (old in listOf(null, "LIGHT", "DARK", "FLAG", "STARRY")) {
+            prefs.edit().remove("starry_initialized").putString("palette", old).apply()
+            Appearance.initialize(app)
+            check(Appearance.current(app) == Appearance.STARRY) { "从 $old 首次启动应使用星空" }
+            prefs.edit().putString("palette", "LIGHT").apply()
+            Appearance.initialize(app)
+            check(Appearance.current(app) == Appearance.LIGHT) { "再次启动不应重置主题" }
+        }
+    } finally {
+        prefs.edit().putString("palette", previous.name).putBoolean("starry_initialized", true).apply()
+    }
+    result.putString("starry_default", "PASS: fresh, four legacy palettes and manual selection after upgrade")
     val resumed = java.util.concurrent.atomic.AtomicReference<Activity>()
     val observer = object : Application.ActivityLifecycleCallbacks {
         override fun onActivityResumed(a: Activity) { resumed.set(a) }

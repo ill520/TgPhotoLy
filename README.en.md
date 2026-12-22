@@ -37,7 +37,7 @@ Install it over the official 26.12.17 app to keep your settings and backup histo
 </p>
 <p align="center"><sub>Welcome · Setup checklist · Guides (Chinese interface)</sub></p>
 
-- **Starry setup** is now the default unless you have chosen a theme. The illustration scales down to make room for the sync button. Reopening the checklist takes you back to the top.
+- **Starry setup** is the default for new installs and on first launch after this update. The illustration scales down to make room for the sync button. Reopening the checklist takes you back to the top.
 - **Backup order** depends on the destination. New photos wait for older files going to the same channel. Other verified channels can keep receiving files. Home and the backup page show how many are waiting.
 - **Separate routes** can keep working when another bot hits a rate limit or loses access. Pausing live sync on Home affects only the first route.
 
@@ -141,7 +141,7 @@ Generation and import work offline. Only import your own codes. If a code leaks,
 - **Split archives**: photos, videos and recordings above the Telegram bot limit of 49.5 MiB are packed into standard ZIP split archives (48 MiB per part) without changing quality, captioned "(part 1/3)" and so on. Download every part and open the `.001` file with 7-Zip or ZArchiver to get the original. An interrupted transfer continues from the next part; files can be up to 3.5 GiB.
 - **Receipts and resending**: a file counts as sent only when a matching Telegram receipt arrives. In live sync the same file goes to the same destination at most once plus one automatic resend.
 - **Built-in proxy**: uses the same core as Clash Verge (mihomo). Under **Telegram network**, choose **Built-in proxy** and paste a subscription link, a node link (ss, vmess, vless, trojan, hysteria2, tuic and more) or scan a QR code. It only carries this app's Telegram traffic and needs no VPN. 64-bit ARM phones only. MTProxy links go under **Enhanced connection**.
-- **Appearance** defaults to Starry on first launch. The welcome screen, setup checklist and guides follow your theme. Choose Light, Dark, Blue-pink-white or Starry in **Settings → Appearance**. Updates keep your saved choice. Tablets and landscape use a centered, two-column home layout.
+- **Appearance** defaults to Starry for new installs. Existing users switch to Starry once when they first open the app after this update. Choose Light, Dark, Blue-pink-white or Starry in **Settings → Appearance**. Restarts and future updates keep that choice. The welcome screen, checklist and guides follow your theme. Tablets and landscape use a centered, two-column home layout.
 
 <details>
 <summary><b>Advanced features</b> (under <b>Settings → Advanced features</b>, confirm before entering)</summary>
