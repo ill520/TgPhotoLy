@@ -17,9 +17,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/ill520/TgPhotoLy/releases/download/26.12.21/TgPhotoLy-26.12.21.apk"><b>下载 26.12.21 正式版 APK</b></a> ·
-  <a href="https://github.com/ill520/TgPhotoLy/releases/tag/26.12.21">正式版说明</a> ·
-  <a href="#星空主题与同步队列">本次更新</a> ·
+  <a href="https://github.com/ill520/TgPhotoLy/releases/download/26.12.22/TgPhotoLy-26.12.22.apk"><b>下载 26.12.22 正式版 APK</b></a> ·
+  <a href="https://github.com/ill520/TgPhotoLy/releases/tag/26.12.22">正式版说明</a> ·
+  <a href="#本次更新">本次更新</a> ·
   <a href="#下载安装">安装与升级</a> ·
   <a href="#快速上手">快速上手</a> ·
   <a href="#常见问题">常见问题</a> ·
@@ -27,9 +27,9 @@
   <a href="README.en.md">English</a>
 </p>
 
-> **26.12.21 正式版** · Android 8.0 及以上 · 64 位 ARM · 34.7 MiB
+> **26.12.22 正式版** · Android 8.0 及以上 · 64 位 ARM · 35.2 MiB
 >
-> 已安装 26.12.17 正式版的用户可直接覆盖升级。请保留原应用，卸载会清除本机配置和同步记录。
+> 已安装正式版的用户可直接覆盖升级。请保留原应用，卸载会清除本机配置和同步记录。
 >
 > [完整更新记录](CHANGELOG.md) · [历次正式版](https://github.com/ill520/TgPhotoLy/releases)
 
@@ -37,36 +37,34 @@
   <sub><b>English</b>: TgPhotoLy automatically backs up new photos, screenshots, downloads and call recordings from your Android phone to your own Telegram channel, group or private chat — in original quality through a bot you create. TgPhotoLy runs no file relay and collects no analytics. Interface in Simplified Chinese and English — <a href="README.en.md">read the English README</a>.</sub>
 </p>
 
-## 星空主题与同步队列
+## 本次更新
 
-本分支为 **26.12.22**。历史录音已移至「设置 → 历史录音」，需单独配置并核验。开始后会先读取候选录音计算内容指纹，大文件多时需要等待。指纹只在本次任务中使用。上方的下载链接仍指向已公开的版本。[查看本分支修改](CHANGELOG.md#261222)
-
-26.12.21 新增星空引导，优化历史补传与实时同步的发送顺序。[查看完整修改说明](CHANGELOG.md#261221)
+**26.12.22 · 星空飞行与录音分组**
 
 <p align="center">
-  <img src="docs/images/starry-welcome.png" width="30%" alt="星空欢迎页，可以开始设置或跳过">
-  <img src="docs/images/starry-checklist.png" width="30%" alt="红米 K80 Pro 主页，四步清单和实时同步按钮同屏显示">
-  <img src="docs/images/starry-guides.png" width="30%" alt="使用说明入口，可重开清单或查看普通用户和开发者教程">
+  <img src="docs/images/26.12.22-home.png" width="30%" alt="星空主页，选择拍照、截屏、下载等来源">
+  <img src="docs/images/26.12.22-flight.png" width="30%" alt="同步中的飞行画面，显示时长和本次同步数量">
+  <img src="docs/images/26.12.22-history-entry.png" width="30%" alt="在设置的外观与更多区域打开历史录音">
 </p>
-<p align="center"><sub>首次打开　·　四步设置　·　使用说明</sub></p>
+<p align="center"><sub>选择转发来源　·　同步中查看进度　·　从设置打开历史录音</sub></p>
 
-- **新手引导**　新安装和本次升级后首次打开均使用星空。插画会给同步按钮留出空间。从「设置 → 使用说明」重开清单时，页面回到第一步。
-- **补传与实时同步**　如果两个任务都发往同一频道，新照片会等旧照片补完。发往其他已核验频道的照片可以继续发送。主页和历史页都能查看等待数量。
-- **两个转发方向**　一个机器人限流或令牌失效时，另一个已核验的方向可继续工作。主页的暂停按钮只控制第一方向。
+- **主页更清楚了。** 首次安装或从旧版升级后，应用会切换到星空主题一次。待机时隐藏暂停图标和同步数量。开始同步后，纸飞机进入飞行状态，画面显示已用时间和本次发送数量。点击紫色星环中央即可暂停。
+- **新增录音与历史录音分开。** 主页只同步本次开启后新增的录音。要补传以前或暂停期间的录音，请打开「设置 → 历史录音」，单独填写机器人令牌和接收方。核验不会发送文件，点击开始才会补传。补传期间请保持页面打开。
+- **长录音更容易收齐。** 每个文件组最多 10 卷。比如 13 卷会按 10＋3 发送，第二组引用第一组的首条消息。每组标明卷号范围，收到完整回执才记录这一组的进度。
+- **发送前检查文件。** 历史录音入队时会在本机生成临时内容指纹，发送时逐块核对。文件被替换或仍在写入时跳过该项，继续处理后面的录音。
 
 <details>
-<summary>查看 26.12.17 正式版的其他主题、设置与同步记录</summary>
+<summary>查看更多截图和本版验证范围</summary>
 
 <p align="center">
-  <img src="docs/images/screen-home.jpg" width="30%" alt="主页（蓝粉白主题）">
-  <img src="docs/images/screen-home-starry.jpg" width="30%" alt="主页（星空主题）">
-  <img src="docs/images/screen-settings.jpg" width="30%" alt="设置页">
+  <img src="docs/images/26.12.22-welcome.png" width="30%" alt="首次打开应用的欢迎页">
+  <img src="docs/images/26.12.22-settings.png" width="30%" alt="实时转发方向和照片设置">
+  <img src="docs/images/26.12.22-records.png" width="30%" alt="同步记录和失败重试入口">
 </p>
-<p align="center">
-  <img src="docs/images/screen-welcome.jpg" width="30%" alt="新手欢迎页">
-  <img src="docs/images/screen-home-dark.jpg" width="30%" alt="主页（深色主题）">
-  <img src="docs/images/screen-records.jpg" width="30%" alt="同步记录">
-</p>
+
+截图来自 Android 14 隔离模拟器。飞行画面使用同版预览包和合成数据，其他界面来自正式包。红米 K80 Pro 离线测试中，52 MiB 和 600 MiB 合成文件均可完整还原。分组与引用使用模拟回执验证，尚未在真实 Telegram 频道验证大文件投递和引用显示。
+
+[完整更新记录](CHANGELOG.md#261222) · [本版源码](https://github.com/ill520/TgPhotoLy/tree/26.12.22)
 
 </details>
 
@@ -91,16 +89,16 @@ flowchart LR
 
 ## 下载安装
 
-1. **下载安装包**　用手机点 [TgPhotoLy-26.12.21.apk](https://github.com/ill520/TgPhotoLy/releases/download/26.12.21/TgPhotoLy-26.12.21.apk)。如果从发布页下载，请在 Assets 中选择以 `.apk` 结尾的文件。
-2. **安装或升级**　打开下载的文件，按系统提示点「安装」或「更新」。从 26.12.17 正式版升级可保留本机设置和记录。预览版与正式版可同时安装，各自保存数据。
+1. **下载安装包**　用手机点 [TgPhotoLy-26.12.22.apk](https://github.com/ill520/TgPhotoLy/releases/download/26.12.22/TgPhotoLy-26.12.22.apk)。如果从发布页下载，请在 Assets 中选择以 `.apk` 结尾的文件。
+2. **安装或升级**　打开下载的文件，按系统提示点「安装」或「更新」。等当前文件发送完毕后覆盖升级，可保留本机设置和记录。预览版与正式版可同时安装，各自保存数据。
 3. **核对待发录音**　如果升级前还有手动分享的录音等待发送，点主页录音状态行，选择「核对旧版待发录音」，确认文件和接收方后再继续。
 
 | 项目 | 说明 |
 |---|---|
 | 系统要求 | Android 8.0 及以上 |
 | 处理器 | 仅 64 位 ARM 手机（近几年的主流手机基本都是；少数入门机系统是 32 位，无法安装） |
-| 版本号 | 正式版 `26.12.21`，内部版本码 `26122101`，对应[本版源码](https://github.com/ill520/TgPhotoLy/tree/26.12.21) |
-| 文件核对 | 下载 [SHA256SUMS.txt](https://github.com/ill520/TgPhotoLy/releases/download/26.12.21/SHA256SUMS.txt)，与安装包的 SHA-256 比对 |
+| 版本号 | 正式版 `26.12.22`，内部版本码 `26122202`，对应[本版源码](https://github.com/ill520/TgPhotoLy/tree/26.12.22) |
+| 文件核对 | 下载 [SHA256SUMS.txt](https://github.com/ill520/TgPhotoLy/releases/download/26.12.22/SHA256SUMS.txt)，与安装包的 SHA-256 比对 |
 | 后续更新 | 在[最新发布页](https://github.com/ill520/TgPhotoLy/releases/latest)查看新版本，手动下载升级 |
 
 ## 快速上手

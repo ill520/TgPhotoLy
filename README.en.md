@@ -24,36 +24,34 @@
   <a href="README.md">简体中文</a>
 </p>
 
-## Changes in 26.12.22
+## What's new in 26.12.22
 
-Live sync only sends new recordings. To send older files, open **Settings → Recording history** and verify a separate bot and destination. The app checks file contents before transfer and skips changed recordings. The initial check can take time for large folders. Fingerprints stay in memory for the current task.
+[Download the signed APK](https://github.com/ill520/TgPhotoLy/releases/download/26.12.22/TgPhotoLy-26.12.22.apk) · [Release notes](https://github.com/ill520/TgPhotoLy/releases/tag/26.12.22) · [SHA-256](https://github.com/ill520/TgPhotoLy/releases/download/26.12.22/SHA256SUMS.txt)
 
-## Published version 26.12.21
-
-[Download the signed APK](https://github.com/ill520/TgPhotoLy/releases/download/26.12.21/TgPhotoLy-26.12.21.apk) · [Release notes and checksum](https://github.com/ill520/TgPhotoLy/releases/tag/26.12.21)
-
-Install it over the official 26.12.17 app to keep your settings and backup history. Preview builds use a separate app ID and store their data separately.
+Install the update over the previous official app to keep your settings and sync history. Preview builds store their data separately.
 
 <p align="center">
-  <img src="docs/images/starry-welcome.png" width="30%" alt="Starry welcome screen with setup and skip options">
-  <img src="docs/images/starry-checklist.png" width="30%" alt="All four setup steps and the live sync button on a Redmi K80 Pro">
-  <img src="docs/images/starry-guides.png" width="30%" alt="Menu for reopening setup and reading the user or developer guide">
+  <img src="docs/images/26.12.22-home.png" width="30%" alt="Starry home with source selection">
+  <img src="docs/images/26.12.22-flight.png" width="30%" alt="Active sync with flight animation, timer and counters">
+  <img src="docs/images/26.12.22-history-entry.png" width="30%" alt="Recording history in Settings">
 </p>
-<p align="center"><sub>Welcome · Setup checklist · Guides (Chinese interface)</sub></p>
+<p align="center"><sub>Choose sources · Watch sync progress · Find recording history in Settings</sub></p>
 
-- **Starry setup** is the default for new installs and on first launch after this update. The illustration scales down to make room for the sync button. Reopening the checklist takes you back to the top.
-- **Backup order** depends on the destination. New photos wait for older files going to the same channel. Other verified channels can keep receiving files. Home and the backup page show how many are waiting.
-- **Separate routes** can keep working when another bot hits a rate limit or loses access. Pausing live sync on Home affects only the first route.
+- **Starry home.** The app switches to Starry once on first install or upgrade. The plane takes off when sync starts. Elapsed time and counts appear during sync. Tap the center of the purple ring to pause.
+- **Separate recording history.** Live sync picks up only new recordings created during the current session. To send older recordings, including those saved while paused, open **Settings → Recording history**. Enter a bot token and one destination separately. Verification sends no files. Start the transfer and keep the page open.
+- **Grouped recording parts.** Each group contains up to 10 parts. For a 13-part recording, the second group of three replies to the first message of the previous ten. Each caption shows the part range. Progress advances after the entire group is confirmed.
+- **File checks.** The app fingerprints queued recordings locally in memory and checks each block before sending. It skips files that change and continues with the remaining recordings.
 
 <details>
-<summary>See the English interface in release 26.12.17</summary>
+<summary>More screenshots and test coverage</summary>
 
 <p align="center">
-  <img src="docs/images/screen-en-welcome.jpg" width="23%" alt="Welcome screen">
-  <img src="docs/images/screen-en-home.jpg" width="23%" alt="Home">
-  <img src="docs/images/screen-en-settings.jpg" width="23%" alt="Settings">
-  <img src="docs/images/screen-en-records.jpg" width="23%" alt="Records">
+  <img src="docs/images/26.12.22-welcome.png" width="30%" alt="Welcome screen">
+  <img src="docs/images/26.12.22-settings.png" width="30%" alt="Live destination and photo settings">
+  <img src="docs/images/26.12.22-records.png" width="30%" alt="Sync records and retry controls">
 </p>
+
+These screenshots show the Chinese interface on an isolated Android 14 emulator. The flight scene uses synthetic data in the matching preview build. The other screens show the signed release. Offline tests on a REDMI K80 Pro restored 52 MiB and 600 MiB synthetic files byte for byte. Grouping and replies used simulated receipts. Delivery and reply rendering in a live Telegram channel remain unverified.
 
 </details>
 
