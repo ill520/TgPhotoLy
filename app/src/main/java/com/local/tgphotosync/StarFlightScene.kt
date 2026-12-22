@@ -53,7 +53,6 @@ internal class StarFlightScene(context: Context, attrs: AttributeSet) : ScrollVi
         running = elapsed != null
         started = started || running
         control.render(started, configured)
-        findViewById<View>(R.id.tvHomeSessionCounts).isVisible = started
         clock.isVisible = running
         if (elapsed != null && lastElapsed != elapsed) {
             clock.text = control.text.toString().substringAfterLast(' ')

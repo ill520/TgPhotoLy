@@ -322,7 +322,6 @@ class MainActivity : AppCompatActivity(), PinEditor {
             flight = findViewById<StarFlightScene>(R.id.homeScreen).also {
                 it.bind(savedInstanceState?.getBoolean("flightStarted") == true)
             }
-            homeSyncIndicator.visibility = View.GONE
         }
         bindContactActions(savedInstanceState?.getBoolean("contactsExpanded") == true)
         SyncContinuity.ensureSyncNotificationChannel(this)
@@ -359,6 +358,9 @@ class MainActivity : AppCompatActivity(), PinEditor {
         overviewBackgroundStatus = findViewById(R.id.tvOverviewBackgroundStatus)
         overviewBackgroundDetails = findViewById(R.id.tvOverviewBackgroundDetails)
         homeSyncIndicator = findViewById(R.id.homeSyncIndicator)
+        // 首次收到会话状态前不显示共用指示器默认的暂停图标，也不占用计数行。
+        homeSyncIndicator.isVisible = false
+        sessionCounts.isVisible = false
         btnSave = findViewById(R.id.btnSaveSettings)
         btnToggleToken = findViewById(R.id.btnToggleToken)
         btnMediaLocation = findViewById(R.id.btnMediaLocation)
@@ -1584,9 +1586,11 @@ class MainActivity : AppCompatActivity(), PinEditor {
     private fun renderRealtimeButton(state: SyncSnapshot) {
         val startedAt = state.realtimeStartedAtElapsedMs
         btnRealtime.isEnabled = !preparingHomeSession && !waitingForPermission
-        btnRealtime.isActivated = startedAt != null
-        homeSyncIndicator.setRunning(startedAt != null && flight == null)
         val running = startedAt != null
+        btnRealtime.isActivated = running
+        val showSpinner = running && flight == null
+        homeSyncIndicator.isVisible = showSpinner
+        homeSyncIndicator.setRunning(showSpinner)
         val elapsed = startedAt?.let { ((SystemClock.elapsedRealtime() - it) / 1_000L).coerceAtLeast(0L) }
         if (elapsed == null) {
             btnRealtime.updateText(getString(R.string.overview_realtime_start))
@@ -1611,6 +1615,12 @@ class MainActivity : AppCompatActivity(), PinEditor {
                 applyHomeCards()
             }
             StarryDecor.refreshSourceLock(this, liveRouteEditBlocked(this, LiveRouteSlot.FIRST))
+        }
+        // 星空在暂停后另有“上次已同步”摘要。普通主题只在实时同步期间显示本次计数。
+        sessionCounts.isVisible = running || flight?.started == true
+        if (!sessionCounts.isVisible) {
+            nextCountRead = 0
+            return
         }
         fun display(value: HomeSessionCounts.Totals) {
             val label = if (!running && flight?.started == true) R.string.flight_previous else R.string.home_session_counts

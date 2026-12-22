@@ -145,6 +145,16 @@ internal fun checkAppearance(test: Instrumentation, result: Bundle) {
             if (expected == Appearance.LIGHT) check(night == Configuration.UI_MODE_NIGHT_NO)
             checkStarryDecor(test, resumed.get(), expected == Appearance.STARRY, night)
             if (step == cycle.size) break
+            click(R.id.navHome)
+            awaitHome()
+            onMain {
+                val home = resumed.get()
+                check(!home.findViewById<View>(R.id.btnOverviewRealtime).isActivated)
+                check(!home.findViewById<View>(R.id.homeSyncIndicator).isShown) { "$expected 待机仍有暂停图标" }
+                check(!home.findViewById<View>(R.id.tvHomeSessionCounts).isShown) { "$expected 待机仍有本次计数" }
+            }
+            click(R.id.navSettings)
+            awaitTab(R.id.settingsScreen, R.id.navSettings)
             val old = resumed.get()
             click(R.id.btnCycleTheme)
             await("主题 ${next.name} 切换后仍停在设置页") { activity ->
