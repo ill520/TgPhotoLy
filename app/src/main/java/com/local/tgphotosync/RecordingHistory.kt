@@ -76,28 +76,46 @@ internal object RecordingHistory {
         }
         // 两次只读快照排除正在写入或被替换的文件。只处理第一次清单，期间新增文件不入队。
         val first = snapshot()
-        val candidates = first.filter { it.size > 0 && it.modified in 1L until batch.until }
+        val candidates = first.filter { it.size > 0 && !SplitArchive.tooLarge(it.size) && it.modified in 1L until batch.until }
             .sortedWith(compareBy({ it.recordedAt }, { it.documentId }))
-        var skipped = first.count { it.modified <= 0 || it.size <= 0 }
+        var skipped = first.count { it.modified <= 0 || it.size <= 0 || SplitArchive.tooLarge(it.size) }
         var sent = 0
         var previous = 0
         if (candidates.isNotEmpty()) {
-            Thread.sleep(RecordingRelay.stableMs)
-            val stable = snapshot().toHashSet()
             val key = telegramChannelKey(batch.target)
             SyncDbHelper(app).use { db ->
+                fun delivered(file: RecordingDocument) = db.recordingDelivery(file.documentId, key)?.let {
+                    it.state == "sent" && it.size == file.size
+                } == true
+                val queued = HashMap<RecordingDocument, RecordingFingerprint>()
+                for ((index, file) in candidates.withIndex()) {
+                    if (Thread.currentThread().isInterrupted) throw InterruptedException()
+                    if (delivered(file)) continue
+                    status = app.getString(R.string.recording_batch_checking, index + 1, candidates.size)
+                    try {
+                        queued[file] = relay.captureHistory(file)
+                    } catch (_: MediaFailure) {
+                        // 读取失败的条目没有指纹，下面按单条跳过。
+                    } catch (_: IOException) {
+                        // 同上。中断、失去授权和数据库错误仍交给任务处理。
+                    }
+                }
+                if (queued.isNotEmpty()) Thread.sleep(RecordingRelay.stableMs)
+                val stable = snapshot().toHashSet()
                 for ((index, file) in candidates.withIndex()) {
                     if (Thread.currentThread().isInterrupted) throw InterruptedException()
                     status = app.getString(R.string.recording_batch_progress, index + 1, candidates.size)
-                    fun delivered() = db.recordingDelivery(file.documentId, key)?.let {
-                        it.state == "sent" && it.size == file.size
-                    } == true
+                    val fingerprint = queued.remove(file)
                     when {
-                        file !in stable -> skipped++
-                        delivered() -> previous++
+                        delivered(file) -> previous++
+                        file !in stable || fingerprint == null -> skipped++
                         else -> {
-                            relay.sendHistory(db, file)
-                            if (delivered()) sent++ else skipped++
+                            try {
+                                relay.sendHistory(db, file, fingerprint)
+                            } catch (_: MediaFailure) {
+                                // 入队后被替换或移除的文件不能影响后续条目。
+                            }
+                            if (delivered(file)) sent++ else skipped++
                             batch.problem?.let { status = it; return }
                         }
                     }

@@ -24,7 +24,11 @@
   <a href="README.md">简体中文</a>
 </p>
 
-## What's new in 26.12.21
+## Changes in 26.12.22
+
+Live sync only sends new recordings. To send older files, open **Settings → Recording history** and verify a separate bot and destination. The app checks file contents before transfer and skips changed recordings. The initial check can take time for large folders. Fingerprints stay in memory for the current task.
+
+## Published version 26.12.21
 
 [Download the signed APK](https://github.com/ill520/TgPhotoLy/releases/download/26.12.21/TgPhotoLy-26.12.21.apk) · [Release notes and checksum](https://github.com/ill520/TgPhotoLy/releases/tag/26.12.21)
 

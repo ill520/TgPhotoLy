@@ -1,4 +1,5 @@
 <resources>
+    <string name="recording_batch_checking">正在核对录音内容 %1$d/%2$d，请保持本页打开。</string>
     <string name="recording_batch_scan">正在检查录音是否写完，请保持本页打开…</string>
     <string name="recording_batch_progress">正在处理第 %1$d 条，共 %2$d 条</string>
     <string name="recording_batch_network">正在等待网络恢复，可随时取消。</string>

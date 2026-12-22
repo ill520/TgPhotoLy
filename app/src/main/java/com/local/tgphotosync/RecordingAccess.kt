@@ -62,6 +62,8 @@ internal object RecordingAccess {
     internal interface Source {
         fun granted(context: Context, tree: Uri): Boolean
         fun list(context: Context, tree: Uri): List<RecordingDocument>
+        fun unchanged(context: Context, tree: Uri, file: RecordingDocument): Boolean =
+            file in list(context, tree)
     }
 
     @Volatile internal var source: Source = SystemSource
@@ -180,6 +182,16 @@ internal object RecordingAccess {
         Document.COLUMN_SIZE, Document.COLUMN_LAST_MODIFIED)
 
     private object SystemSource : Source {
+        // 发送前只查询当前文档，避免每发送一条都重新遍历授权目录。
+        override fun unchanged(context: Context, tree: Uri, file: RecordingDocument): Boolean {
+            if (file.uri != DocumentsContract.buildDocumentUriUsingTree(tree, file.documentId)) return false
+            return context.contentResolver.query(file.uri, columns, null, null, null)?.use {
+                it.moveToFirst() && it.getString(0) == file.documentId && it.getString(1) == file.name &&
+                    it.getString(2) != Document.MIME_TYPE_DIR && it.getLong(3) == file.size &&
+                    it.getLong(4) == file.modified
+            } == true
+        }
+
         override fun granted(context: Context, tree: Uri): Boolean =
             context.contentResolver.persistedUriPermissions.any { it.isReadPermission && it.uri == tree }
 

@@ -103,6 +103,10 @@ internal fun checkRecordingSync(test: Instrumentation, output: Bundle) {
     val loseFirstQqReceipt = AtomicBoolean(true)
     val splitName = "微信录音 分卷_${pastYear}0601120000.aac"
     val rescanned = AtomicBoolean(false)
+    val swappedName = "甲(13800000000)_20261201120000.mp3"
+    val renamedName = "乙(13800000000)_20261201121000.mp3"
+    val changedVolume = "丙(13800000000)_20261201122000.mp3"
+    val block = 1024 * 1024
     interceptRecordingReceipts(expectedToken = { if (manualHistory.get()) historyToken else token }) { method, body ->
         if (manualHistory.get() && method != "sendDocument") {
             val bot = JSONObject().put("id", 2).put("is_bot", true)
@@ -130,6 +134,18 @@ internal fun checkRecordingSync(test: Instrumentation, output: Bundle) {
         // QQ 录音的第一次回执内容不完整，模拟回执丢失。
         if (name == qqName && loseFirstQqReceipt.getAndSet(false)) return@interceptRecordingReceipts "{\"ok\":true}"
         arrived.add(name)
+        if (manualHistory.get() && name == olderName) {
+            // 第一个回执返回期间，替换一个同名、等长、时间戳也相同的排队文件。
+            put("call_rec/", swappedName, ByteArray(400) { 99 }, old.modified)
+            put("call_rec/", renamedName, ByteArray(401) { 4 }, old.modified + 1)
+        }
+        if (name == "$changedVolume.zip.001") {
+            // 第一卷已确认，再写入尚未读取的部分，不能混入第二卷。
+            java.io.RandomAccessFile(File(folder, changedVolume), "rw").use {
+                it.seek(block + 100L)
+                it.write(66)
+            }
+        }
         if (name == "stop-first.aac") check(RecordingAccess.setEnabled(ctx, LiveRouteSlot.FIRST, false))
         if (name == "$splitName.zip.001") {
             // 模拟关闭后立即重新勾选，此时文件已移出原目录。旧批次不得继续发送缓存分卷。
@@ -306,6 +322,10 @@ internal fun checkRecordingSync(test: Instrumentation, output: Bundle) {
         await("实时停止") { !SyncService.snapshot.running }
         files.clear()
         files.addAll(listOf(beforeStart, old, older))
+        SplitArchive.volumeBytes = block.toLong()
+        put("call_rec/", swappedName, ByteArray(400) { 1 }, old.modified)
+        put("call_rec/", renamedName, ByteArray(401) { 4 }, old.modified)
+        put("call_rec/", changedVolume, ByteArray(2 * block + 4096) { 2 }, old.modified)
         put("app_rec/", "时间未知.aac", ByteArray(240), 0L)
         put("app_rec/", "启动之后.aac", ByteArray(245), System.currentTimeMillis() + 3_600_000L)
         val realtimeCount = arrived.size
@@ -334,11 +354,15 @@ internal fun checkRecordingSync(test: Instrumentation, output: Bundle) {
         check(RecordingHistory.active) { RecordingHistory.status }
         check(!RecordingHistory.start(ctx, historyToken, historyTarget))
         await("历史录音单次运行完成") { !RecordingHistory.active }
-        check(arrived.drop(realtimeCount) == listOf(olderName, oldName, beforeStart.name)) {
+        check(arrived.drop(realtimeCount) == listOf(olderName, oldName, "$changedVolume.zip.001", beforeStart.name)) {
             "历史录音范围或顺序不符：${RecordingHistory.status}"
         }
         check(bodies.getValue(olderName).contentEquals(ByteArray(400) { 5 }))
         check("历史补传" in captions.getValue(olderName).single())
+        check(listOf(swappedName, renamedName, "$changedVolume.zip.002").none { it in captions.keys })
+        check(File(ctx.cacheDir, "tgphotosync-media-stage").listFiles().isNullOrEmpty())
+        files.removeAll { it.name in setOf(swappedName, renamedName, changedVolume) }
+        output.putString("recording_history_changed", "PASS: 同名等长等时间替换、时间变化和分卷中途改写均被拦截，后续录音继续")
         test.runOnMainSync { screen.finish() }
         test.waitForIdleSync()
         check(RecordingHistory.start(ctx, historyToken, historyTarget))
@@ -346,7 +370,7 @@ internal fun checkRecordingSync(test: Instrumentation, output: Bundle) {
         await("取消历史录音") { !RecordingHistory.active }
         check(RecordingHistory.start(ctx, historyToken, historyTarget))
         await("已确认录音去重") { !RecordingHistory.active }
-        check(arrived.size == realtimeCount + 3)
+        check(arrived.size == realtimeCount + 4)
         check(!SyncService.snapshot.running && !RecordingAccess.anyEnabled(ctx))
         output.putString("recording_history_manual", "PASS: 历史录音单独启动、独立令牌和目标，按时序仅发送启动前的有效录音")
     }

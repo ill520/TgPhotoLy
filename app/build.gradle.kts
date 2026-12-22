@@ -76,8 +76,8 @@ android {
         minSdk = 26
         targetSdk = 34
         testInstrumentationRunner = "com.local.tgphotosync.SyncRecoveryInstrumentation"
-        versionCode = 26122101
-        versionName = "26.12.21"
+        versionCode = 26122201
+        versionName = "26.12.22"
     }
     // 录音机读取服务通过 AIDL 与 Shizuku 进程通信。
     buildFeatures {
@@ -101,7 +101,7 @@ android {
     buildTypes {
         debug {
             applicationIdSuffix = ".preview"
-            versionNameSuffix = "-preview.star16.3"
+            versionNameSuffix = "-preview.1"
         }
         release {
             isMinifyEnabled = false

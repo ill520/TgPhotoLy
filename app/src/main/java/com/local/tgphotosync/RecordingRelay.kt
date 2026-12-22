@@ -63,6 +63,7 @@ internal class RecordingRelay(
     @Volatile private var stopped = false
     @Volatile private var sender: TelegramSender? = null
     private var senderToken: String? = null
+    private var queuedContent: RecordingFingerprint? = null
     private var thread: Thread? = null
 
     fun start() {
@@ -122,6 +123,7 @@ internal class RecordingRelay(
         checkSource(file)
         if (batch != null) {
             if (target != batch.target || senderToken != batch.token) throw InterruptedException()
+            checkDocument(file)
             return
         }
         val year = Instant.ofEpochMilli(file.recordedAt).atZone(ZoneId.systemDefault()).year
@@ -276,14 +278,39 @@ internal class RecordingRelay(
         return if (waiting) BUSY_DELAY_MS else IDLE_DELAY_MS
     }
 
+    private fun checkDocument(file: RecordingDocument) {
+        val folder = checkNotNull(batch).folder
+        val unchanged = try {
+            RecordingAccess.source.unchanged(context, folder, file)
+        } catch (e: SecurityException) {
+            throw e
+        } catch (_: RuntimeException) {
+            false
+        }
+        if (!unchanged) RecordingFingerprint.changed()
+    }
+
+    fun captureHistory(file: RecordingDocument): RecordingFingerprint {
+        checkNotNull(batch)
+        checkSource(file)
+        checkDocument(file)
+        return open(file).use { RecordingFingerprint.capture(it, file.size, ::checkActive) }
+    }
+
     /** 历史任务复用发送、分卷和回执处理，不启动实时轮询，也不读取实时令牌。 */
-    fun sendHistory(db: SyncDbHelper, file: RecordingDocument) {
+    fun sendHistory(db: SyncDbHelper, file: RecordingDocument, fingerprint: RecordingFingerprint) {
         val route = checkNotNull(batch)
         checkSource(file)
+        checkDocument(file)
         val transport = sender ?: TelegramSender(context, route.token, ::checkActive, report = {},
             connectionRetry = testConnectionRetry ?: connectionRetry(), beforeBodyWrite = ::checkActive,
             checkReceiptActive = ::checkRunning).also { sender = it; senderToken = route.token }
-        deliver(db, transport, file, route.target)
+        queuedContent = fingerprint
+        try {
+            deliver(db, transport, file, route.target)
+        } finally {
+            queuedContent = null
+        }
     }
 
     private fun reportFailure(reason: String) {
@@ -331,11 +358,23 @@ internal class RecordingRelay(
         val time = Instant.ofEpochMilli(file.recordedAt).atZone(ZoneId.systemDefault()).toLocalDateTime()
         val source = if (batch != null) "${file.kind.label}（历史补传）" else file.kind.label
         val caption = formatMediaCaption(time, source = source, resend = attempt > 1)
-        var notDelivered = false
+        var notDelivered = batch != null
         val digest = if (recorder) MessageDigest.getInstance("SHA-256") else null
         try {
             if (SplitArchive.needed(file.size)) {
                 sendVolumes(transport, file, target, key, time, source, attempt > 1, digest) { notDelivered = it }
+            } else if (batch != null) {
+                // 核对完毕才建立上传请求，重试只读同一份应用私有暂存文件。
+                OriginalMediaStage.withStaged(context.cacheDir, ::checkActive, { consume ->
+                    open(file).use(consume)
+                }) { staged, length ->
+                    checkRequest(file, target)
+                    transport.sendDocument(target, file.name, caption, length,
+                        definitelyNotDelivered = { notDelivered = true }, onRequestStart = { notDelivered = false },
+                        galleryOriginal = true, beforeGalleryAttempt = { checkRequest(file, target) }) {
+                        staged.inputStream()
+                    }
+                }
             } else {
                 transport.sendDocument(target, file.name, caption, file.size,
                     definitelyNotDelivered = { notDelivered = true }, onRequestStart = { notDelivered = false },
@@ -371,8 +410,9 @@ internal class RecordingRelay(
 
     private fun open(file: RecordingDocument): InputStream = try {
         checkSource(file)
-        if (file.uri.scheme == LockedRecordings.SCHEME) LockedRecordings.open(context, file.uri)
-        else context.contentResolver.openInputStream(file.uri) ?: throw IOException()
+        val input = if (file.uri.scheme == LockedRecordings.SCHEME) LockedRecordings.open(context, file.uri)
+            else context.contentResolver.openInputStream(file.uri) ?: throw IOException()
+        queuedContent?.checked(input, ::checkActive) ?: input
     } catch (_: IOException) {
         throw MediaFailure("无法读取录音", code = "MEDIA-READ")
     }
@@ -404,6 +444,7 @@ internal class RecordingRelay(
         val progress = SplitArchiveProgress(context)
         val progressKey = SplitArchive.progressKey("recording:${file.documentId}", length, crc.value, key)
         val confirmed = progress.sent(progressKey)
+        if (batch != null) checkDocument(file)
         open(file).use { input ->
             val writer = SplitArchiveWriter(layout, input, ::checkActive)
             for (index in 1..layout.count) {
@@ -423,6 +464,10 @@ internal class RecordingRelay(
                     }
                     if (batch == null) trace = "正在发送录音分卷 $index/${layout.count}"
                     val caption = formatMediaCaption(time, source = source, resend = resend, volume = SplitVolume(index, layout.count))
+                    if (batch != null) {
+                        notDelivered(true)
+                        checkRequest(file, target)
+                    }
                     transport.sendDocument(target, layout.volumeName(index), caption, staged.length(),
                         definitelyNotDelivered = { notDelivered(true) }, onRequestStart = { notDelivered(false) },
                         galleryOriginal = true, beforeGalleryAttempt = { checkRequest(file, target) }) {
