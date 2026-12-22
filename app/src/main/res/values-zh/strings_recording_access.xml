@@ -17,7 +17,7 @@
     <string name="recording_access_locked_note">在录音机里直接按录音键录下的录音，新版系统放在受保护的位置，普通软件读不到。借助免费的 Shizuku 工具可以自动读取（只读，不修改、不删除）。</string>
     <string name="recording_access_cancelled">还没有完成授权。点「去授权」再试一次，最后一步记得点「允许」。</string>
     <string name="recording_access_picker_missing">这台手机缺少系统文件夹页面，无法授权读取录音。</string>
-    <string name="recording_access_success">授权成功！以前的通话录音和微信、QQ 录音会从最早的开始自动补传，以后的新录音录完就发，新录音优先。</string>
+    <string name="recording_access_success">已授权。实时同步只发开启后新增的录音。要发送旧录音，请前往「设置 → 历史录音」单独配置。</string>
     <string name="recording_access_success_no_target">授权成功！还需要给这个接收窗口设置并确认接收方，录音才会发出。</string>
     <string name="recording_access_already">已经授权：%1$s</string>
     <string name="recording_access_partial_title">只选了一部分</string>
@@ -30,14 +30,13 @@
     <string name="recording_access_reauthorize">重新授权</string>
     <string name="recording_access_later">稍后</string>
     <string name="recording_status_lost">录音：授权已失效，点这里重新授权</string>
-    <string name="recording_status_ready">录音已授权 · 已发送 %1$d 条 · 点此管理</string>
-    <string name="recording_status_backfill">录音：已发送 %1$d 条，以前的录音正在补传，还剩 %2$d 条</string>
+    <string name="recording_status_ready">仅同步开启后新增的录音 · 点此管理</string>
     <string name="recording_status_problem">录音：%1$s</string>
     <string name="locked_title">录音机里直接录的录音（可选）</string>
     <string name="locked_step_install">第 1 步：安装 Shizuku（免费，开源）。点下面的按钮去下载，装好后回到这里。</string>
     <string name="locked_step_start">第 2 步：启动 Shizuku。\n① 手机连上 WiFi；\n② 打开 Shizuku，点「通过无线调试启动」，第一次需要按提示「配对」；\n③ 看到「Shizuku 正在运行」后回到这里。\n注意：手机每次重启后都要重新做这一步。</string>
     <string name="locked_step_permission">第 3 步：点下面的按钮，在弹出的窗口里点「允许」。</string>
-    <string name="locked_step_enable">已就绪。点下面的按钮开启，录音机里的录音就会和其他录音一起自动发送（以前的也会补传）。</string>
+    <string name="locked_step_enable">已就绪。开启后，实时同步只处理新增的录音机文件。</string>
     <string name="locked_step_ready">已开启。录音机里的录音会自动发送。手机重启后如果主页提示「Shizuku 没有运行」，打开 Shizuku 重新启动即可。</string>
     <string name="locked_step_too_old">Shizuku 版本太旧，请更新到最新版后回到这里。</string>
     <string name="locked_action_install">下载 Shizuku</string>

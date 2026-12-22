@@ -173,7 +173,7 @@ private class Orbit {
     private val horizonScale = Matrix()
     private var lastRail = 0f
     private val sky = LinearGradient(0f, 0f, 0f, 88f,
-        intArrayOf(0xbb161634.toInt(), 0xea100e2d.toInt(), 0xf008081d.toInt()), null, Shader.TileMode.CLAMP)
+        intArrayOf(0x00161634, 0xc0100e2d.toInt(), 0xf008081d.toInt()), null, Shader.TileMode.CLAMP)
     private val horizon = LinearGradient(0f, 0f, 1f, 0f,
         intArrayOf(0x0077dfff, 0x948acbff.toInt(), 0x7ac8c4ff, 0x8fe0a6ff.toInt(), 0x00dbbfff),
         floatArrayOf(0f, .18f, .5f, .82f, 1f), Shader.TileMode.CLAMP)
@@ -223,11 +223,14 @@ private class Orbit {
 
         val offset = station - 1f
         val slot = rail / 3f
-        canvas.translate(slot * (station + .5f), 16f / 3f * offset * offset)
+        val rise = 16f / 3f * offset * offset
+        canvas.translate(slot * (station + .5f), rise)
         paint.style = Paint.Style.FILL
         paint.shader = glow
         canvas.save()
-        canvas.scale(.54f * slot, 36f)
+        // 使光晕在导航栏上边缘自然归零，避免选中项上方出现水平切面。
+        canvas.translate(0f, 14f - rise)
+        canvas.scale(.54f * slot, 20f)
         canvas.drawCircle(0f, 0f, 1f, paint)
         canvas.restore()
         canvas.save()

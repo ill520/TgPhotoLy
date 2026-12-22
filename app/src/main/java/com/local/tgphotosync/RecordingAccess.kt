@@ -138,7 +138,7 @@ internal object RecordingAccess {
         val old = folder(context)
         revision++
         val edit = prefs(context).edit().putString(KEY_FOLDER, tree.toString())
-        if (!prefs(context).contains(KEY_SINCE)) edit.putLong(KEY_SINCE, System.currentTimeMillis())
+        edit.putLong(KEY_SINCE, System.currentTimeMillis())
         if (!edit.commit()) return "保存失败，请重试。"
         // 换了文件夹时归还旧授权，避免无用的长期权限。
         if (old != null && old != tree) runCatching {
@@ -147,15 +147,19 @@ internal object RecordingAccess {
         return null
     }
 
-    /** 只发送这个时间点之后保存或仍在写入的录音。首次授权时记录，之后不变。 */
+    /** 最近一次授权或主动重新勾选的时间，实际起点还要与实时会话取较晚值。 */
     fun since(context: Context): Long = prefs(context).getLong(KEY_SINCE, Long.MAX_VALUE)
 
     fun enabled(context: Context, slot: LiveRouteSlot): Boolean = prefs(context).getBoolean(KEY_SLOT + slot.name, false)
 
     @Synchronized
     fun setEnabled(context: Context, slot: LiveRouteSlot, enabled: Boolean): Boolean {
-        if (slot == LiveRouteSlot.FIRST && enabled != anyEnabled(context)) revision++
-        return prefs(context).edit().putBoolean(KEY_SLOT + slot.name, enabled).commit()
+        val edit = prefs(context).edit().putBoolean(KEY_SLOT + slot.name, enabled)
+        if (slot == LiveRouteSlot.FIRST && enabled != anyEnabled(context)) {
+            revision++
+            if (enabled) edit.putLong(KEY_SINCE, System.currentTimeMillis())
+        }
+        return edit.commit()
             .also { if (it) SyncService.requestRecordingScan() }
     }
 

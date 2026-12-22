@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="recording_history_title">历史录音</string>
+    <string name="recording_history_intro">单独设置机器人和转发方向。仅发送下方文件夹及子文件夹中，点开始前已有的录音。实时同步期间只补传本次实时同步开始前的录音。离开本页即停止，回来后可重新核验并继续。</string>
+    <string name="recording_history_folder">只读文件夹　%1$s</string>
+    <string name="recording_history_restore">请重新授权原录音文件夹 %1$s，只读取文件。若之前已勾选实时录音，授权后实时同步可能恢复。</string>
+    <string name="recording_history_wrong_folder">请选择原录音文件夹。若需更换，请在实时转发方向中重新选择录音来源。</string>
+    <string name="recording_history_cancelled">已请求取消。已发出的录音不会撤回。</string>
+    <string name="recording_history_need_folder">请用系统选择器授权录音文件夹，不能选择整个存储或受限目录。授权不会开启实时录音同步。</string>
+    <string name="recording_history_verify">核验并保存，不发送录音</string>
+    <string name="recording_history_verified">已核验接收方\n%1$s\n\n开始后，接收方可保存录音原件。请确认文件夹和接收方都正确。</string>
+    <string name="recording_history_start">开始同步历史录音</string>
+    <string name="recording_history_clear">清除历史录音令牌和转发方向</string>
+    <string name="recording_history_busy">请等待上次任务结束，检查录音文件夹授权后重新核验。</string>
+    <string name="recording_history_check_failed">核验未完成，请检查网络连接后重试。</string>
+    <string name="recording_history_unavailable">无法读取已保存的令牌，请解锁手机后重试，或重新填写令牌。</string>
+    <string name="recording_history_use_saved">已保存 %1$s，可输入新目标</string>
+</resources>

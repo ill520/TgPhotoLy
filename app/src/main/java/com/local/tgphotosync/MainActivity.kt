@@ -524,6 +524,9 @@ class MainActivity : AppCompatActivity(), PinEditor {
             findViewById<TextView>(R.id.attachmentPrivacyHelp).setText(R.string.attachment_privacy_legacy)
         }
         findViewById<View>(R.id.btnSettingsLocks).setOnClickListener { PinPrompts.settings(this) }
+        findViewById<View>(R.id.btnRecordingHistory).setOnClickListener {
+            if (PinAccess.appOpen) startActivity(Intent(this, RecordingHistoryActivity::class.java))
+        }
         findViewById<View>(R.id.btnUnlockToken).setOnClickListener { PinAccess.requestEdit(this) }
         findViewById<View>(R.id.btnUnlockHistory).setOnClickListener { PinAccess.requestEdit(this) }
         findViewById<View>(R.id.btnSettingsBotToken).setOnClickListener {

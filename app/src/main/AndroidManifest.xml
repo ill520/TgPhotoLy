@@ -119,6 +119,10 @@
         <activity
             android:name=".RecordingAccessActivity"
             android:exported="false" />
+        <activity
+            android:name=".RecordingHistoryActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
 
         <activity android:name=".TelegramNetworkActivity" android:exported="false"
             android:windowSoftInputMode="adjustResize" />

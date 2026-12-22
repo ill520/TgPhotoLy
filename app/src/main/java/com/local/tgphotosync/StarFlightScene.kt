@@ -7,6 +7,7 @@ import android.graphics.Canvas
 import android.graphics.Rect
 import android.util.AttributeSet
 import android.view.View
+import android.widget.FrameLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.core.view.isVisible
@@ -17,6 +18,12 @@ import kotlin.math.roundToInt
 /** 仅给星空主题接入帧时钟。页面不可见、窗口失焦或系统关闭动画时不循环绘制。 */
 internal class StarFlightScene(context: Context, attrs: AttributeSet) : ScrollView(context, attrs) {
     private val sky by lazy { FlightSky(context) }
+    private lateinit var skyLayer: View
+    private val nextFrame = Runnable {
+        skyLayer.invalidate()
+        invalidate()
+    }
+    private var motionEnabled = true
     private val aircraft by lazy { FlightAircraft(context) }
     private val bounds = Rect()
     private val heroBounds = Rect()
@@ -37,6 +44,16 @@ internal class StarFlightScene(context: Context, attrs: AttributeSet) : ScrollVi
 
     fun bind(wasStarted: Boolean) {
         started = wasStarted
+        // 星空跨越状态栏、滚动区和底部导航。只移动内容，不让滚动区裁掉背景。
+        skyLayer = object : View(context) {
+            override fun onDraw(canvas: Canvas) {
+                sky.draw(canvas, width, height, if (ValueAnimator.areAnimatorsEnabled()) seconds else 0f, eased())
+            }
+        }.apply {
+            importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+            isVisible = this@StarFlightScene.isShown
+        }
+        rootView.findViewById<FrameLayout>(R.id.mainContentRoot).addView(skyLayer, 0)
         control = findViewById(R.id.btnOverviewRealtime)
         clock = findViewById(R.id.starFlightClock)
         val counts = findViewById<TextView>(R.id.tvHomeSessionCounts)
@@ -90,11 +107,14 @@ internal class StarFlightScene(context: Context, attrs: AttributeSet) : ScrollVi
     override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
         super.onWindowFocusChanged(hasWindowFocus)
         lastFrame = 0
+        removeCallbacks(nextFrame)
         if (hasWindowFocus) invalidate()
     }
 
     override fun onVisibilityAggregated(isVisible: Boolean) {
         super.onVisibilityAggregated(isVisible)
+        if (::skyLayer.isInitialized) skyLayer.isVisible = isVisible
+        removeCallbacks(nextFrame)
         lastFrame = 0
         if (isVisible) invalidate()
     }
@@ -117,10 +137,9 @@ internal class StarFlightScene(context: Context, attrs: AttributeSet) : ScrollVi
         if (before != position) fitHero()
         val progress = eased()
         val time = if (motion) seconds else 0f
-        canvas.withSave {
-            translate(0f, scrollY.toFloat())
-            sky.draw(this, width, height, time, progress)
-        }
+        // 在同一个回调里刷新两层。绘制过程中立即刷新兄弟视图会让低帧率设备无法进入空闲。
+        if (motionEnabled && !motion) skyLayer.postInvalidateOnAnimation()
+        motionEnabled = motion
         if (hero.height > dp * 48f) {
             hero.getDrawingRect(heroBounds)
             offsetDescendantRectToMyCoords(hero, heroBounds)
@@ -128,15 +147,22 @@ internal class StarFlightScene(context: Context, attrs: AttributeSet) : ScrollVi
             val x = heroBounds.exactCenterX() + size * .06f * progress
             val y = heroBounds.exactCenterY() - size * (.025f + .065f * progress)
             canvas.withSave {
-                clipRect(heroBounds)
+                // 装饰可以延伸到屏幕边缘。横屏仍须避开另一栏的操作区。
+                clipRect(
+                    if (wide && layoutDirection == LAYOUT_DIRECTION_RTL) heroBounds.left else 0,
+                    heroBounds.top,
+                    if (wide && layoutDirection != LAYOUT_DIRECTION_RTL) heroBounds.right else this@StarFlightScene.width,
+                    heroBounds.bottom
+                )
                 aircraft.draw(this, x, y, size, time, progress)
             }
         }
         control.tick(time)
         super.dispatchDraw(canvas)
+        removeCallbacks(nextFrame)
         if (loop) {
-            if (position > 0f || running) postInvalidateOnAnimation()
-            else postInvalidateDelayed(42L)
+            if (position > 0f || running) postOnAnimation(nextFrame)
+            else postDelayed(nextFrame, 42L)
         }
     }
 }

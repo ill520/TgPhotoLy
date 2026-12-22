@@ -151,7 +151,7 @@ internal object RealtimeSyncSettings {
 
     /**
      * 勾选了录音的接收窗口所对应的已核验接收方，规则与照片相同（窗口 A 未单独设置时沿用历史目标）。
-     * year 为录音的年份：窗口 A 沿用按年份分的历史目标时，补传的旧录音进对应年份的接收方。
+     * year 仅用于实时录音的年份路由。设置页的历史录音只用单独核验的目标。
      */
     fun recordingTargets(context: Context, year: Int = java.time.Year.now().value): List<String> {
         val marker = setOf(PhotoOrigin.OTHER)

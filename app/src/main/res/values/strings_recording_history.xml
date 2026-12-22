@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="recording_history_title">Recording history</string>
+    <string name="recording_history_intro">Set a separate bot and destination. Only recordings already in this folder and its subfolders will be sent. During live sync, only recordings from before the live session are included. Leaving stops the transfer. Verify again to resume.</string>
+    <string name="recording_history_folder">Read-only folder · %1$s</string>
+    <string name="recording_history_restore">Restore read access to %1$s. If live recordings were previously enabled, they may resume.</string>
+    <string name="recording_history_wrong_folder">Select the original recordings folder. To change it, use the recording source in live settings.</string>
+    <string name="recording_history_cancelled">Cancellation requested. Files already sent will remain with the recipient.</string>
+    <string name="recording_history_need_folder">Grant read access to a recordings folder. Storage roots and restricted folders are unavailable. Granting access does not enable live sync.</string>
+    <string name="recording_history_verify">Verify and save without sending recordings</string>
+    <string name="recording_history_verified">Verified destination\n%1$s\n\nThe recipient can save the original recordings. Check the folder and destination before starting.</string>
+    <string name="recording_history_start">Start syncing past recordings</string>
+    <string name="recording_history_clear">Clear the bot and destination for past recordings</string>
+    <string name="recording_history_busy">Wait for the previous task to finish, check folder access and verify again.</string>
+    <string name="recording_history_check_failed">Verification failed. Check your connection and try again.</string>
+    <string name="recording_history_unavailable">Cannot read the saved token. Unlock your phone and retry, or enter the token again.</string>
+    <string name="recording_history_use_saved">Saved · %1$s. Enter a new destination to change it.</string>
+</resources>

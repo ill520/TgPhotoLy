@@ -49,6 +49,8 @@ internal data class SyncSnapshot(
     val volumeSummary: String = "", val scanComplete: Boolean = false, val filtered: Int = 0,
     val mode: SyncMode? = null,
     val realtimeStartedAtElapsedMs: Long? = null,
+    // 与文件的修改时间比较须用墙钟。仅在第一方向真正开启时更新。
+    val recordingStartedAtMs: Long? = null,
     val realtimeUploadedImages: Int = 0,
     val realtimeUploadedVideos: Int = 0,
     val realtimeScanSummary: String = "",
@@ -195,10 +197,12 @@ class SyncService : BackupForegroundService() {
                 if (it.mode == SyncMode.HISTORY_ONLY) it
                 else it.copy(
                     realtimeStartedAtElapsedMs = if (enabled) SystemClock.elapsedRealtime() else null,
+                    recordingStartedAtMs = if (enabled) System.currentTimeMillis() else null,
                     realtimeUploadedImages = 0, realtimeUploadedVideos = 0
                 )
             }
             // 会话仅为第二转发方向运行时，主页重新开启窗口 1 需立即生效。
+            requestRecordingScan()
             requestRescan()
         }
 
@@ -279,9 +283,11 @@ class SyncService : BackupForegroundService() {
             val stats = if (switched) state.copy(scanned = false, scanComplete = false, uploaded = 0,
                 skipped = 0, failed = 0, total = 0, filtered = 0, rejectedTargets = 0) else state
             stats.copy(mode = mode, historyWaitingLiveCount = if (mode == SyncMode.COMBINED) -1 else 0,
+                recordingStartedAtMs = if (firstEnabled) state.recordingStartedAtMs ?: System.currentTimeMillis() else null,
                 realtimeStartedAtElapsedMs = if (firstEnabled) state.realtimeStartedAtElapsedMs ?: SystemClock.elapsedRealtime() else null)
         }
         signalBoth()
+        recordingRelay?.wake()
         control.offer(Unit)
         return true
     }
@@ -511,12 +517,13 @@ class SyncService : BackupForegroundService() {
                 return finishSync("无法保存同步模式，请检查设备存储后重试")
             }
             setMode(mode, historyConfig)
+            val firstEnabled = realtimeEnabled && RealtimeSyncSettings.load(this).enabled
             snapshot = SyncSnapshot(historyWaitingLiveCount = if (mode == SyncMode.COMBINED) -1 else 0, status = "正在扫描相册",
                 detail = if (mode == SyncMode.REALTIME_ONLY) "正在检查相册新增" else "按保存时间从旧到新同步",
                 running = true, mode = mode,
                 // 主页计时只代表窗口 1；会话仅为第二转发方向运行时主页仍显示未开启。
-                realtimeStartedAtElapsedMs = if (realtimeEnabled && RealtimeSyncSettings.load(this).enabled)
-                    SystemClock.elapsedRealtime() else null)
+                recordingStartedAtMs = if (firstEnabled) System.currentTimeMillis() else null,
+                realtimeStartedAtElapsedMs = if (firstEnabled) SystemClock.elapsedRealtime() else null)
             rules
         }
         try {
@@ -2313,7 +2320,7 @@ class SyncService : BackupForegroundService() {
             if (activeService === this) activeService = null
             val detail = if (userPaused) getString(R.string.background_paused_detail) else snapshot.displayDetail
             snapshot = snapshot.copy(
-                running = false, status = stopReason, detail = detail, realtimeStartedAtElapsedMs = null,
+                running = false, status = stopReason, detail = detail, realtimeStartedAtElapsedMs = null, recordingStartedAtMs = null,
                 connectionWait = null, queueHead = null, targetHeads = emptyMap(), pendingReviewTargets = 0,
                 historyWaitingLiveCount = 0,
                 waitingForReceiptReview = false

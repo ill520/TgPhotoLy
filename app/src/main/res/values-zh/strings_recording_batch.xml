@@ -1,0 +1,9 @@
+<resources>
+    <string name="recording_batch_scan">正在检查录音是否写完，请保持本页打开…</string>
+    <string name="recording_batch_progress">正在处理第 %1$d 条，共 %2$d 条</string>
+    <string name="recording_batch_network">正在等待网络恢复，可随时取消。</string>
+    <string name="recording_batch_done">本次已发送 %1$d 条，已送达过 %2$d 条，跳过或未确认 %3$d 条。</string>
+    <string name="recording_batch_stopped">已停止。重新核验后可继续，已送达的录音不会重复发送。</string>
+    <string name="recording_batch_unreadable">无法读取录音，请检查文件夹和只读授权后重试。</string>
+    <string name="recording_batch_storage">无法保存发送进度，请检查可用存储空间后重试。</string>
+</resources>

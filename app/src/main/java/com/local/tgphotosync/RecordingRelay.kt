@@ -19,14 +19,14 @@ import java.util.zip.CRC32
 /**
  * 实时录音发送。与相册队列完全分开，独立线程定时检查已授权的录音文件夹：
  * 来源：授权的录音文件夹、录音机私有目录（经 Shizuku，可选）、从其他 App 分享过来的录音。
- * 授权之后新增或仍在写入的录音，等大小和修改时间稳定后，按接收窗口发送原文件。
- * 授权之前已有的录音自动补传：新录音优先，每轮最多补一条，从最早的开始，配文注明「历史补传」。
+ * 实时仅接收本次开启后的新增录音。历史只能由设置页发起单独的有限任务。
  * 同一录音对同一接收方只发一次；回执丢失时最多自动补发一次并标「（补）」。
  */
 internal class RecordingRelay(
     private val context: Context,
     /** 共用同步服务的断网等待与恢复，断网时不空转。 */
     private val connectionRetry: () -> TelegramConnectionRetry,
+    private val batch: RecordingHistory.Batch? = null,
     /** 实时同步正在运行（非仅历史模式）时为 true。 */
     private val realtimeActive: () -> Boolean
 ) {
@@ -48,10 +48,6 @@ internal class RecordingRelay(
         /** 离线检查在启动服务前注入的断网处理，避免依赖服务启动后的替换。 */
         @Volatile internal var testConnectionRetry: TelegramConnectionRetry? = null
 
-        /** 还没补传完的历史录音条数（按录音计，不按接收方），0 表示补完或没有。 */
-        @Volatile internal var backlog: Int = 0
-            private set
-
         /** 离线检查可缩短稳定等待。 */
         @Volatile internal var stableMs = STABLE_MS
     }
@@ -60,14 +56,17 @@ internal class RecordingRelay(
 
     private val wake = ArrayBlockingQueue<Unit>(1)
     private val seen = HashMap<String, Observation>()
+    private val existing = HashSet<String>()
     private val matched = HashSet<Pair<RecordingDocument, String>>()
     private var accessRevision = -1L
+    private var sessionStart: Long? = null
     @Volatile private var stopped = false
     @Volatile private var sender: TelegramSender? = null
     private var senderToken: String? = null
     private var thread: Thread? = null
 
     fun start() {
+        check(batch == null)
         thread = Thread(::loop, "TgPhotoLy-recording").apply {
             isDaemon = true
             start()
@@ -90,12 +89,22 @@ internal class RecordingRelay(
 
     private fun checkActive() {
         checkRunning()
+        if (batch != null) {
+            if (RecordingAccess.folder(context) != batch.folder) throw InterruptedException()
+            return
+        }
+        if (sessionStart == null || sessionStart != SyncService.snapshot.recordingStartedAtMs) throw InterruptedException()
         if (!realtimeActive() || accessRevision != RecordingAccess.currentRevision() ||
             !RecordingAccess.anyEnabled(context)) throw InterruptedException()
     }
 
     private fun checkSource(file: RecordingDocument) {
         checkActive()
+        if (batch != null) {
+            if (file.uri.scheme == LockedRecordings.SCHEME || SharedRecordings.contentId(file) != null ||
+                !RecordingHistory.ready(context)) throw SecurityException()
+            return
+        }
         val allowed = when {
             file.uri.scheme == LockedRecordings.SCHEME ->
                 LockedRecordings.enabled(context) && LockedRecordings.state(context) == LockedRecordingState.READY
@@ -111,6 +120,10 @@ internal class RecordingRelay(
     // 限流或断网等待期间可能失去授权或更换目标。每次重试、每卷写首块前都重新核对。
     private fun checkRequest(file: RecordingDocument, target: String) {
         checkSource(file)
+        if (batch != null) {
+            if (target != batch.target || senderToken != batch.token) throw InterruptedException()
+            return
+        }
         val year = Instant.ofEpochMilli(file.recordedAt).atZone(ZoneId.systemDefault()).year
         if (senderToken != ForwardingRoutes.botToken(context) ||
             target !in RealtimeSyncSettings.recordingTargets(context, year)) throw InterruptedException()
@@ -151,15 +164,17 @@ internal class RecordingRelay(
     private fun pass(db: SyncDbHelper): Long {
         trace = "开始检查"
         val revision = RecordingAccess.currentRevision()
-        if (revision != accessRevision) {
+        val start = SyncService.snapshot.recordingStartedAtMs
+        if (revision != accessRevision || start != sessionStart) {
+            sessionStart = start
             accessRevision = revision
             seen.clear()
+            existing.clear()
             matched.clear()
         }
-        if (!realtimeActive() || !RecordingAccess.anyEnabled(context)) {
+        if (start == null || !realtimeActive() || !RecordingAccess.anyEnabled(context)) {
             trace = "未运行或未勾选"
             status = null
-            backlog = 0
             seen.clear()
             matched.clear()
             return IDLE_DELAY_MS
@@ -193,22 +208,25 @@ internal class RecordingRelay(
                 problem = problem ?: unavailable.message
             }
         }
-        all.retainAll { it.size > 0 }
+        val since = maxOf(start, RecordingAccess.since(context))
+        val now = System.currentTimeMillis()
+        // 老文件被系统重新登记时可能只改时间戳。已经见过的旧 ID 不再升级为实时新增。
+        for (file in all) {
+            if (file.modified in 1L until since) existing.add(file.documentId)
+        }
+        all.retainAll { it.size > 0 && it.modified in since..now && it.documentId !in existing }
         checkActive()
-        // 只配置了往年目标时，也要检查已授权文件夹和录音机里的往年文件。
+        // 文件名可能含较早的录音年份，仍按已有的年份规则选择实时接收方。
         if (targets.isEmpty() && (shared.asSequence() + all.asSequence()).none { targetsOf(it).isNotEmpty() }) {
             status = problem ?: "勾选了录音的接收窗口还没有确认接收方"
-            backlog = 0
             return IDLE_DELAY_MS
         }
         if (matched.isNotEmpty()) {
             val current = all.toHashSet()
             matched.retainAll { it.first in current }
         }
-        val since = RecordingAccess.since(context)
-        val now = System.currentTimeMillis()
         val clock = SystemClock.elapsedRealtime()
-        val files = all.filter { it.modified >= since }
+        val files = all
         seen.keys.retainAll(files.mapTo(HashSet()) { it.documentId })
         var waiting = false
         // 令牌更换后重新建立发送连接。
@@ -253,21 +271,23 @@ internal class RecordingRelay(
                 deliver(db, transport, file, target)
             }
         }
-        // 授权前已有的录音：早已写完，不需要等稳定；新录音处理完后每轮补一条，保证新录音随时能插队。
-        val history = all.filter { it.modified < since }.sortedBy { it.recordedAt }
-            .filter { file -> targetsOf(file).any { pending(db, file, telegramChannelKey(it)) } }
-        backlog = history.size
-        history.firstOrNull()?.let { file ->
-            for (target in targetsOf(file)) {
-                checkActive()
-                trace = "正在补传历史录音（${file.kind.label}）"
-                deliver(db, transport, file, target, history = true)
-            }
-            backlog = (history.size - 1).coerceAtLeast(0)
-        }
         if (status == null) status = problem
-        trace = if (waiting) "等待录音写完" else if (history.isNotEmpty()) "历史录音补传中" else "本轮完成"
-        return if (waiting || history.size > 1) BUSY_DELAY_MS else IDLE_DELAY_MS
+        trace = if (waiting) "等待录音写完" else "本轮完成"
+        return if (waiting) BUSY_DELAY_MS else IDLE_DELAY_MS
+    }
+
+    /** 历史任务复用发送、分卷和回执处理，不启动实时轮询，也不读取实时令牌。 */
+    fun sendHistory(db: SyncDbHelper, file: RecordingDocument) {
+        val route = checkNotNull(batch)
+        checkSource(file)
+        val transport = sender ?: TelegramSender(context, route.token, ::checkActive, report = {},
+            connectionRetry = testConnectionRetry ?: connectionRetry(), beforeBodyWrite = ::checkActive,
+            checkReceiptActive = ::checkRunning).also { sender = it; senderToken = route.token }
+        deliver(db, transport, file, route.target)
+    }
+
+    private fun reportFailure(reason: String) {
+        if (batch == null) status = reason else batch.problem = reason
     }
 
     /** 这条录音对这个接收方还需要发送（没发过、换了内容，或失败次数未满）。 */
@@ -281,8 +301,7 @@ internal class RecordingRelay(
         return previous.state !in setOf("sent", "skipped") && previous.attempts < MAX_ATTEMPTS
     }
 
-    private fun deliver(db: SyncDbHelper, transport: TelegramSender, file: RecordingDocument, target: String,
-                        history: Boolean = false) {
+    private fun deliver(db: SyncDbHelper, transport: TelegramSender, file: RecordingDocument, target: String) {
         val key = telegramChannelKey(target)
         // 分享编号含内容指纹。录音机仍沿用旧编号以保留已有断点和发送记录。
         if (!pending(db, file, key)) return
@@ -292,10 +311,10 @@ internal class RecordingRelay(
             val sharedId = try {
                 open(file).use { SharedRecordings.matchingId(it, ::checkActive) }
             } catch (error: MediaFailure) {
-                status = error.reason
+                reportFailure(error.reason)
                 return
             } catch (_: IOException) {
-                status = context.getString(R.string.recording_share_read_error)
+                reportFailure(context.getString(R.string.recording_share_read_error))
                 return
             }
             if (db.recordingDelivery(sharedId, key)?.state == "sent") {
@@ -310,7 +329,7 @@ internal class RecordingRelay(
             return
         }
         val time = Instant.ofEpochMilli(file.recordedAt).atZone(ZoneId.systemDefault()).toLocalDateTime()
-        val source = if (history) "${file.kind.label}（历史补传）" else file.kind.label
+        val source = if (batch != null) "${file.kind.label}（历史补传）" else file.kind.label
         val caption = formatMediaCaption(time, source = source, resend = attempt > 1)
         var notDelivered = false
         val digest = if (recorder) MessageDigest.getInstance("SHA-256") else null
@@ -332,7 +351,7 @@ internal class RecordingRelay(
                 db.finishRecordingDelivery(file.documentId, key, "skipped", failure.diagnostic, refundAttempt = true)
             } else {
                 db.finishRecordingDelivery(file.documentId, key, "unconfirmed", failure.diagnostic, refundAttempt = notDelivered)
-                if (failure.scope != FailureScope.ITEM) status = "录音接收方暂时不可用：${failure.reason}"
+                if (failure.scope != FailureScope.ITEM) reportFailure("录音接收方暂时不可用：${failure.reason}")
             }
         } catch (unknown: DeliveryUnconfirmed) {
             db.finishRecordingDelivery(file.documentId, key, "unconfirmed", unknown.diagnostic)
@@ -346,7 +365,7 @@ internal class RecordingRelay(
         } catch (error: IOException) {
             db.finishRecordingDelivery(file.documentId, key, "unconfirmed", "[NET-IO] ${error.javaClass.simpleName}",
                 refundAttempt = notDelivered)
-            status = "网络不可用，录音稍后自动发送"
+            reportFailure(if (batch == null) "网络不可用，录音稍后自动发送" else "网络不可用，恢复后请重新核验并继续")
         }
     }
 
@@ -402,7 +421,7 @@ internal class RecordingRelay(
                     } catch (_: IOException) {
                         throw MediaFailure("无法暂存分卷，请检查手机剩余空间。", code = "MEDIA-STAGE")
                     }
-                    trace = "正在发送录音分卷 $index/${layout.count}"
+                    if (batch == null) trace = "正在发送录音分卷 $index/${layout.count}"
                     val caption = formatMediaCaption(time, source = source, resend = resend, volume = SplitVolume(index, layout.count))
                     transport.sendDocument(target, layout.volumeName(index), caption, staged.length(),
                         definitelyNotDelivered = { notDelivered(true) }, onRequestStart = { notDelivered(false) },

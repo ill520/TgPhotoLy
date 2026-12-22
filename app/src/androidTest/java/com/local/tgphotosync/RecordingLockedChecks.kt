@@ -20,7 +20,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicReference
 
 /**
- * 录音机锁定录音与手动分享：模拟 Shizuku 可用 / 掉线，确认录音机录音（新录音和历史补传）发送、
+ * 录音机锁定录音与手动分享：模拟 Shizuku 可用 / 掉线，确认仅发送实时启动后的新录音、
  * 掉线时其他录音照常发送并提示、恢复后继续；从其他 App 分享的录音复制后发送、发完删除副本，
  * 与录音机录音同名且内容一致时不重复发送；拒绝 file:// 链接、本软件自己的内容和非录音文件。全程离线。
  */
@@ -122,13 +122,12 @@ internal fun checkRecordingLocked(test: Instrumentation, output: Bundle) {
         check(RecordingAccess.setEnabled(ctx, LiveRouteSlot.FIRST, true))
         check(LockedRecordings.setEnabled(ctx, true))
 
-        // Shizuku 可用：录音机新录音实时发送，旧录音补传。
+        // Shizuku 可用：只发新录音，旧录音不进入实时队列。
         putRecorder("Recordings/$newRecorder", newRecorderBytes)
         SyncService.requestRecordingScan()
-        await("录音机录音送达") { newRecorder in arrived && oldRecorder in arrived }
+        await("录音机录音送达") { newRecorder in arrived }
         check("录音机录音" in captions.getValue(newRecorder).single() && "历史补传" !in captions.getValue(newRecorder).single())
-        check("录音机录音（历史补传）" in captions.getValue(oldRecorder).single())
-        output.putString("locked_recorder_delivery", "PASS: 经 Shizuku 读取录音机受保护目录，新录音发送、旧录音补传")
+        check(!captions.containsKey(oldRecorder))
 
         // Shizuku 掉线（例如手机重启）：提示重新启动，其他录音照常发送；恢复后继续。
         shizuku.set(LockedRecordingState.NOT_RUNNING)
@@ -175,6 +174,8 @@ internal fun checkRecordingLocked(test: Instrumentation, output: Bundle) {
         check(SharedRecordings.accept(ctx, SharedRecordings.prepare(ctx, listOf(different))) ==
             SharedRecordings.Result.Accepted(1))
         await("同名等长的另一个内容") { arrived.count { it == newRecorder } == 2 && SharedRecordings.files(ctx).isEmpty() }
+        check(!captions.containsKey(oldRecorder)) { "重新扫描时自动补发了旧录音" }
+        output.putString("locked_recorder_delivery", "PASS: 模拟录音机来源只发送新录音，恢复与重扫均不补传旧录音")
         output.putString("recording_share_import", "PASS: 分享的录音复制后发送并删除副本，与录音机同一条录音不重复发送，不安全或非录音内容被拒绝")
     }
 }

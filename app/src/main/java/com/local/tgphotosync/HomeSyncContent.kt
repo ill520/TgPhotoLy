@@ -95,10 +95,7 @@ internal class RealtimePhotoSourceControls(
             !enabled -> null
             state != RecordingAccessState.READY -> context.getString(R.string.recording_status_lost)
             problem != null -> context.getString(R.string.recording_status_problem, problem)
-            RecordingRelay.backlog > 0 -> context.getString(R.string.recording_status_backfill,
-                runCatching { SyncDbHelper(context).use { it.recordingSummary().sent } }.getOrDefault(0), RecordingRelay.backlog)
-            else -> context.getString(R.string.recording_status_ready,
-                runCatching { SyncDbHelper(context).use { it.recordingSummary().sent } }.getOrDefault(0))
+            else -> context.getString(R.string.recording_status_ready)
         }
         view.isVisible = text != null
         view.text = text

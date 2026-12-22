@@ -9,6 +9,8 @@ import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.provider.Settings
+import android.view.View
+import android.widget.EditText
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.Closeable
@@ -26,7 +28,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import javax.net.ssl.HttpsURLConnection
 
 /**
- * 录音同步：授权判断与分类规则；只发授权后的新录音、写完才发、不重复；
+ * 录音同步：实时只发启动后新增的录音，历史录音单独启动、使用独立配置，写完才发、不重复；
  * 回执丢失时补发一次并标「（补）」；授权失效后暂停。全程离线，合成录音文件，不读取真实录音。
  */
 internal fun checkRecordingSync(test: Instrumentation, output: Bundle) {
@@ -54,6 +56,9 @@ internal fun checkRecordingSync(test: Instrumentation, output: Bundle) {
 
     val token = "123456789:OnlyForOfflineFixtureABCDEFGHIJKLMNOP"
     val target = "-1000123456791"
+    val historyToken = "2:offlineHistory"
+    val historyTarget = "-1000123456793"
+    val manualHistory = AtomicBoolean(false)
     check(ForwardingRoutes.saveBotToken(ctx, token, history = false))
     val pastYear = java.time.Year.now().value - 1
     val pastTarget = RealtimeTarget(target.toLong(), RealtimeTargetKind.CHANNEL, "往年录音", null)
@@ -66,7 +71,8 @@ internal fun checkRecordingSync(test: Instrumentation, output: Bundle) {
     val tree = Uri.parse("content://com.android.externalstorage.documents/tree/primary%3AMIUI%2Fsound_recorder")
     val granted = AtomicBoolean(true)
     val files = CopyOnWriteArrayList<RecordingDocument>()
-    val since = System.currentTimeMillis()
+    // 模拟两分钟前已授权。授权后、点击实时同步前产生的文件同样属于历史。
+    val since = System.currentTimeMillis() - 120_000L
     fun put(relative: String, name: String, bytes: ByteArray, modified: Long = System.currentTimeMillis()): RecordingDocument {
         val file = File(folder, name).apply { writeBytes(bytes); setLastModified(modified) }
         val doc = RecordingDocument(Uri.fromFile(file), "primary:MIUI/sound_recorder/$relative$name", name,
@@ -86,21 +92,33 @@ internal fun checkRecordingSync(test: Instrumentation, output: Bundle) {
     val callBytes = ByteArray(6000) { (it % 251).toByte() }
     val wechatBytes = ByteArray(3000) { (it % 13).toByte() }
     val qqBytes = ByteArray(2000) { (it % 7).toByte() }
-    put("call_rec/", oldName, ByteArray(500), since - 3_600_000L)
+    val old = put("call_rec/", oldName, ByteArray(500), since - 3_600_000L)
     val olderName = "微信录音 历史_20261130080000.aac"
-    put("app_rec/", olderName, ByteArray(400) { 5 }, since - 7_200_000L)
+    val older = put("app_rec/", olderName, ByteArray(400) { 5 }, since - 7_200_000L)
+    val beforeStart = put("app_rec/", "微信录音 启动之前_20261202103000.aac", ByteArray(450) { 4 }, since + 60_000L)
 
     val arrived = CopyOnWriteArrayList<String>()
     val captions = ConcurrentHashMap<String, MutableList<String>>()
     val bodies = ConcurrentHashMap<String, ByteArray>()
     val loseFirstQqReceipt = AtomicBoolean(true)
-    val splitName = "past.aac"
+    val splitName = "微信录音 分卷_${pastYear}0601120000.aac"
     val rescanned = AtomicBoolean(false)
-    interceptRecordingReceipts { method, body ->
+    interceptRecordingReceipts(expectedToken = { if (manualHistory.get()) historyToken else token }) { method, body ->
+        if (manualHistory.get() && method != "sendDocument") {
+            val bot = JSONObject().put("id", 2).put("is_bot", true)
+            val info = when (method) {
+                "getChat" -> JSONObject().put("id", historyTarget.toLong()).put("type", "channel").put("title", "离线历史")
+                "getMe" -> bot
+                "getChatMember" -> JSONObject().put("user", bot).put("status", "administrator").put("can_post_messages", true)
+                else -> error("意外的核验操作 $method")
+            }
+            return@interceptRecordingReceipts JSONObject().put("ok", true).put("result", info).toString()
+        }
         check(method == "sendDocument") { "收到未预期的请求 $method" }
         val wire = body.toString(Charsets.ISO_8859_1)
         val boundary = wire.substringBefore("\r\n").removePrefix("--")
-        check(wire.contains("name=\"chat_id\"\r\n\r\n$target\r\n"))
+        val destination = if (manualHistory.get()) historyTarget else target
+        check(wire.contains("name=\"chat_id\"\r\n\r\n$destination\r\n"))
         val rawName = wire.substringAfter("filename=\"").substringBefore('"')
         val name = String(rawName.toByteArray(Charsets.ISO_8859_1), Charsets.UTF_8)
         val caption = String(wire.substringAfter("name=\"caption\"\r\n\r\n").substringBefore("\r\n--$boundary")
@@ -120,7 +138,7 @@ internal fun checkRecordingSync(test: Instrumentation, output: Bundle) {
             check(RecordingAccess.setEnabled(ctx, LiveRouteSlot.FIRST, true))
         }
         if (name == "$splitName.zip.002") granted.set(false)
-        JSONObject(TelegramReceiptFixtures.document(8600 + arrived.size, target.toLong())).apply {
+        JSONObject(TelegramReceiptFixtures.document(8600 + arrived.size, destination.toLong())).apply {
             getJSONObject("result").getJSONObject("document")
                 .put("file_name", name).put("mime_type", "audio/mpeg").put("file_size", document.size)
         }.toString()
@@ -131,7 +149,7 @@ internal fun checkRecordingSync(test: Instrumentation, output: Bundle) {
         val end = SystemClock.elapsedRealtime() + timeoutMs
         while (!condition()) {
             check(SystemClock.elapsedRealtime() < end) {
-                "$label 超时 / ${SyncService.snapshot.displayStatus} / ${RecordingRelay.status} / " +
+                "$label 超时 / ${SyncService.snapshot.displayStatus} / ${RecordingRelay.status} / ${RecordingHistory.status} / " +
                     "${RecordingRelay.trace} / 发送尝试 ${captions.mapValues { it.value.size }.values} / ${arrived.size}"
             }
             Thread.sleep(50)
@@ -152,6 +170,8 @@ internal fun checkRecordingSync(test: Instrumentation, output: Bundle) {
     // 保持系统断网，只给进程内假连接放行；在服务启动前设好。
     RecordingRelay.testConnectionRetry = TelegramConnectionRetry({})
     Closeable {
+        RecordingHistory.stop()
+        await("结束历史录音任务") { !RecordingHistory.active }
         ctx.stopService(intent)
         await("结束测试服务") { !SyncService.snapshot.running }
         RecordingRelay.stableMs = RecordingRelay.STABLE_MS
@@ -203,28 +223,27 @@ internal fun checkRecordingSync(test: Instrumentation, output: Bundle) {
             "回执丢失后的补发不符：$qqCaptions"
         }
 
+        // 系统重新登记已知旧文件时，只刷新修改时间也不能让它变成实时新增。
+        files.remove(beforeStart)
+        files.add(beforeStart.copy(modified = System.currentTimeMillis()))
         // 多轮检查后不重复发送。
         repeat(3) {
             SyncService.requestRecordingScan()
             Thread.sleep(1_000)
         }
-        // 授权前已有的录音自动补传一次，配文注明历史补传。
-        await("历史录音补传") { oldName in arrived && olderName in arrived && RecordingRelay.backlog == 0 }
-        check(arrived.indexOf(olderName) < arrived.indexOf(oldName)) { "历史录音没有从最早的开始补传" }
-        check("微信录音（历史补传）" in captions.getValue(olderName).single())
-        val oldCaption = captions.getValue(oldName).single()
-        check("通话录音（历史补传）" in oldCaption && "2026-12-01 09:00:00" in oldCaption) { "历史补传配文不符：$oldCaption" }
-        check(arrived.toList().sorted() == listOf(callName, oldName, olderName, qqName, wechatName).sorted()) { "录音被重复发送：$arrived" }
+        check(!RecordingHistory.active)
+        check(listOf(oldName, olderName, beforeStart.name).none { captions.containsKey(it) }) { "实时同步发送了启动前的录音" }
+        check(arrived.toList().sorted() == listOf(callName, qqName, wechatName).sorted()) { "实时录音清单不符：$arrived" }
         SyncDbHelper(ctx).use { helper ->
             val rows = helper.readableDatabase.rawQuery(
                 "SELECT file_name, state, attempts FROM recording_deliveries ORDER BY file_name", null
             ).use { c -> buildList { while (c.moveToNext()) add(Triple(c.getString(0), c.getString(1), c.getInt(2))) } }
-            check(rows.size == 5 && rows.all { it.second == "sent" }) { "录音发送记录不符：$rows" }
+            check(rows.size == 3 && rows.all { it.second == "sent" }) { "录音发送记录不符：$rows" }
             check(rows.single { it.first == qqName }.third == 2 && rows.filter { it.first != qqName }.all { it.third == 1 })
-            check(helper.recordingSummary().sent == 5)
+            check(helper.recordingSummary().sent == 3)
         }
         output.putString("recording_realtime_delivery",
-            "PASS: 新录音写完才发送，旧录音按时间补传一次并标注历史补传，配文正确，回执丢失后补发一次，没有重复发送")
+            "PASS: 只发启动后写完的新录音，排除授权前及授权后启动前的文件，配文正确，回执丢失后补发一次")
 
         // 授权失效：暂停发送并提示重新授权。
         granted.set(false)
@@ -251,20 +270,21 @@ internal fun checkRecordingSync(test: Instrumentation, output: Bundle) {
             check(db.recordingDelivery(first.documentId, key)?.state == "sent") { "撤销时丢失已写完请求的有效回执" }
         }
 
-        // 当前年没有目标，只有往年文件可以补传。分卷之间撤销勾选或授权都必须停止。
+        // 实时新文件的修改时间在启动后，文件名中的录音年份决定转发方向。分卷间撤销同意必须中止。
         check(RealtimeSyncSettings.useHistory(ctx))
         SplitArchive.threshold = 1_024L
         SplitArchive.volumeBytes = 1_024L
-        val past = LocalDateTime.of(pastYear, 6, 1, 12, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
         files.clear()
-        put("app_rec/", "no-target.aac", ByteArray(300), past - 366L * 86_400_000)
-        val split = put("app_rec/", splitName, ByteArray(2_200) { 8 }, past)
         check(RecordingAccess.setEnabled(ctx, LiveRouteSlot.FIRST, true))
+        put("app_rec/", "no-target.aac", ByteArray(300))
+        val split = put("app_rec/", splitName, ByteArray(2_200) { 8 })
+        check(split.recordedAt < since && split.modified > since)
         check(RealtimeSyncSettings.recordingTargets(ctx).isEmpty())
         check(RealtimeSyncSettings.recordingTargets(ctx, pastYear) == listOf(target))
         await("往年第一卷确认后重新扫描") { rescanned.get() }
         check("$splitName.zip.002" !in arrived && "no-target.aac" !in arrived)
-        files.add(split)
+        // 此前文件已移出目录。重新写入合成文件以产生新事件，已确认的卷仍应跳过。
+        put("app_rec/", splitName, ByteArray(2_200) { 8 })
         SyncService.requestRecordingScan()
         await("第二卷回执期间授权失效") { !granted.get() && RecordingRelay.status?.contains("授权已失效") == true }
         check("$splitName.zip.003" !in arrived)
@@ -276,9 +296,59 @@ internal fun checkRecordingSync(test: Instrumentation, output: Bundle) {
         }
         check(arrived.filter { it.startsWith("$splitName.zip.") } ==
             listOf("$splitName.zip.001", "$splitName.zip.002", "$splitName.zip.003"))
-        check("历史补传" in captions.getValue("$splitName.zip.001").single())
+        check("历史补传" !in captions.getValue("$splitName.zip.001").single())
         output.putString("recording_consent_and_year", "PASS: 撤销阻断同批和后续分卷，保留已确认回执，按往年目标续传")
         output.putString("recording_access_lost", "PASS: 授权失效时暂停发送并提示重新授权，恢复授权后继续发送")
+
+        // 独立历史任务：关闭实时和录音勾选，仅保留此前授权的合成目录，清单按乱序提供。
+        check(RecordingAccess.setEnabled(ctx, LiveRouteSlot.FIRST, false))
+        ctx.stopService(intent)
+        await("实时停止") { !SyncService.snapshot.running }
+        files.clear()
+        files.addAll(listOf(beforeStart, old, older))
+        put("app_rec/", "时间未知.aac", ByteArray(240), 0L)
+        put("app_rec/", "启动之后.aac", ByteArray(245), System.currentTimeMillis() + 3_600_000L)
+        val realtimeCount = arrived.size
+        manualHistory.set(true)
+        check(!RecordingHistory.start(ctx, "", historyTarget))
+        check(!RecordingHistory.start(ctx, historyToken, ""))
+        val screen = test.startActivitySync(Intent(ctx, RecordingHistoryActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as RecordingHistoryActivity
+        val begin = screen.findViewById<View>(R.id.btnHistoryRecordingStart)
+        test.runOnMainSync {
+            check(!begin.isShown)
+            screen.findViewById<EditText>(R.id.etHistoryRecordingToken).setText(historyToken)
+            screen.findViewById<EditText>(R.id.etHistoryRecordingTarget).setText(historyTarget)
+            screen.findViewById<View>(R.id.btnHistoryRecordingVerify).performClick()
+        }
+        await("独立核验完成") {
+            var verified = false
+            test.runOnMainSync { verified = begin.isShown }
+            verified
+        }
+        check(arrived.size == realtimeCount && !RecordingHistory.active)
+        val saved = ctx.getSharedPreferences("recording_history_route", Context.MODE_PRIVATE)
+        check(BotTokenVault.isSealed(saved.getString("token", null).orEmpty()))
+        check(saved.getString("target", null) == historyTarget && ForwardingRoutes.botToken(ctx) == token)
+        test.runOnMainSync { begin.performClick() }
+        check(RecordingHistory.active) { RecordingHistory.status }
+        check(!RecordingHistory.start(ctx, historyToken, historyTarget))
+        await("历史录音单次运行完成") { !RecordingHistory.active }
+        check(arrived.drop(realtimeCount) == listOf(olderName, oldName, beforeStart.name)) {
+            "历史录音范围或顺序不符：${RecordingHistory.status}"
+        }
+        check(bodies.getValue(olderName).contentEquals(ByteArray(400) { 5 }))
+        check("历史补传" in captions.getValue(olderName).single())
+        test.runOnMainSync { screen.finish() }
+        test.waitForIdleSync()
+        check(RecordingHistory.start(ctx, historyToken, historyTarget))
+        RecordingHistory.stop()
+        await("取消历史录音") { !RecordingHistory.active }
+        check(RecordingHistory.start(ctx, historyToken, historyTarget))
+        await("已确认录音去重") { !RecordingHistory.active }
+        check(arrived.size == realtimeCount + 3)
+        check(!SyncService.snapshot.running && !RecordingAccess.anyEnabled(ctx))
+        output.putString("recording_history_manual", "PASS: 历史录音单独启动、独立令牌和目标，按时序仅发送启动前的有效录音")
     }
 }
 
@@ -286,6 +356,9 @@ private fun checkRecordingRules() {
     fun tree(path: String, authority: String = RecordingAccess.AUTHORITY) =
         Uri.parse("content://$authority/tree/" + Uri.encode("primary:$path"))
     check(RecordingAccess.judge(tree("MIUI/sound_recorder")) == RecordingAccess.Choice.Recommended)
+    for (path in listOf("", "Android", "Android/data", "Android/obb", "Music/../Android/data")) {
+        check(!RecordingHistory.allowed(tree(path)))
+    }
     check((RecordingAccess.judge(tree("MIUI/sound_recorder/call_rec")) as RecordingAccess.Choice.Partial).missing.contains("微信"))
     check((RecordingAccess.judge(tree("MIUI/sound_recorder/app_rec")) as RecordingAccess.Choice.Partial).missing.contains("通话"))
     check(RecordingAccess.judge(tree("Recordings")) == RecordingAccess.Choice.Unusual)
@@ -305,13 +378,14 @@ private fun checkRecordingRules() {
     check(acceptsRecording("a.mp3") && acceptsRecording("b.AAC") && !acceptsRecording(".a.mp3") && !acceptsRecording("c.txt"))
 }
 
-internal fun interceptRecordingReceipts(reply: (String, ByteArrayOutputStream) -> String) {
+internal fun interceptRecordingReceipts(expectedToken: (() -> String)? = null, reply: (String, ByteArrayOutputStream) -> String) {
     URL.setURLStreamHandlerFactory { protocol ->
         if (protocol != "https") null else object : URLStreamHandler() {
             override fun openConnection(url: URL): URLConnection = error("应显式指定直连")
 
             override fun openConnection(url: URL, proxy: Proxy): URLConnection {
                 check(url.host == "api.telegram.org" && proxy == Proxy.NO_PROXY)
+                expectedToken?.let { check(url.path.startsWith("/bot${it()}/")) { "使用了错误的录音令牌" } }
                 return object : HttpsURLConnection(url) {
                     private val request = ByteArrayOutputStream()
 

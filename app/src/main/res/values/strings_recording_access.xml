@@ -17,7 +17,7 @@
     <string name="recording_access_locked_note">Recordings made directly with the recorder app are kept in a protected location on newer systems, which normal apps can\'t read. The free Shizuku tool lets the app read them automatically (read only, no changes or deletions).</string>
     <string name="recording_access_cancelled">Access not granted yet. Tap \"Grant access\" to try again, and remember to tap \"Allow\" at the last step.</string>
     <string name="recording_access_picker_missing">This phone lacks the system folder page, so access to recordings can\'t be granted.</string>
-    <string name="recording_access_success">Access granted! Older call recordings and WeChat/QQ recordings will be backfilled starting from the oldest; new recordings are sent as soon as they finish, with priority.</string>
+    <string name="recording_access_success">Access granted. Live sync only sends new recordings. Set up older recordings separately in Settings.</string>
     <string name="recording_access_success_no_target">Access granted! Set and confirm a destination for this forwarding window so recordings can be sent.</string>
     <string name="recording_access_already">Already granted: %1$s</string>
     <string name="recording_access_partial_title">Only part was selected</string>
@@ -30,8 +30,7 @@
     <string name="recording_access_reauthorize">Grant again</string>
     <string name="recording_access_later">Later</string>
     <string name="recording_status_lost">Recordings: access lost, tap here to grant again</string>
-    <string name="recording_status_ready">Recording backup · Sent %1$d · Manage</string>
-    <string name="recording_status_backfill">Backing up older recordings · Sent %1$d · Remaining %2$d</string>
+    <string name="recording_status_ready">Only recordings added after live sync starts · Manage</string>
     <string name="recording_status_problem">Recordings: %1$s</string>
 
     <!-- 录音机锁定录音（Shizuku）与手动分享 -->
@@ -39,7 +38,7 @@
     <string name="locked_step_install">Step 1: Install Shizuku (free, open source). Tap the button below to download it, then come back here.</string>
     <string name="locked_step_start">Step 2: Start Shizuku.\n① Connect the phone to Wi-Fi;\n② Open Shizuku, tap \"Start via Wireless debugging\"; the first time, follow the prompts to \"Pair\";\n③ When you see \"Shizuku is running\", come back here.\nNote: repeat this step after every phone restart.</string>
     <string name="locked_step_permission">Step 3: Tap the button below and tap \"Allow\" in the pop-up.</string>
-    <string name="locked_step_enable">Ready. Tap the button below to turn it on, and recorder recordings will be sent automatically along with other recordings (older ones are backfilled too).</string>
+    <string name="locked_step_enable">Ready. Once enabled, live sync only sends new recorder files.</string>
     <string name="locked_step_ready">On. Recorder recordings are sent automatically. If Home says \"Shizuku isn\'t running\" after a phone restart, open Shizuku and start it again.</string>
     <string name="locked_step_too_old">Shizuku is too old. Update to the latest version and come back here.</string>
     <string name="locked_action_install">Download Shizuku</string>

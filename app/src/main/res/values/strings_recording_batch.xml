@@ -1,0 +1,9 @@
+<resources>
+    <string name="recording_batch_scan">Checking that recordings are complete. Keep this page open…</string>
+    <string name="recording_batch_progress">Checking recording %1$d of %2$d</string>
+    <string name="recording_batch_network">Waiting for the network. You can cancel at any time.</string>
+    <string name="recording_batch_done">Sent %1$d, previously delivered %2$d, skipped or unconfirmed %3$d.</string>
+    <string name="recording_batch_stopped">Stopped. Verify again to resume without resending confirmed recordings.</string>
+    <string name="recording_batch_unreadable">Check the folder and read access, then try again.</string>
+    <string name="recording_batch_storage">Could not save progress. Check free space and retry.</string>
+</resources>

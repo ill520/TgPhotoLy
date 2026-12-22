@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:id="@+id/historyRecordingContent"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="@dimen/ui_space_16">
+
+        <Button
+            android:id="@+id/btnHistoryRecordingBack"
+            style="@style/Widget.TgPhotoLy.BackButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content" />
+
+        <TextView
+            style="@style/Widget.TgPhotoLy.PageTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginVertical="@dimen/ui_space_12"
+            android:text="@string/recording_history_title" />
+
+        <Button
+            android:id="@+id/btnHistoryRecordingUnlock"
+            style="@style/Widget.TgPhotoLy.Secondary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/pin_unlock_routes" />
+
+        <com.local.tgphotosync.FrostedGlassLayout
+            android:id="@+id/historyRecordingEditor"
+            style="@style/Widget.TgPhotoLy.BackgroundHealth.Card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:visibility="gone"
+            app:glassVariant="card">
+
+            <TextView
+                style="@style/Widget.TgPhotoLy.FieldHelp"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/recording_history_intro" />
+
+            <TextView
+                android:id="@+id/historyRecordingFolder"
+                style="@style/Widget.TgPhotoLy.BackgroundHealth.Detail"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+
+            <Button
+                android:id="@+id/btnHistoryRecordingFolder"
+                style="@style/Widget.TgPhotoLy.Secondary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/recording_access_go" />
+
+            <TextView
+                style="@style/Widget.TgPhotoLy.FieldLabel"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/ui_space_12"
+                android:labelFor="@id/etHistoryRecordingToken"
+                android:text="@string/bot_token_label" />
+
+            <EditText
+                android:id="@+id/etHistoryRecordingToken"
+                style="@style/Widget.TgPhotoLy.FieldInput"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:importantForAutofill="no"
+                android:saveEnabled="false"
+                android:imeOptions="actionNext|flagNoPersonalizedLearning"
+                android:inputType="textPassword"
+                android:singleLine="true" />
+
+            <TextView
+                style="@style/Widget.TgPhotoLy.FieldLabel"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/ui_space_12"
+                android:labelFor="@id/etHistoryRecordingTarget"
+                android:text="@string/live_route_target_label" />
+
+            <EditText
+                android:id="@+id/etHistoryRecordingTarget"
+                style="@style/Widget.TgPhotoLy.FieldInput"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:importantForAutofill="no"
+                android:saveEnabled="false"
+                android:imeOptions="actionDone|flagNoPersonalizedLearning"
+                android:inputType="textNoSuggestions"
+                android:singleLine="true" />
+
+            <Button
+                android:id="@+id/btnHistoryRecordingClear"
+                style="@style/Widget.TgPhotoLy.TextButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/recording_history_clear" />
+
+            <Button
+                android:id="@+id/btnHistoryRecordingVerify"
+                style="@style/Widget.TgPhotoLy.Secondary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/ui_space_12"
+                android:text="@string/recording_history_verify" />
+
+            <TextView
+                android:id="@+id/historyRecordingStatus"
+                style="@style/Widget.TgPhotoLy.BackgroundHealth.Detail"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:accessibilityLiveRegion="polite"
+                android:visibility="gone" />
+
+            <Button
+                android:id="@+id/btnHistoryRecordingStart"
+                style="@style/Widget.TgPhotoLy.Primary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/ui_space_12"
+                android:text="@string/recording_history_start"
+                android:visibility="gone" />
+
+            <Button
+                android:id="@+id/btnHistoryRecordingCancel"
+                style="@style/Widget.TgPhotoLy.Secondary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/cancel_action"
+                android:visibility="gone" />
+        </com.local.tgphotosync.FrostedGlassLayout>
+    </LinearLayout>
+</ScrollView>
