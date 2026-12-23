@@ -76,9 +76,9 @@ internal object RecordingHistory {
         }
         // 两次只读快照排除正在写入或被替换的文件。只处理第一次清单，期间新增文件不入队。
         val first = snapshot()
-        val candidates = first.filter { it.size > 0 && !SplitArchive.tooLarge(it.size) && it.modified in 1L until batch.until }
+        val candidates = first.filter { it.size > 0 && it.modified in 1L until batch.until }
             .sortedWith(compareBy({ it.recordedAt }, { it.documentId }))
-        var skipped = first.count { it.modified <= 0 || it.size <= 0 || SplitArchive.tooLarge(it.size) }
+        var skipped = first.count { it.modified <= 0 || it.size <= 0 }
         var sent = 0
         var previous = 0
         if (candidates.isNotEmpty()) {

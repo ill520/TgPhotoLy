@@ -51,7 +51,7 @@ internal fun checkCloudRestore(test: Instrumentation, output: Bundle) {
     RecoveryTestContext(ctx).let { isolated ->
         try { checkCloudLedger(isolated) } finally { isolated.cleanUp() }
     }
-    output.putString("cloud_ledger", "PASS: 23→24 只新增两张表且旧记录保留，凭证逐卷累积，内容变化时重新记录")
+    output.putString("cloud_ledger", "PASS: 23→25 只新增两张表且旧记录保留，凭证逐卷累积，内容变化时重新记录")
 
     check(ForwardingRoutes.saveBotToken(ctx, CLOUD_TOKEN, history = false))
     val server = FakeFileServer().apply { install() }
@@ -81,7 +81,7 @@ private fun checkCloudLedger(isolated: RecoveryTestContext) {
         }
     }
     SyncDbHelper(isolated).use { db ->
-        check(db.writableDatabase.version == 24)
+        check(db.writableDatabase.version == 25)
         check(db.getSyncLog(LogMediaScope.HISTORY).single().fileName == "old.jpg")
         check(db.restorableCloudCount() == 0)
         val id = db.saveCloudParts(target(5), 1, listOf(StoredFile("f1", 11, 40, StoredFile.DOCUMENT)))
@@ -103,7 +103,7 @@ private fun checkCloudLedger(isolated: RecoveryTestContext) {
 
 private fun checkVolumes(ctx: Context, server: FakeFileServer, work: File, output: Bundle) {
     SplitArchive.setRestorable(ctx, false)
-    check(!SplitArchive.needed(MAX_MEDIA_BYTES) && SplitArchive.volumeBytes == SplitArchive.VOLUME_BYTES)
+    check(!SplitArchive.needed(MAX_MEDIA_BYTES) && SplitArchive.volumeBytes == SplitArchive.RESTORABLE_VOLUME_BYTES)
     SplitArchive.setRestorable(ctx, true)
     check(!SplitArchive.needed(20_000_000) && SplitArchive.needed(20_000_001))
     val original = File(work, "original.bin")

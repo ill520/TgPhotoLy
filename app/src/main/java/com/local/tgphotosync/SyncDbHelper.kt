@@ -30,7 +30,9 @@ internal enum class LogMediaScope(val storedValue: String) {
     }
 }
 
-internal class SyncDbHelper(context: Context) : SQLiteOpenHelper(context, "tg_sync.db", null, 24) {
+private const val EMPTY_SHA256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+
+internal class SyncDbHelper(context: Context) : SQLiteOpenHelper(context, "tg_sync.db", null, 25) {
 
     // 日志、统计和同步各自持有 helper。序列化打开过程，避免并发实例重复迁移。
     override fun getReadableDatabase(): SQLiteDatabase = synchronized(openLock) { super.getReadableDatabase() }
@@ -174,6 +176,17 @@ internal class SyncDbHelper(context: Context) : SQLiteOpenHelper(context, "tg_sy
         if (oldVersion < 23) createRecordingLedger(db)
         // 24：保存取回凭证，只新增两张表。升级前已发送的内容没有凭证，可用「查找以前发过的内容」补录。
         if (oldVersion < 24) createCloudLedger(db)
+        // 25：取消 3.5 GiB 上限，表结构不变。以前因太大跳过的文件重新排队，已送达或待核对的不动。
+        if (oldVersion in 16..24) db.execSQL("""UPDATE media_records SET status='retry'
+            WHERE status='skip' AND detail LIKE '[MEDIA-SIZE] %'
+              AND NOT EXISTS (SELECT 1 FROM sync_log l WHERE l.media_id=media_records.media_id AND l.status='ok')
+              AND NOT EXISTS (SELECT 1 FROM pending_delivery p WHERE p.media_id=media_records.media_id)
+              AND NOT EXISTS (SELECT 1 FROM pending_archive_members a WHERE a.media_id=media_records.media_id)""")
+        if (oldVersion in 23..24) db.execSQL("""UPDATE recording_deliveries SET state='unconfirmed', attempts=0
+            WHERE state='skipped' AND detail LIKE '%3.5 GiB%'""")
+        // 旧版把分卷文件的校验值误存成空内容的校验值，重试时会被当成原件已变化。清空后按实际内容重新登记。
+        if (oldVersion in 20..24) db.execSQL("""UPDATE live_send_queue SET retired_revision=NULL, content_digest=NULL
+            WHERE retired_revision='$EMPTY_SHA256'""")
     }
 
     private fun addGalleryAlertTarget(db: SQLiteDatabase) {

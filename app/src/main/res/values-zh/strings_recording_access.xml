@@ -61,7 +61,6 @@
     <string name="recording_share_legacy">核对旧版待发录音</string>
     <string name="recording_share_invalid">没有找到可读取的录音。请从录音机分享音频文件，并允许读取。</string>
     <string name="recording_share_limit">一次最多分享 50 条录音，请分批选择。</string>
-    <string name="recording_share_too_large">录音超过 3.5 GiB，请选小一些的文件。</string>
     <string name="recording_share_review">请核对下方 %1$d 条录音及其 Telegram 接收方。确认后加入待发队列，若实时同步已暂停，将在恢复后发送。</string>
     <string name="recording_share_destination">接收方　%1$s</string>
     <string name="recording_share_confirm">确认加入队列</string>

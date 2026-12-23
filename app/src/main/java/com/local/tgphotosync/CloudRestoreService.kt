@@ -146,7 +146,14 @@ class CloudRestoreService : Service() {
         val files = if (action == ACTION_ONE) listOfNotNull(db.cloudFile(id)) else db.restorableCloudFiles()
         if (files.isEmpty()) return getString(R.string.cloud_job_nothing)
         update(force = true) { it.copy(total = files.size) }
+        var renewAt = 0L
         val engine = CloudRestorer(applicationContext, ::checkActive, { done, total ->
+            // 大文件下载时间可能超过一次防休眠的时长，下载期间每隔几分钟续一次。
+            val now = SystemClock.elapsedRealtime()
+            if (now >= renewAt) {
+                keepAwake()
+                renewAt = now + WAKE_MS / 6
+            }
             val percent = if (total > 0) (done * 100 / total).toInt().coerceIn(0, 100) else null
             update { it.copy(percent = percent) }
         })

@@ -86,7 +86,7 @@ internal fun readGalleryRevision(context: Context, item: MediaItem, signal: Canc
             val read = input.read(buffer)
             if (read < 0) break
             total += read
-            require(read > 0 && total <= MAX_MEDIA_BYTES) { "文件无法完整读取或超过发送上限。" }
+            require(read > 0) { "文件无法完整读取。" }
             digest.update(buffer, 0, read)
         }
         require(total > 0) { "原文件为空，请等待相册保存完成。" }

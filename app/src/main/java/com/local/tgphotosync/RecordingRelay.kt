@@ -335,7 +335,7 @@ internal class RecordingRelay(
         if (!pending(db, file, key)) return
         checkSource(file)
         val recorder = file.uri.scheme == LockedRecordings.SCHEME
-        if (recorder && !SplitArchive.tooLarge(file.size) && db.hasSharedCandidate(file, key)) {
+        if (recorder && db.hasSharedCandidate(file, key)) {
             val sharedId = try {
                 open(file).use { SharedRecordings.matchingId(it, ::checkActive) }
             } catch (error: MediaFailure) {
@@ -352,10 +352,6 @@ internal class RecordingRelay(
         }
         checkActive()
         val attempt = db.beginRecordingDelivery(file, key)
-        if (SplitArchive.tooLarge(file.size)) {
-            finish(db, file, key, "skipped", "文件超过分卷自动发送的 3.5 GiB 上限。", refundAttempt = true)
-            return
-        }
         val time = Instant.ofEpochMilli(file.recordedAt).atZone(ZoneId.systemDefault()).toLocalDateTime()
         val source = if (batch != null) "${file.kind.label}（历史补传）" else file.kind.label
         val caption = formatMediaCaption(time, source = source, resend = attempt > 1)
@@ -461,7 +457,6 @@ internal class RecordingRelay(
                 crc.update(buffer, 0, count)
                 digest?.update(buffer, 0, count)
                 length += count
-                if (SplitArchive.tooLarge(length)) throw MediaFailure("文件超过分卷自动发送的 3.5 GiB 上限。", "skip", code = "MEDIA-SIZE")
             }
         }
         if (length != file.size) throw MediaFailure("录音仍在写入，稍后自动重试", code = "MEDIA-CHANGED")

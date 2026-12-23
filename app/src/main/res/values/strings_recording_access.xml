@@ -64,7 +64,6 @@
     <string name="recording_share_legacy">Review recordings received before this update</string>
     <string name="recording_share_invalid">No readable recording was found. Share an audio file from your recorder and allow read access.</string>
     <string name="recording_share_limit">Share up to 50 recordings at a time. Please split the selection.</string>
-    <string name="recording_share_too_large">A recording exceeds 3.5 GiB. Choose a smaller file.</string>
     <string name="recording_share_review">Review the selected recordings (%1$d) and Telegram destinations before confirming. If live sync is paused, sending starts when it resumes.</string>
     <string name="recording_share_destination">Send to %1$s</string>
     <string name="recording_share_confirm">Confirm and queue</string>

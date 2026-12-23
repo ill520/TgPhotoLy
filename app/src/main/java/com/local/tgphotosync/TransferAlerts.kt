@@ -268,7 +268,7 @@ private fun TransferAlert.footerDetail(): String {
         issue.code == "MEDIA-READ" -> "目前无法读取原文件，请在相册核对能否打开。"
         issue.code == "MEDIA-EMPTY" -> "读取到空文件，请等原件保存完成。"
         issue.code == "MEDIA-STAGE" -> "无法暂存原件，请检查设备可用空间。"
-        issue.code == "MEDIA-SIZE" -> "超过 3.5 GiB，分卷也无法自动发送，可在日志里选择手动发送。"
+        issue.code == "MEDIA-SIZE" -> "文件超限，旧版本没有发送。新版不限大小，历史相册下次同步时会分卷发送。"
         issue.code == "NET-BODY" -> "上传中断，此目标未收到完整文件。"
         issue.code == "TG-401" -> "Telegram 拒绝了机器人令牌，请检查凭据。"
         issue.code == "TG-403" -> "机器人不能向此目标发帖，请检查会话权限。"

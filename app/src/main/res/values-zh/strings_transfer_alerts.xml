@@ -15,6 +15,6 @@
     <string name="home_transfer_history_gallery">历史相册</string>
     <string name="home_transfer_live_gallery">实时相册</string>
     <string name="home_transfer_legacy_gallery">旧版相册</string>
-    <string name="transfer_oversized_reason">[MEDIA-SIZE] 文件超过 3.5 GiB，分卷也无法自动发送，已跳过。可用官方 Telegram 手动发送。</string>
+    <string name="transfer_oversized_reason">[MEDIA-SIZE] 文件超限，旧版本没有发送。新版不限大小，历史相册下次同步时会分卷发送，也可以用官方 Telegram 手动发送。</string>
     <string name="transfer_oversized_manual">手动发送</string>
 </resources>

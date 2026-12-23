@@ -100,7 +100,6 @@ internal object SharedRecordings {
         val now = System.currentTimeMillis()
         val items = sources.map { (uri, legacy) ->
             val (name, size) = metadata(context, uri, legacy) ?: return reject(R.string.recording_share_invalid)
-            if (SplitArchive.tooLarge(size)) return reject(R.string.recording_share_too_large)
             val time = recordingNameTime(name) ?: legacy?.lastModified() ?: now
             val destination = target(context, time) ?: return reject(R.string.recording_share_no_target)
             Item(uri, name, size, time, destination, legacy)
@@ -150,8 +149,6 @@ internal object SharedRecordings {
                 item.legacy?.delete()
             } catch (_: Changed) {
                 error = R.string.recording_share_changed
-            } catch (_: TooLarge) {
-                error = R.string.recording_share_too_large
             } catch (_: IOException) {
                 error = R.string.recording_share_read_error
             } catch (_: RuntimeException) {
@@ -164,12 +161,10 @@ internal object SharedRecordings {
     }
 
     private class Changed : IOException()
-    private class TooLarge : IOException()
 
     private fun checkedSize(context: Context, item: Item): Long {
         val (name, size) = metadata(context, item.uri, item.legacy) ?: throw Changed()
         if (name != item.name || (item.size >= 0 && item.size != size)) throw Changed()
-        if (SplitArchive.tooLarge(size)) throw TooLarge()
         return size
     }
 
@@ -229,7 +224,6 @@ internal object SharedRecordings {
             if (n < 0) return total
             if (n == 0) throw IOException()
             total += n
-            if (SplitArchive.tooLarge(total)) throw TooLarge()
             hash.update(buffer, 0, n)
             consume(buffer, n)
         }

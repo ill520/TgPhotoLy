@@ -5,7 +5,7 @@ import android.database.sqlite.SQLiteDatabase
 
 /**
  * 录音发送记录。每条录音（按文件夹内编号、大小和修改时间区分版本）对每个接收方一行。
- * state：sending 已开始发送；sent 已确认送达；unconfirmed 回执丢失；skipped 不能自动发送（如超过 3.5 GiB）。
+ * state：sending 已开始发送；sent 已确认送达；unconfirmed 回执丢失；skipped 不能自动发送。
  * 只新增此表，不改动相册的任何表。
  */
 internal fun createRecordingLedger(db: SQLiteDatabase) {

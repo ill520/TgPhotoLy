@@ -12,14 +12,11 @@ internal fun verifyGalleryRetryOriginal(
     val digest = galleryRevisionDigest(item, access)
     read(item, access) { input ->
         val buffer = ByteArray(64 * 1024)
-        var bytes = 0L
         while (true) {
             checkActive()
             val count = input.read(buffer)
             if (count < 0) break
             if (count == 0) throw MediaFailure("补发前暂时无法读完相册原件，请等待文件保存完成。", code = "MEDIA-READ")
-            bytes += count
-            if (bytes > MAX_MEDIA_BYTES) throw changedRetryOriginal()
             digest.update(buffer, 0, count)
         }
     }

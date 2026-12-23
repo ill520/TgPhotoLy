@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="restorable_volumes">Split large files so they can be retrieved</string>
-    <string name="restorable_volumes_help">On: files over 20 MB are sent in 19 MB parts with their content unchanged, so you can retrieve the original from the log in one tap. Off: files up to 49.5 MB are sent whole and open directly in Telegram, but anything over 20 MB needs the enhanced channel to be retrieved.</string>
+    <string name="restorable_volumes_help">Off (default): files up to 49.5 MB are sent whole and open directly in Telegram, but those over 20 MB need the enhanced channel to be retrieved. On: files over 20 MB are sent in 19 MB parts with their content unchanged, so you can retrieve them from the log. Files over 49.5 MB are always split.</string>
     <string name="cloud_restore_one">Save to phone</string>
     <string name="cloud_restore_again">Save again</string>
     <string name="cloud_restore_setup">Set up enhanced channel</string>

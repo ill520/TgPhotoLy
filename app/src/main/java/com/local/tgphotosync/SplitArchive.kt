@@ -14,16 +14,20 @@ import java.util.zip.CRC32
  * 照片、视频和录音不改画质，原件以「存储」方式装进一个标准 ZIP，
  * 再切成 .zip.001、.zip.002……依次发送，每卷配文标注「分卷 几/几」。
  *
- * 机器人能上传 50 MB，却只能下载 20 MB。为了以后能取回，默认超过 20 MB 就按 19 MiB 切卷，
+ * 默认 49.5 MiB 以内整个发送原件（用户 2026-12-23 确认），超过才切卷。
+ * 机器人能上传 50 MB，却只能下载 20 MB，所以一律按 19 MiB 切卷，
  * 每卷都能用同一个机器人令牌下载并还原原件（做法参考 Avithegod2010/photogrambot，MIT）。
- * 用户可关闭「便于取回」，恢复为超过 49.5 MiB 才按 48 MiB 切卷。
+ * 用户可打开「便于取回」，改为超过 20 MB 就切卷。
  * 接收方下载全部分卷后，用 7-Zip、ZArchiver 等打开 .001 即可解压出与原件逐字节相同的文件。
  *
- * 采用单文件 ZIP（无 Zip64），所以原件上限为 3.5 GiB，留出离 4 GiB 格式上限足够的余量。
+ * 原件大小不设上限（用户 2026-12-23 确认）。3.5 GiB 以内用普通 ZIP，与旧版逐字节相同，旧断点可以继续；
+ * 更大的用 Zip64，7-Zip 等常见解压软件都能打开。
  */
 internal object SplitArchive {
+    /** 旧版的卷大小，只用于接着发送旧版留下的断点。 */
     const val VOLUME_BYTES = 48L * 1024 * 1024
-    const val MAX_ORIGINAL_BYTES = 3584L * 1024 * 1024
+    /** 普通 ZIP 最多记录 4 GiB，留出余量，超过这里改用 Zip64。 */
+    const val ZIP32_BYTES = 3584L * 1024 * 1024
     /** 机器人下载上限为 20 MB。单文件门槛按十进制取整，分卷再留余量。 */
     const val RESTORABLE_SINGLE_BYTES = 20_000_000L
     /** 旧版发送的文件先按二进制 20 MB 尝试直接下载，被拒绝时再改用增强通道。 */
@@ -32,13 +36,13 @@ internal object SplitArchive {
     private const val KEY_RESTORABLE = "restorable_volumes"
 
     /** 由 [load] 按设置写入；离线测试可用小样片模拟超限文件。 */
-    @Volatile internal var threshold = RESTORABLE_SINGLE_BYTES
+    @Volatile internal var threshold = MAX_MEDIA_BYTES
     @Volatile internal var volumeBytes = RESTORABLE_VOLUME_BYTES
 
     private fun prefs(context: Context) =
         context.getSharedPreferences(SyncConfig.PREFS_NAME, Context.MODE_PRIVATE)
 
-    fun restorable(context: Context) = prefs(context).getBoolean(KEY_RESTORABLE, true)
+    fun restorable(context: Context) = prefs(context).getBoolean(KEY_RESTORABLE, false)
 
     fun setRestorable(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean(KEY_RESTORABLE, enabled).apply()
@@ -50,13 +54,11 @@ internal object SplitArchive {
 
     private fun apply(restorable: Boolean) {
         threshold = if (restorable) RESTORABLE_SINGLE_BYTES else MAX_MEDIA_BYTES
-        volumeBytes = if (restorable) RESTORABLE_VOLUME_BYTES else VOLUME_BYTES
+        volumeBytes = RESTORABLE_VOLUME_BYTES
     }
 
     /** 超过当前单文件门槛时改用分卷。 */
     fun needed(size: Long) = size > threshold
-
-    fun tooLarge(size: Long) = size > MAX_ORIGINAL_BYTES
 
     /** 同一原件、同一接收方的进度键。原件内容（大小与 CRC）变化时自然换成新键，从第 1 卷重新发送。 */
     fun progressKey(source: String, size: Long, crc: Long, target: String, volume: Long = VOLUME_BYTES): String {
@@ -80,7 +82,8 @@ internal object SplitArchive {
 internal class SplitArchiveLayout(
     originalName: String, val size: Long, val crc: Long, time: LocalDateTime,
     /** 每卷字节数，创建时确定，同一原件的所有卷保持一致。 */
-    val volume: Long = SplitArchive.volumeBytes
+    val volume: Long = SplitArchive.volumeBytes,
+    zip64: Boolean = size > SplitArchive.ZIP32_BYTES
 ) {
     val entryName: String = originalName.replace('/', '_').replace('\\', '_').ifBlank { "media" }
     private val nameBytes = entryName.toByteArray(Charsets.UTF_8)
@@ -92,26 +95,35 @@ internal class SplitArchiveLayout(
     val count: Int
 
     init {
-        require(size in 0..SplitArchive.MAX_ORIGINAL_BYTES)
+        require(size >= 0 && (zip64 || size <= SplitArchive.ZIP32_BYTES))
         val stamp = if (time.year < 1980) LocalDateTime.of(1980, 1, 1, 0, 0) else time
         dosTime = (stamp.hour shl 11) or (stamp.minute shl 5) or (stamp.second / 2)
         dosDate = ((stamp.year - 1980) shl 9) or (stamp.monthValue shl 5) or stamp.dayOfMonth
+        // 普通 ZIP 的大小字段只有 32 位。Zip64 把这些字段填满，真实大小写进扩展字段。
+        val version = if (zip64) 45 else 20
+        val shortSize = if (zip64) -1 else size.toInt()
+        val extra = if (zip64) Bytes().apply { short(0x0001); short(16); long(size); long(size) }.toByteArray() else ByteArray(0)
         header = Bytes().apply {
-            int(0x04034b50); short(20); short(UTF8_NAMES); short(0); short(dosTime); short(dosDate)
-            int(crc.toInt()); int(size.toInt()); int(size.toInt()); short(nameBytes.size); short(0); raw(nameBytes)
+            int(0x04034b50); short(version); short(UTF8_NAMES); short(0); short(dosTime); short(dosDate)
+            int(crc.toInt()); int(shortSize); int(shortSize); short(nameBytes.size); short(extra.size); raw(nameBytes); raw(extra)
         }.toByteArray()
         val directory = Bytes().apply {
-            int(0x02014b50); short(20); short(20); short(UTF8_NAMES); short(0); short(dosTime); short(dosDate)
-            int(crc.toInt()); int(size.toInt()); int(size.toInt()); short(nameBytes.size); short(0); short(0)
-            short(0); short(0); int(0); int(0); raw(nameBytes)
+            int(0x02014b50); short(version); short(version); short(UTF8_NAMES); short(0); short(dosTime); short(dosDate)
+            int(crc.toInt()); int(shortSize); int(shortSize); short(nameBytes.size); short(extra.size); short(0)
+            short(0); short(0); int(0); int(0); raw(nameBytes); raw(extra)
         }.toByteArray()
         val directoryOffset = header.size + size
         footer = directory + Bytes().apply {
+            if (zip64) {
+                int(0x06064b50); long(44); short(45); short(45); int(0); int(0); long(1); long(1)
+                long(directory.size.toLong()); long(directoryOffset)
+                int(0x07064b50); int(0); long(directoryOffset + directory.size); int(1)
+            }
             int(0x06054b50); short(0); short(0); short(1); short(1)
-            int(directory.size); int(directoryOffset.toInt()); short(0)
+            int(directory.size); int(if (zip64) -1 else directoryOffset.toInt()); short(0)
         }.toByteArray()
         total = header.size + size + footer.size
-        count = ((total + volume - 1) / volume).toInt()
+        count = Math.toIntExact((total + volume - 1) / volume)
     }
 
     fun volumeName(index: Int): String = String.format(Locale.ROOT, "%s.zip.%03d", entryName, index)
@@ -125,6 +137,7 @@ internal class SplitArchiveLayout(
     private class Bytes : java.io.ByteArrayOutputStream() {
         fun short(value: Int) { write(value and 0xff); write((value ushr 8) and 0xff) }
         fun int(value: Int) { short(value and 0xffff); short((value ushr 16) and 0xffff) }
+        fun long(value: Long) { int(value.toInt()); int((value ushr 32).toInt()) }
         fun raw(value: ByteArray) = write(value, 0, value.size)
     }
 

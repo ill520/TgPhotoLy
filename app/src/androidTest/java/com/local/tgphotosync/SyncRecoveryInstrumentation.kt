@@ -82,7 +82,7 @@ class SyncRecoveryInstrumentation : Instrumentation() {
                 check(android.os.Build.HARDWARE == "ranchu")
                 SyncDbHelper(targetContext).use { store ->
                     val db = store.writableDatabase
-                    check(db.version == 24)
+                    check(db.version == 25)
                     for (table in listOf("cloud_files", "cloud_parts")) check(db.rawQuery(
                         "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", arrayOf(table)).use { it.moveToFirst() }) {
                         "升级后缺少取回凭证表" }
@@ -95,6 +95,10 @@ class SyncRecoveryInstrumentation : Instrumentation() {
                         .use { it.moveToFirst() && it.getString(0) == "ok" })
                     check(db.rawQuery("SELECT numeric_target FROM pending_delivery WHERE media_id='upgrade-audit-pending'", null)
                         .use { it.moveToFirst() && it.getInt(0) == 1 })
+                    check(db.rawQuery("SELECT status FROM media_records WHERE media_id='upgrade-audit-large'", null)
+                        .use { !it.moveToFirst() || it.getString(0) == "retry" }) { "旧版因太大跳过的文件没有重新排队" }
+                    check(db.rawQuery("SELECT retired_revision,content_digest FROM live_send_queue WHERE media_id='upgrade-audit-large'", null)
+                        .use { !it.moveToFirst() || it.isNull(0) && it.isNull(1) }) { "旧版误存的空校验值没有清除" }
                 }
                 output.putString("installed_upgrade", "PASS")
                 finish(Activity.RESULT_OK, output)

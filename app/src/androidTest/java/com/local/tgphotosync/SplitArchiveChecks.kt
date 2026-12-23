@@ -15,6 +15,7 @@ import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.Closeable
+import java.io.InputStream
 import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -43,7 +44,7 @@ internal fun checkSplitArchive(test: Instrumentation, output: Bundle) {
     check(ctx.getSystemService(ConnectivityManager::class.java).activeNetwork == null)
 
     checkSplitFormat(ctx)
-    // 覆盖 3.5 GiB 上限内所有卷数和旧版可能留下的任意断点。
+    // 覆盖 3.5 GiB 以内所有卷数和旧版可能留下的任意断点。更大的卷数另行抽查。
     for (total in 2..189) {
         for (confirmed in 0 until total) {
             var first = confirmed + 1
@@ -61,7 +62,8 @@ internal fun checkSplitArchive(test: Instrumentation, output: Bundle) {
     check(recordingGroup(1, 11) == 1..9 && recordingGroup(10, 11) == 10..11)
     check(recordingGroupLabel(11..13, 13).contains("2/2"))
     output.putString("recording_group_layout", "PASS: 2–189 卷及旧版断点，续发无缺卷、无重叠、组数最少")
-    output.putString("split_archive_format", "PASS: stored ZIP volumes reassemble byte-identically with UTF-8 name, CRC guard rejects changed originals, 3.5 GiB cap, captions")
+    output.putString("split_archive_format", "PASS: stored ZIP volumes reassemble byte-identically with UTF-8 name, CRC guard rejects changed originals, captions")
+    checkHugeArchive(output)
 
     val token = "123456789:OnlyForOfflineFixtureABCDEFGHIJKLMNOP"
     val target = "-1000123456791"
@@ -71,9 +73,10 @@ internal fun checkSplitArchive(test: Instrumentation, output: Bundle) {
     val prefix = "tg-split-archive-${UUID.randomUUID()}-"
     val bigName = prefix + "large.jpg"
     val smallName = prefix + "after.jpg"
+    val hiddenName = prefix + "hidden.jpg"
     val big = noiseJpeg(420, seed = 7)
     val small = noiseJpeg(16, seed = 9)
-    // 测试中把数百 KB 的照片当作超限文件、每卷 96 KB；正式运行为 20 MB 门槛和 19 MiB 每卷。
+    // 测试中把数百 KB 的照片当作超限文件、每卷 96 KB；正式运行默认为 49.5 MiB 门槛和 19 MiB 每卷。
     SplitArchive.threshold = 200L * 1024
     SplitArchive.volumeBytes = 96L * 1024
     check(big.size > SplitArchive.threshold && small.size < SplitArchive.threshold) { "样片大小不符：${big.size} / ${small.size}" }
@@ -85,6 +88,10 @@ internal fun checkSplitArchive(test: Instrumentation, output: Bundle) {
     val captions = ConcurrentHashMap<String, String>()
     val received = ConcurrentHashMap<String, ByteArray>()
     val rateLimited = AtomicBoolean(false)
+    val lastRateLimited = AtomicBoolean(false)
+    val awakeAtLast = AtomicBoolean(false)
+    fun shell(command: String): String = android.os.ParcelFileDescriptor.AutoCloseInputStream(
+        test.uiAutomation.executeShellCommand(command)).use { it.readBytes().toString(Charsets.UTF_8) }
     interceptSplitReceipts { method, body ->
         if (method == "sendMessage") {
             return@interceptSplitReceipts HttpURLConnection.HTTP_OK to
@@ -97,11 +104,27 @@ internal fun checkSplitArchive(test: Instrumentation, output: Bundle) {
         val name = String(wire.substringAfter("filename=\"").substringBefore('"').toByteArray(Charsets.ISO_8859_1), Charsets.UTF_8)
         val caption = String(wire.substringAfter("name=\"caption\"\r\n\r\n").substringBefore("\r\n--$boundary")
             .toByteArray(Charsets.ISO_8859_1), Charsets.UTF_8)
+        if (name.startsWith("$hiddenName.zip.")) {
+            // 约 50 MB 的样片只核对卷名和卷数，不保存内容。
+            arrived.add(name)
+            if (name.endsWith(".005")) awakeAtLast.set(shell("dumpsys power").contains("TgPhotoLy:live-upload"))
+            val length = wire.length - wire.indexOf("\r\n\r\n", wire.indexOf("filename=\"")) - 4 - "\r\n--$boundary--\r\n".length
+            return@interceptSplitReceipts HttpURLConnection.HTTP_OK to
+                JSONObject(TelegramReceiptFixtures.document(8501 + arrived.size, target.toLong())).apply {
+                    getJSONObject("result").getJSONObject("document")
+                        .put("file_name", name).put("file_id", "id-$name").put("mime_type", "application/octet-stream").put("file_size", length)
+                }.toString()
+        }
         val document = wire.substringAfter("filename=\"").substringAfter("\r\n\r\n")
             .removeSuffix("\r\n--$boundary--\r\n").toByteArray(Charsets.ISO_8859_1)
         attempts.add(name)
         // 第 2 卷第一次上传时模拟 Telegram 限流 1 秒，核对恢复后不重发第 1 卷。
         if (name == "$bigName.zip.002" && rateLimited.compareAndSet(false, true)) {
+            return@interceptSplitReceipts 429 to
+                """{"ok":false,"error_code":429,"description":"Too Many Requests: retry after 1","parameters":{"retry_after":1}}"""
+        }
+        // 最后一卷第一次也限流：重试要用原件的校验值，不能误判为原件已变化。
+        if (name == String.format(java.util.Locale.ROOT, "%s.zip.%03d", bigName, volumeCount) && lastRateLimited.compareAndSet(false, true)) {
             return@interceptSplitReceipts 429 to
                 """{"ok":false,"error_code":429,"description":"Too Many Requests: retry after 1","parameters":{"retry_after":1}}"""
         }
@@ -130,6 +153,7 @@ internal fun checkSplitArchive(test: Instrumentation, output: Bundle) {
     check(RealtimePhotoSources.save(ctx, setOf(PhotoOrigin.CAMERA)))
     Closeable {
         SplitArchive.load(ctx)
+        SyncService.wakeWindowMs = 15 * 60_000L
         ctx.stopService(intent)
         await("结束测试服务") { !SyncService.snapshot.running }
         try {
@@ -200,21 +224,114 @@ internal fun checkSplitArchive(test: Instrumentation, output: Bundle) {
 
         check(attempts.count { it == names[0] } == 1) { "限流恢复后重发了第 1 卷：$attempts" }
         check(attempts.count { it == names[1] } == 2) { "第 2 卷应在限流后重发一次：$attempts" }
-        output.putString("split_archive_resume", "PASS: after a Telegram 429 on volume 2 the upload resumed from volume 2 without resending volume 1")
+        check(attempts.count { it == names.last() } == 2) { "最后一卷应在限流后重发一次：$attempts" }
+        SyncDbHelper(ctx).use { store ->
+            val actual = java.security.MessageDigest.getInstance("SHA-256").apply { update(big) }.hexDigest()
+            check(store.readableDatabase.rawQuery("SELECT COUNT(*) FROM live_send_queue WHERE content_digest=?", arrayOf(actual))
+                .use { it.moveToFirst() && it.getInt(0) == 1 }) { "分卷文件登记的校验值不是原件内容的校验值" }
+        }
+        output.putString("split_archive_resume", "PASS: after a Telegram 429 on volume 2 the upload resumed from volume 2 without resending volume 1, and the last volume retried with the original digest")
+
+        // 登记大小没有触发分卷，实际读取时才发现超过单次上限：应自动改为分卷，而不是跳过。
+        SplitArchive.threshold = Long.MAX_VALUE
+        SplitArchive.volumeBytes = 10L * 1024 * 1024
+        // 每次防休眠缩到 8 秒，五卷要发 12 秒以上：发到最后一卷时仍持有，说明每卷都续了期。
+        SyncService.wakeWindowMs = 8_000L
+        val hidden = small + ByteArray((MAX_MEDIA_BYTES + 1_000).toInt())
+        val before = arrived.size
+        Thread.sleep(1_100)
+        publish(hiddenName, hidden)
+        await("登记大小偏小的文件改为分卷", 120_000) { SyncService.snapshot.uploaded == 3 }
+        check(arrived.drop(before) == (1..5).map { "$hiddenName.zip.00$it" }) { "分卷不符：${arrived.drop(before)}" }
+        SyncDbHelper(ctx).use { store ->
+            val actual = java.security.MessageDigest.getInstance("SHA-256").apply { update(hidden) }.hexDigest()
+            check(store.readableDatabase.rawQuery("SELECT COUNT(*) FROM live_send_queue WHERE content_digest=?", arrayOf(actual))
+                .use { it.moveToFirst() && it.getInt(0) == 1 }) { "改为分卷后校验值没有从头计算" }
+        }
+        check(awakeAtLast.get()) { "发送后面的分卷时防休眠已失效" }
+        output.putString("split_archive_fallback", "PASS: 登记大小偏小、实际超过单次上限的文件自动改为分卷，没有跳过，校验值正确，发送期间持续防休眠")
     }
 }
 
+/** 4.2 GiB 的合成原件：逐卷写出后直接接到解压端，不落盘，核对大小和校验值。 */
+private fun checkHugeArchive(output: Bundle) {
+    val size = 4_509_715_661L
+    val pattern = ByteArray(1024 * 1024).also { Random(11).nextBytes(it) }
+    fun source() = object : InputStream() {
+        private var position = 0L
+        override fun read(): Int = if (position >= size) -1 else pattern[(position++ % pattern.size).toInt()].toInt() and 0xff
+        override fun read(buffer: ByteArray, off: Int, len: Int): Int {
+            if (position >= size) return -1
+            val from = (position % pattern.size).toInt()
+            val count = minOf(len.toLong(), size - position, (pattern.size - from).toLong()).toInt()
+            System.arraycopy(pattern, from, buffer, off, count)
+            position += count
+            return count
+        }
+    }
+    fun checksum(input: InputStream): Pair<Long, Long> {
+        val crc = CRC32()
+        val buffer = ByteArray(256 * 1024)
+        var total = 0L
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) return total to crc.value
+            crc.update(buffer, 0, count)
+            total += count
+        }
+    }
+    val expected = checksum(source())
+    check(expected.first == size)
+    val layout = SplitArchiveLayout("超大 视频.mp4", size, expected.second, LocalDateTime.of(2026, 12, 23, 9, 30))
+    check(layout.count == 227 && (1..layout.count).sumOf(layout::volumeLength) == layout.total) { "卷数不符：${layout.count}" }
+    var failure: Throwable? = null
+    java.io.PipedInputStream(1024 * 1024).use { joined ->
+        val pipe = java.io.PipedOutputStream(joined)
+        val worker = Thread {
+            try {
+                pipe.use { out ->
+                    val writer = SplitArchiveWriter(layout, source()) {}
+                    (1..layout.count).forEach { writer.write(it, out) }
+                }
+            } catch (error: Throwable) { failure = error }
+        }.apply { start() }
+        ZipInputStream(joined).use { zip ->
+            val entry = checkNotNull(zip.nextEntry)
+            check(entry.name == "超大 视频.mp4" && entry.size == size) { "超过 4 GiB 的大小没有正确记录：${entry.size}" }
+            check(checksum(zip) == expected) { "超过 4 GiB 的原件还原后不一致" }
+            check(zip.nextEntry == null)
+            while (joined.read() >= 0) Unit
+        }
+        worker.join()
+    }
+    failure?.let { throw it }
+    // 命名与分组超过 999 卷时仍连续。
+    val enormous = SplitArchiveLayout("VID.mp4", 100L * 1024 * 1024 * 1024, 1, LocalDateTime.of(2026, 12, 23, 9, 30))
+    check(enormous.count == 5390 && enormous.volumeName(1000) == "VID.mp4.zip.1000")
+    var first = 1
+    while (first <= enormous.count) first = recordingGroup(first, enormous.count).last + 1
+    check(first == enormous.count + 1)
+    output.putString("split_archive_unlimited", "PASS: 4.2 GiB 合成原件按 Zip64 分 227 卷，流式还原后大小和校验值一致；100 GiB 的布局、命名和分组连续")
+}
+
 private fun checkSplitFormat(context: Context) {
-    // 门槛与上限。默认按机器人能下载的大小切卷，关闭「便于取回」后恢复旧规则。
+    // 门槛与上限。没有设置过时，49.5 MiB 以内整个发送；打开「便于取回」后超过 20 MB 就切卷。
+    context.getSharedPreferences(SyncConfig.PREFS_NAME, Context.MODE_PRIVATE).edit().remove("restorable_volumes").commit()
+    SplitArchive.load(context)
+    check(!SplitArchive.restorable(context) && !SplitArchive.needed(20_000_001))
+    check(!SplitArchive.needed(MAX_MEDIA_BYTES) && SplitArchive.needed(MAX_MEDIA_BYTES + 1))
+    check(SplitArchive.volumeBytes == SplitArchive.RESTORABLE_VOLUME_BYTES)
+    SplitArchive.setRestorable(context, true)
     check(SplitArchive.restorable(context) && !SplitArchive.needed(20_000_000) && SplitArchive.needed(20_000_001))
-    check(SplitArchiveLayout("VID.mp4", SplitArchive.MAX_ORIGINAL_BYTES, 1, LocalDateTime.of(2026, 12, 16, 9, 30)).count == 189)
+    check(SplitArchiveLayout("VID.mp4", SplitArchive.ZIP32_BYTES, 1, LocalDateTime.of(2026, 12, 16, 9, 30)).count == 189)
     SplitArchive.setRestorable(context, false)
     check(!SplitArchive.needed(MAX_MEDIA_BYTES) && SplitArchive.needed(MAX_MEDIA_BYTES + 1))
-    check(!SplitArchive.tooLarge(SplitArchive.MAX_ORIGINAL_BYTES) && SplitArchive.tooLarge(SplitArchive.MAX_ORIGINAL_BYTES + 1))
-    val largest = SplitArchiveLayout("VID.mp4", SplitArchive.MAX_ORIGINAL_BYTES, 0xfedcba98L, LocalDateTime.of(2026, 12, 16, 9, 30))
-    check(largest.count == 75) { "3.5 GiB 应分成 75 卷：${largest.count}" }
+    val largest = SplitArchiveLayout("VID.mp4", SplitArchive.ZIP32_BYTES, 0xfedcba98L, LocalDateTime.of(2026, 12, 16, 9, 30))
+    check(largest.count == 189) { "3.5 GiB 应分成 189 卷：${largest.count}" }
+    val legacy = SplitArchiveLayout("VID.mp4", SplitArchive.ZIP32_BYTES, 1, LocalDateTime.of(2026, 12, 16, 9, 30), SplitArchive.VOLUME_BYTES)
+    check(legacy.count == 75) { "旧版断点应按 75 卷续发：${legacy.count}" }
     val sizeField = (18..21).fold(0L) { value, i -> value or ((largest.header[i].toLong() and 0xff) shl (8 * (i - 18))) }
-    check(sizeField == SplitArchive.MAX_ORIGINAL_BYTES) { "大文件的 ZIP 大小字段不符" }
+    check(sizeField == SplitArchive.ZIP32_BYTES) { "大文件的 ZIP 大小字段不符" }
 
     // 中文文件名、按卷写出、拼接后标准解压。
     val name = "测试 照片.jpg"
@@ -222,6 +339,23 @@ private fun checkSplitFormat(context: Context) {
     val crc = CRC32().apply { update(bytes) }.value
     SplitArchive.volumeBytes = 64L * 1024
     try {
+        // 小文件强制使用 Zip64，用系统解压器核对目录部分也能读。
+        val wide = SplitArchiveLayout(name, bytes.size.toLong(), crc, LocalDateTime.of(2026, 12, 16, 9, 30, 15), zip64 = true)
+        val wideFile = File(context.cacheDir, "split-zip64-check.zip")
+        try {
+            wideFile.outputStream().use { out ->
+                val writer = SplitArchiveWriter(wide, ByteArrayInputStream(bytes)) {}
+                (1..wide.count).forEach { writer.write(it, out) }
+            }
+            check(wideFile.length() == wide.total)
+            ZipFile(wideFile).use { zip ->
+                val entry = checkNotNull(zip.getEntry(name))
+                check(zip.size() == 1 && entry.crc == crc && entry.size == bytes.size.toLong())
+                check(zip.getInputStream(entry).use { it.readBytes() }.contentEquals(bytes))
+            }
+        } finally {
+            wideFile.delete()
+        }
         val layout = SplitArchiveLayout(name, bytes.size.toLong(), crc, LocalDateTime.of(2026, 12, 16, 9, 30, 15))
         check(layout.count == ((layout.total + 65535) / 65536).toInt())
         check(layout.volumeName(1) == "$name.zip.001" && layout.volumeName(layout.count).endsWith(".zip.%03d".format(layout.count)))
@@ -262,7 +396,7 @@ private fun checkSplitFormat(context: Context) {
         check(rejects(bytes + byteArrayOf(1))) { "文件变长未被拒绝" }
         check(rejects(bytes.copyOf(bytes.size - 1))) { "文件变短未被拒绝" }
     } finally {
-        SplitArchive.setRestorable(context, true)
+        SplitArchive.setRestorable(context, false)
     }
 
     // 配文。

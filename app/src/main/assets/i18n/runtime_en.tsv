@@ -91,7 +91,6 @@ ZIP 分卷缺少成员记录	The ZIP split archive is missing member records
 「{0}」不是录音文件	"{0}" isn't a recording file
 「{0}」没有读取权限，请重新分享	No permission to read "{0}". Please share it again
 「{0}」读取失败，请重新分享	Couldn't read "{0}". Please share it again
-「{0}」超过 3.5 GiB，无法自动发送	"{0}" is over 3.5 GiB and can't be sent automatically
 上传中断，未能完整发送文件。请检查网络。	Upload interrupted; the file wasn't sent completely. Please check the network.
 上传中断，此目标未收到完整文件。	Upload interrupted; this destination didn't receive the complete file.
 上次历史相册同步尚未完成，请先核验历史转发方向。	The last backfill isn't finished. Verify the backfill destinations first.
@@ -243,10 +242,8 @@ ZIP 分卷缺少成员记录	The ZIP split archive is missing member records
 文件内容不完整，可能还没写完。请等保存完成后检查原件。	The file content is incomplete and may still be writing. Check the original once it finishes saving.
 文件内容尚不完整，请等待相册里的原片保存完成后重试。	The file content is still incomplete. Wait until the original in the gallery finishes saving and try again.
 文件太大，超过 2 GB	The file is too large (over 2 GB)
-文件无法完整读取或超过发送上限。	The file can't be read completely or exceeds the sending limit.
+文件无法完整读取。	The file can't be read completely.
 文件结构异常，可能已损坏。请在相册中打开原件，必要时重新保存。	The file structure is abnormal and may be damaged. Open the original in the gallery and save it again if needed.
-文件超过 3.5 GiB	The file is over 3.5 GiB
-文件超过分卷自动发送的 3.5 GiB 上限。	The file exceeds the 3.5 GiB limit for automatic split sending.
 文件还在写入，写完后自动发送	The file is still being written; it'll be sent automatically once finished
 新图片刚保存，确认写入完成后发送	New image just saved; sending once writing is confirmed complete
 无效的 JSON 格式	Invalid JSON format
@@ -445,8 +442,6 @@ ZIP 分卷缺少成员记录	The ZIP split archive is missing member records
 读取时文件仍在变化，请等系统保存完成。	The file was still changing while being read. Wait until the system finishes saving.
 读取期间实况照片大小发生变化，请等保存完成后重试。	The motion photo size changed while reading. Wait until it finishes saving and try again.
 读取期间文件大小发生变化，请等保存完成后重试。	The file size changed while reading. Wait until it finishes saving and try again.
-超过 3.5 GiB，分卷也无法自动发送，可在日志里选择手动发送。	Over 3.5 GiB and can't be sent automatically even when split. You can choose to send it manually in the log.
-超过 3.5 GiB，请在录音机里手动分享	Over 3.5 GiB. Please share it manually from the recorder
 超过 49.5 MiB	Over 49.5 MiB
 跟随默认规则	Follow default rules
 还没有导入内置代理的订阅或节点。	No subscription or nodes imported for the built-in proxy yet.
@@ -470,3 +465,4 @@ ZIP 分卷缺少成员记录	The ZIP split archive is missing member records
 首发和一次补发机会已用完，仍无法确认送达。请到原会话核对是否收到。	The first send and one resend have been used up and delivery still can't be confirmed. Check whether the original chat received it.
 （分卷 {0}/{1}）	 (part {0}/{1})
 （补）	 (resent)
+文件超限，旧版本没有发送。新版不限大小，历史相册下次同步时会分卷发送。	The file was over the old size limit, so an older version didn't send it. There is no limit now: the next backfill sends it in parts.

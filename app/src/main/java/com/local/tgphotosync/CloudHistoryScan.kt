@@ -138,7 +138,7 @@ internal class CloudHistoryScan(
         private const val WINDOW = 100
         private const val EMPTY_WINDOWS = 50
         private const val MATCH_MS = 15L * 60_000
-        private val VOLUME = Regex("(.+)\\.zip\\.(\\d{3})")
+        private val VOLUME = Regex("(.+)\\.zip\\.(\\d{3,6})")
         private val TOTAL = listOf(Regex("（分卷 \\d+/(\\d+)）"), Regex("\\(part \\d+/(\\d+)\\)"),
             Regex("共 (\\d+) 卷"), Regex("Parts \\d+–\\d+ of (\\d+)"), Regex("已分成 (\\d+) 卷"), Regex("split into (\\d+) parts"))
         private val STAMP = Regex("^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}")

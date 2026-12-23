@@ -96,7 +96,8 @@ class SyncService : BackupForegroundService() {
         const val EXTRA_LOG_PENDING = "com.local.tgphotosync.LOG_PENDING"
         const val EXTRA_REJECTED_TARGET = "com.local.tgphotosync.REJECTED_TARGET"
         const val EXTRA_REJECTED_TOKEN = "com.local.tgphotosync.REJECTED_TOKEN"
-        private const val WAKE_WINDOW_MS = 15 * 60_000L
+        /** 每次防休眠的时长，发送期间持续续期。离线测试可缩短。 */
+        @Volatile internal var wakeWindowMs = 15 * 60_000L
         private val queue = Executors.newSingleThreadExecutor()
         private val activeSessions = AtomicInteger()
         private val startLock = Any()
@@ -976,14 +977,14 @@ class SyncService : BackupForegroundService() {
                 val lock = getSystemService(PowerManager::class.java)
                     .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "TgPhotoLy:upload")
                 lock.setReferenceCounted(false)
-                lock.acquire(WAKE_WINDOW_MS)
-                var renewAt = SystemClock.elapsedRealtime() + WAKE_WINDOW_MS / 2
+                lock.acquire(wakeWindowMs)
+                var renewAt = SystemClock.elapsedRealtime() + wakeWindowMs / 2
                 val renewWakeLock = {
                     synchronized(lock) {
                         val now = SystemClock.elapsedRealtime()
                         if (now >= renewAt) {
-                            lock.acquire(WAKE_WINDOW_MS)
-                            renewAt = now + WAKE_WINDOW_MS / 2
+                            lock.acquire(wakeWindowMs)
+                            renewAt = now + wakeWindowMs / 2
                         }
                     }
                 }
@@ -1387,10 +1388,10 @@ class SyncService : BackupForegroundService() {
                                 val uploadLock = getSystemService(PowerManager::class.java)
                                     .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "TgPhotoLy:live-upload")
                                 uploadLock.setReferenceCounted(false)
-                                uploadLock.acquire(WAKE_WINDOW_MS)
+                                uploadLock.acquire(wakeWindowMs)
                                 try {
                                     sendLane(phase, epoch, db, config, rules, rate, ready, changing, networkRetries, AtomicLong(Long.MAX_VALUE),
-                                        waitingCount, blocked, holds, authProblem, { uploadLock.acquire(WAKE_WINDOW_MS) }, dispatchedOrder)
+                                        waitingCount, blocked, holds, authProblem, { uploadLock.acquire(wakeWindowMs) }, dispatchedOrder)
                                 } finally { if (uploadLock.isHeld) uploadLock.release() }
                             }, Unit) {
                                 override fun done() { events.offer(Unit) }
@@ -1709,7 +1710,7 @@ class SyncService : BackupForegroundService() {
                         (entry.liveSlot?.attempts ?: 0) > 0
                     val access = GalleryAttachmentAccess.current(this)
                     activeAttachment = access
-                    upload(db, entry, transport, rules, checkRoute, retryId, resend, access, dispatchedOrder) { transmitting = it }
+                    upload(db, entry, transport, rules, checkRoute, retryId, resend, access, dispatchedOrder, renewWakeLock) { transmitting = it }
                     changing.remove(entry.queueId)
                     networkRetries.remove(entry.queueId)
                     progress(entry, "ok", realtimeStartedAt)
@@ -1885,7 +1886,7 @@ class SyncService : BackupForegroundService() {
     private fun upload(
         db: SyncDbHelper, entry: RoutedItem, transport: TelegramSender, rules: SyncRules,
         checkRoute: () -> Unit, retryId: Long?, resend: Boolean, access: GalleryAttachmentAccess,
-        dispatchedOrder: LiveOrderSnapshot?,
+        dispatchedOrder: LiveOrderSnapshot?, keepAwake: () -> Unit,
         onTransmit: (Boolean) -> Unit
     ) {
         val (item, local, channel) = entry
@@ -1896,7 +1897,7 @@ class SyncService : BackupForegroundService() {
         }
         val target = channel ?: throw MediaFailure("未配置 ${local.year} 年转发目标", "skip", code = "TARGET-MISSING")
         val targetKey = checkNotNull(entry.channelKey)
-        val digest = galleryRevisionDigest(item, access)
+        var digest = galleryRevisionDigest(item, access)
         // 原件复核摘要含相册行号，不能用于辨认同一文件重新登记。复用同一遍读取计算内容摘要。
         val bytesHash = if (entry.liveSlot != null) java.security.MessageDigest.getInstance("SHA-256") else null
         fun checkAttachmentAccess() {
@@ -1954,9 +1955,9 @@ class SyncService : BackupForegroundService() {
                 files.size), 1, files)
         }
         // 原件与分卷的最后一卷共用同一套检查点、去重与发送流程，校验值始终来自原件。
-        fun deliver(staged: File, sendName: String, volume: SplitVolume? = null, archive: SplitArchiveLayout? = null) {
-            val revision = digest.galleryHex()
-            val contentDigest = bytesHash?.galleryHex()
+        // 摘要对象取值后会清空，只能由调用方取一次再传进来。
+        fun deliver(staged: File, sendName: String, revision: String, contentDigest: String?,
+                    volume: SplitVolume? = null, archive: SplitArchiveLayout? = null) {
             checkStillWanted(revision, contentDigest)
             // 分卷是 ZIP 片段：原件的完整性由 ZIP 校验值和两遍读取的一致性核对保证。
             val motion = if (volume == null) inspectMotionPhoto(staged, item) else null
@@ -2026,7 +2027,7 @@ class SyncService : BackupForegroundService() {
                 }
             }
         }
-        if (SplitArchive.needed(item.size)) {
+        fun deliverVolumes() {
             // 超限文件分卷发送原件。第一遍完整读取：得到与原件发送时相同的校验值（检查点、去重、改动核对）和 ZIP 所需的 CRC。
             val crc = java.util.zip.CRC32()
             var length = 0L
@@ -2043,7 +2044,6 @@ class SyncService : BackupForegroundService() {
                     if (count < 0) break
                     crc.update(buffer, 0, count)
                     length += count
-                    if (SplitArchive.tooLarge(length)) throw MediaFailure("文件超过 3.5 GiB", "skip", code = "MEDIA-SIZE")
                 }
                 annotation = mediaAnnotations.describe(item, captionTime(), rules)
             }
@@ -2060,6 +2060,8 @@ class SyncService : BackupForegroundService() {
                 mediaReader.read(item, access) { input ->
                     val writer = SplitArchiveWriter(layout, input) { checkActive(); checkRoute() }
                     for (index in 1..layout.count) {
+                        // 超大文件会传很久，每卷续一次防休眠，熄屏后也不会中途停住。
+                        keepAwake()
                         if (index <= confirmed) {
                             writer.write(index, DiscardingOutput)
                             continue
@@ -2104,23 +2106,36 @@ class SyncService : BackupForegroundService() {
                         }
                     }
                 }
-                deliver(checkNotNull(last), layout.volumeName(layout.count), SplitVolume(layout.count, layout.count), layout)
+                deliver(checkNotNull(last), layout.volumeName(layout.count), revision, contentDigest,
+                    SplitVolume(layout.count, layout.count), layout)
             } finally {
                 last?.delete()
             }
             progress.clear(progressKey)
-            return
         }
-        OriginalMediaStage.withStaged(cacheDir, {
-            checkActive()
-            checkRoute()
-        }, { copy ->
-            mediaReader.read(item, access) { input ->
-                val original = java.security.DigestInputStream(input, digest)
-                copy(if (bytesHash == null) original else java.security.DigestInputStream(original, bytesHash))
-                annotation = mediaAnnotations.describe(item, captionTime(), rules)
+        if (SplitArchive.needed(item.size)) return deliverVolumes()
+        var delivering = false
+        try {
+            OriginalMediaStage.withStaged(cacheDir, {
+                checkActive()
+                checkRoute()
+            }, { copy ->
+                mediaReader.read(item, access) { input ->
+                    val original = java.security.DigestInputStream(input, digest)
+                    copy(if (bytesHash == null) original else java.security.DigestInputStream(original, bytesHash))
+                    annotation = mediaAnnotations.describe(item, captionTime(), rules)
+                }
+            }) { staged, _ ->
+                delivering = true
+                deliver(staged, item.name, digest.galleryHex(), bytesHash?.galleryHex())
             }
-        }) { staged, _ -> deliver(staged, item.name) }
+        } catch (failure: MediaFailure) {
+            // 相册登记的大小可能比实际小。此时还没有发送任何内容，从头计算校验值后改为分卷。
+            if (delivering || failure.code != "MEDIA-SIZE") throw failure
+            digest = galleryRevisionDigest(item, access)
+            bytesHash?.reset()
+            deliverVolumes()
+        }
     }
 
     private fun recordObservedStage(db: SyncDbHelper, entry: RoutedItem, mark: MediaTraceStage) {
