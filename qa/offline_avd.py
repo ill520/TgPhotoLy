@@ -70,7 +70,7 @@ EXPECT = {
     "cloud-restore": ("cloud_ledger", "cloud_restore_volumes", "cloud_restore_single", "cloud_restore_enhanced", "cloud_restore_live",
                       "cloud_history_scan", "cloud_restored_not_uploaded", "cloud_originals_skipped", "cloud_records_screen"),
     "recording-sync": ("recording_rules", "recording_realtime_delivery", "recording_access_lost", "recording_consent_and_year",
-                       "recording_history_manual", "recording_history_changed", "recording_group_reply"),
+                       "recording_history_manual", "recording_history_changed", "recording_group_reply", "recording_archive_yield"),
     "recording-locked": ("locked_recorder_delivery", "locked_shizuku_down", "recording_share_import"),
     "recording-share": ("share_consent", "share_identity", "share_source_changed", "share_destination_bound",
                         "share_delivery", "share_legacy"),

@@ -108,10 +108,16 @@ internal fun checkRecordingSync(test: Instrumentation, output: Bundle) {
     val splitName = "微信录音 分卷_${pastYear}0601120000.aac"
     val legacyName = "微信录音 旧进度_${pastYear}0601120100.aac"
     val multiName = "微信录音 多组_${pastYear}0601120200.aac"
+    val ordinaryName = "微信录音 普通_${pastYear}0601120300.aac"
+    val sharedName = "微信录音 组间分享_${pastYear}0601120400.aac"
+    val sharedBytes = ByteArray(510) { 23 }
+    val sharedHash = SharedRecordings.matchingId(sharedBytes.inputStream()) {}.substringAfterLast(':')
     val multiBytes = ByteArray(12 * 1_024 + 200) { (it % 241).toByte() }
     val firstGroupMessage = AtomicInteger()
     val historyName = "微信录音 历史分卷_20261201123000.aac"
     val key = telegramChannelKey(target)
+    val sharedFolder = File(SharedRecordings.dir(ctx), "$key-$sharedHash")
+    check(!sharedFolder.exists())
     fun progressKey(doc: RecordingDocument, bytes: ByteArray): String {
         val crc = CRC32().apply { update(bytes) }.value
         return SplitArchive.progressKey("recording:${doc.documentId}", doc.size, crc, key, SplitArchive.volumeBytes)
@@ -153,7 +159,12 @@ internal fun checkRecordingSync(test: Instrumentation, output: Bundle) {
                 check(saved.sent(savedKey) == 10 && saved.replyTo(savedKey) == anchor) { "卷号与引用编号未一起保存" }
             } else {
                 check(reply == null) { "首组或无引用编号的旧进度不应引用其他消息" }
-                if (names.first() == "$multiName.zip.001") firstGroupMessage.set(firstId)
+                if (names.first() == "$multiName.zip.001") {
+                    firstGroupMessage.set(firstId)
+                    // 第一组已发出，模拟刚刚确认并写完的分享副本。下一组应主动重查，无需手动唤醒。
+                    check(sharedFolder.mkdirs())
+                    File(sharedFolder, sharedName).writeBytes(sharedBytes)
+                }
             }
             for (part in parts) {
                 captions.getOrPut(part.name) { CopyOnWriteArrayList() }.add(part.caption)
@@ -244,6 +255,7 @@ internal fun checkRecordingSync(test: Instrumentation, output: Bundle) {
         SplitArchive.load(ctx)
         RecordingAccess.prefs(ctx).edit().clear().commit()
         RealtimePhotoSources.save(ctx, previousSources)
+        sharedFolder.deleteRecursively()
         folder.deleteRecursively()
     }.use {
         ctx.startForegroundService(intent)
@@ -381,7 +393,11 @@ internal fun checkRecordingSync(test: Instrumentation, output: Bundle) {
             val remaining = listOf("$legacyName.zip.002", "$legacyName.zip.003")
             check(groups.size == 3 && groups.last() == remaining && "$legacyName.zip.001" !in captions.keys)
 
-            val multi = put("app_rec/", multiName, multiBytes)
+            val multi = synchronized(files) {
+                val archive = put("app_rec/", multiName, multiBytes)
+                put("app_rec/", ordinaryName, ByteArray(520) { 22 })
+                archive
+            }
             val multiKey = progressKey(multi, multiBytes)
             SyncService.requestRecordingScan()
             await("十三卷分两组引用发送", 120_000L) {
@@ -389,7 +405,10 @@ internal fun checkRecordingSync(test: Instrumentation, output: Bundle) {
             }
             val allParts = (1..13).map { "$multiName.zip.${it.toString().padStart(3, '0')}" }
             check(groups.size == 5 && groups.takeLast(2) == allParts.chunked(10))
-            check(arrived.takeLast(13) == allParts && progress.replyTo(multiKey) == null)
+            val expected = listOf(ordinaryName) + allParts.take(10) + sharedName + allParts.drop(10)
+            check(arrived.takeLast(expected.size) == expected && progress.replyTo(multiKey) == null)
+            check(bodies.getValue(sharedName).contentEquals(sharedBytes) && !sharedFolder.exists())
+            check("（补）" !in captions.getValue(allParts[10]).single())
             checkRecordingZip(multiName, allParts, bodies, multiBytes)
             // 每组确认后都要留下取回凭证，编号与收到的分卷逐一对应，并写入同步日志。
             val cloud = db.cloudFilesFor(listOf(RECORDING_LOG_PREFIX + multi.documentId)).values.single()
@@ -401,6 +420,7 @@ internal fun checkRecordingSync(test: Instrumentation, output: Bundle) {
             check(db.getSyncLog(LogMediaScope.REALTIME, "ok").any { it.fileName == multiName })
         }
         output.putString("recording_group_reply", "PASS: 十三卷按 10+3 发送，第二组引用首组第一条，卷号与引用编号一同保存，合并解压原件一致")
+        output.putString("recording_archive_yield", "PASS: 同批普通录音先发，首组后新到的已确认分享先于第二组发出，分卷继续且无补发标记")
         output.putString("recording_consent_and_year", "PASS: 往年三卷合组可还原，缺项回执撤权后暂停，重新授权整组补发，旧版断点只续传剩余两卷")
         output.putString("recording_access_lost", "PASS: 授权失效时暂停发送并提示重新授权，恢复授权后继续发送")
 
@@ -445,7 +465,7 @@ internal fun checkRecordingSync(test: Instrumentation, output: Bundle) {
         check(RecordingHistory.active) { RecordingHistory.status }
         check(!RecordingHistory.start(ctx, historyToken, historyTarget))
         await("历史录音单次运行完成") { !RecordingHistory.active }
-        val expectedHistory = listOf(olderName, oldName) + historyParts + beforeStart.name
+        val expectedHistory = listOf(olderName, oldName, beforeStart.name) + historyParts
         check(arrived.drop(realtimeCount) == expectedHistory) {
             "历史录音范围或顺序不符：${RecordingHistory.status}"
         }
@@ -467,7 +487,7 @@ internal fun checkRecordingSync(test: Instrumentation, output: Bundle) {
         await("已确认录音去重") { !RecordingHistory.active }
         check(arrived.drop(realtimeCount) == expectedHistory && groups.size == 6)
         check(!SyncService.snapshot.running && !RecordingAccess.anyEnabled(ctx))
-        output.putString("recording_history_manual", "PASS: 历史录音单独启动、独立令牌和目标，按时序仅发送启动前的有效录音")
+        output.putString("recording_history_manual", "PASS: 历史录音单独启动、独立令牌和目标，仅发启动前的有效录音，普通优先、队内按时序")
     }
 }
 

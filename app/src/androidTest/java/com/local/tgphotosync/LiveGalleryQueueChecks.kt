@@ -15,10 +15,39 @@ internal fun checkLiveGalleryQueueStorage(context: Context) {
         verifyOriginalAfterCancelledReplacement(isolated)
         verifyEarlyQueueSkips(isolated)
         verifyLateAndReindexed(isolated)
+        verifyArchiveDeferral(isolated)
         verifyRecoveryDelays()
         verifyCorrectedSaveTime(isolated)
     } finally {
         isolated.cleanUp()
+    }
+}
+
+private fun verifyArchiveDeferral(context: Context) {
+    val key = "archive-priority"
+    val other = "archive-secondary"
+    val old = queueSample(941, 501)
+    val new = queueSample(942, 502)
+    val later = queueSample(943, 503)
+    val archive = queueSample(944, 504)
+    val entries = listOf(old to key, old to other, new to key, new to other, later to key, archive to key)
+    SyncDbHelper(context).use { db ->
+        db.liveQueueSlots(entries, 505_000L)
+        db.deferLiveArchives(listOf(old.id to key, archive.id to key))
+        db.checkLiveTurn(new.id, key, true, "normal")
+        db.checkLiveTurn(new.id, other, true, "normal")
+        db.checkLiveTurn(archive.id, key, true, "volume")
+    }
+    SyncDbHelper(context).use { db ->
+        val slots = db.liveQueueSlots(entries, 506_000L)
+        check(slots.getValue(old.id to key).deferred && !slots.getValue(old.id to other).deferred)
+        // 让行仅影响原接收方；较新的分卷也不应把尚未发送的普通文件变成迟到项。
+        val skips = db.liveQueueSkips(entries, emptySet())
+        check(skips.keys == setOf(old.id to other) && skips.values.single().issue == "MEDIA-LATE")
+        db.checkLiveTurn(later.id, key, true, "regular")
+        db.checkLiveTurn(old.id, key, true, "old")
+        db.checkLiveTurn(old.id, key, true, "old")
+        check(db.liveQueueSkips(entries, emptySet())[old.id to key]?.issue == "SEND-LIMIT")
     }
 }
 

@@ -188,6 +188,8 @@ Open **Records** in the bottom bar and tap an entry to see when it was found, re
 <details>
 <summary><b>How are large photos or videos sent, and how do I get them back?</b></summary>
 
+Regular photos and videos keep their time order. Split archives are prepared separately and retain the original timestamp. A new photo can go out between two parts of a large video. Recordings yield between groups and keep their reply links. Requests already in progress finish first. Network outages and Telegram rate limits still apply.
+
 Automatically. Files up to 49.5 MiB are sent whole; larger ones are packed into ZIP split archives (19 MiB per part), with no size limit. Tap **Save to phone** in Records to download all parts and restore the original, or open the `.001` file with 7-Zip or ZArchiver yourself.
 
 Parts can't be played in Telegram. Files between 20 MB and 49.5 MiB are sent whole, but retrieving them needs the enhanced channel. If you'd rather not set it up, turn on **Split large files so they can be retrieved** in Settings, and these files will be split too. To play larger videos directly in Telegram, switch **Large file sending** to hand them to the official Telegram app.

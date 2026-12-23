@@ -54,6 +54,18 @@ internal class RecordingRelay(
     }
 
     private data class Observation(val size: Long, val modified: Long, val seenAt: Long)
+    private data class Ready(val file: RecordingDocument, val targets: List<String>)
+    private class Scan {
+        val ordinary = mutableListOf<Ready>()
+        val archives = linkedSetOf<Ready>()
+        var waiting = false
+
+        fun add(file: RecordingDocument, targets: List<String>) {
+            if (targets.isEmpty()) return
+            val job = Ready(file, targets)
+            if (SplitArchive.needed(file.size)) archives.add(job) else ordinary.add(job)
+        }
+    }
 
     private val wake = ArrayBlockingQueue<Unit>(1)
     private val seen = HashMap<String, Observation>()
@@ -182,6 +194,55 @@ internal class RecordingRelay(
             matched.clear()
             return IDLE_DELAY_MS
         }
+        val token = try {
+            ForwardingRoutes.usableToken(context, ForwardingRoutes.botToken(context))
+        } catch (_: IllegalArgumentException) {
+            status = "机器人令牌不可用，录音暂停发送"
+            return IDLE_DELAY_MS
+        }
+        val transport = sender?.takeIf { senderToken == token }
+            ?: TelegramSender(context, token, ::checkActive, report = {}, connectionRetry = testConnectionRetry ?: connectionRetry(),
+                beforeBodyWrite = ::checkActive, checkReceiptActive = ::checkRunning)
+                .also { sender = it; senderToken = token }
+        status = null
+        val initial = scan(start)
+        var latest = initial
+        var waiting = initial.waiting
+        val attempted = hashSetOf<Pair<RecordingDocument, String>>()
+        fun send(job: Ready, yieldToOrdinary: ((Boolean) -> Unit)? = null) {
+            val (file, targets) = job
+            val shared = SharedRecordings.contentId(file) != null
+            for (target in targets) {
+                checkActive()
+                if (!attempted.add(file to target)) continue
+                trace = if (shared) "正在发送分享的录音" else "正在发送（${file.kind.label}）"
+                deliver(db, transport, file, target, yieldToOrdinary)
+            }
+            if (shared && targets.none { pending(db, file, telegramChannelKey(it)) }) SharedRecordings.remove(context, file)
+        }
+        // 每次只处理一个有限快照。让行时沿用当前流和卷号，不从头读，也不在本轮反复补发失败项。
+        var nextScan = SystemClock.elapsedRealtime() + BUSY_DELAY_MS
+        for (job in initial.ordinary) send(job)
+        for (job in initial.archives) {
+            if (job !in latest.archives) continue
+            send(job) { betweenGroups ->
+                if (betweenGroups || SystemClock.elapsedRealtime() >= nextScan || wake.peek() != null) {
+                    checkActive()
+                    wake.poll()
+                    latest = scan(start)
+                    if (job !in latest.archives) throw InterruptedException()
+                    if (latest.waiting || latest.archives.any { it !in initial.archives }) waiting = true
+                    for (ordinary in latest.ordinary) send(ordinary)
+                    nextScan = SystemClock.elapsedRealtime() + BUSY_DELAY_MS
+                }
+            }
+        }
+        trace = if (waiting) "等待录音写完" else "本轮完成"
+        return if (waiting) BUSY_DELAY_MS else IDLE_DELAY_MS
+    }
+
+    private fun scan(start: Long): Scan {
+        val result = Scan()
         val targets = RealtimeSyncSettings.recordingTargets(context)
         // 每条录音按录音年份确定接收方（与照片规则一致），同一年份只查一次。
         val byYear = HashMap<Int, List<String>>()
@@ -190,12 +251,6 @@ internal class RecordingRelay(
             return byYear.getOrPut(year) { RealtimeSyncSettings.recordingTargets(context, year) }
         }
         val shared = SharedRecordings.files(context)
-        val token = try {
-            ForwardingRoutes.usableToken(context, ForwardingRoutes.botToken(context))
-        } catch (_: IllegalArgumentException) {
-            status = "机器人令牌不可用，录音暂停发送"
-            return IDLE_DELAY_MS
-        }
         // 三个来源：授权的录音文件夹、录音机私有目录（Shizuku）、手动分享过来的录音。某个来源不可用时其他照常发送。
         var problem: String? = null
         val all = ArrayList<RecordingDocument>()
@@ -222,7 +277,7 @@ internal class RecordingRelay(
         // 文件名可能含较早的录音年份，仍按已有的年份规则选择实时接收方。
         if (targets.isEmpty() && (shared.asSequence() + all.asSequence()).none { targetsOf(it).isNotEmpty() }) {
             status = problem ?: "勾选了录音的接收窗口还没有确认接收方"
-            return IDLE_DELAY_MS
+            return result
         }
         if (matched.isNotEmpty()) {
             val current = all.toHashSet()
@@ -231,16 +286,8 @@ internal class RecordingRelay(
         val clock = SystemClock.elapsedRealtime()
         val files = all
         seen.keys.retainAll(files.mapTo(HashSet()) { it.documentId })
-        var waiting = false
-        // 令牌更换后重新建立发送连接。
-        val transport = sender?.takeIf { senderToken == token }
-            ?: TelegramSender(context, token, ::checkActive, report = {}, connectionRetry = testConnectionRetry ?: connectionRetry(),
-                // 撤销同意后不再写新数据。请求体已写完时仍读取真实回执，避免恢复后重复发送。
-                beforeBodyWrite = ::checkActive, checkReceiptActive = ::checkRunning)
-                .also { sender = it; senderToken = token }
-        status = null
         trace = "文件 ${files.size} 个，分享 ${shared.size} 个，接收方 ${targets.size} 个"
-        // 用户主动分享的录音已经写完，最先发送；全部接收方处理完后删除副本。
+        // 分享副本已写完，同一队列内优先发送。每次重扫都核对用户批准的目标。
         for (file in shared) {
             val fileTargets = targetsOf(file).filter { SharedRecordings.approved(file, telegramChannelKey(it)) }
             if (fileTargets.isEmpty()) {
@@ -248,35 +295,25 @@ internal class RecordingRelay(
                 problem = context.getString(R.string.recording_share_held)
                 continue
             }
-            for (target in fileTargets) {
-                checkActive()
-                trace = "正在发送分享的录音"
-                deliver(db, transport, file, target)
-            }
-            if (fileTargets.none { pending(db, file, telegramChannelKey(it)) }) SharedRecordings.remove(context, file)
+            result.add(file, fileTargets)
         }
         for (file in files.sortedBy { it.recordedAt }) {
             checkActive()
             val previous = seen[file.documentId]
             if (previous == null || previous.size != file.size || previous.modified != file.modified) {
                 seen[file.documentId] = Observation(file.size, file.modified, clock)
-                waiting = true
+                result.waiting = true
                 continue
             }
             // 通话录音在通话期间持续写入：大小和修改时间都要稳定一段时间才发送。
             if (clock - previous.seenAt < stableMs || now - file.modified < stableMs) {
-                waiting = true
+                result.waiting = true
                 continue
             }
-            for (target in targetsOf(file)) {
-                checkActive()
-                trace = "正在发送（${file.kind.label}）"
-                deliver(db, transport, file, target)
-            }
+            result.add(file, targetsOf(file))
         }
         if (status == null) status = problem
-        trace = if (waiting) "等待录音写完" else "本轮完成"
-        return if (waiting) BUSY_DELAY_MS else IDLE_DELAY_MS
+        return result
     }
 
     private fun checkDocument(file: RecordingDocument) {
@@ -329,7 +366,8 @@ internal class RecordingRelay(
         return previous.state !in setOf("sent", "skipped") && previous.attempts < MAX_ATTEMPTS
     }
 
-    private fun deliver(db: SyncDbHelper, transport: TelegramSender, file: RecordingDocument, target: String) {
+    private fun deliver(db: SyncDbHelper, transport: TelegramSender, file: RecordingDocument, target: String,
+                        yieldToOrdinary: ((Boolean) -> Unit)? = null) {
         val key = telegramChannelKey(target)
         // 分享编号含内容指纹。录音机仍沿用旧编号以保留已有断点和发送记录。
         if (!pending(db, file, key)) return
@@ -337,7 +375,7 @@ internal class RecordingRelay(
         val recorder = file.uri.scheme == LockedRecordings.SCHEME
         if (recorder && db.hasSharedCandidate(file, key)) {
             val sharedId = try {
-                open(file).use { SharedRecordings.matchingId(it, ::checkActive) }
+                open(file).use { input -> SharedRecordings.matchingId(input) { checkActive(); yieldToOrdinary?.invoke(false) } }
             } catch (error: MediaFailure) {
                 reportFailure(error.reason)
                 return
@@ -361,7 +399,8 @@ internal class RecordingRelay(
         fun remember(crc: Long) = db.noteCloudParts(cloudTarget(transport, file, key, CloudForm.DOCUMENT, crc, 1), 1, transport.stored)
         try {
             if (SplitArchive.needed(file.size)) {
-                completedArchive = sendVolumes(db, transport, file, target, key, time, source, attempt > 1, digest) { notDelivered = it }
+                completedArchive = sendVolumes(db, transport, file, target, key, time, source, attempt > 1, digest,
+                    yieldToOrdinary) { notDelivered = it }
             } else if (batch != null) {
                 // 核对完毕才建立上传请求，重试只读同一份应用私有暂存文件。
                 OriginalMediaStage.withStaged(context.cacheDir, ::checkActive, { consume ->
@@ -444,14 +483,19 @@ internal class RecordingRelay(
      */
     private fun sendVolumes(
         db: SyncDbHelper, transport: TelegramSender, file: RecordingDocument, target: String, key: String,
-        time: LocalDateTime, source: String, resend: Boolean, digest: MessageDigest?, notDelivered: (Boolean) -> Unit
+        time: LocalDateTime, source: String, resend: Boolean, digest: MessageDigest?,
+        yieldToOrdinary: ((Boolean) -> Unit)?, notDelivered: (Boolean) -> Unit
     ): String {
+        fun checkPreparing() {
+            checkActive()
+            yieldToOrdinary?.invoke(false)
+        }
         val crc = CRC32()
         var length = 0L
         val buffer = ByteArray(64 * 1024)
         open(file).use { input ->
             while (true) {
-                checkActive()
+                checkPreparing()
                 val count = try { input.read(buffer) } catch (_: IOException) { throw MediaFailure("无法读取录音", code = "MEDIA-READ") }
                 if (count < 0) break
                 crc.update(buffer, 0, count)
@@ -468,7 +512,7 @@ internal class RecordingRelay(
         var replyTo = if (confirmed > 0) progress.replyTo(progressKey) else null
         if (batch != null) checkDocument(file)
         open(file).use { input ->
-            val writer = SplitArchiveWriter(layout, input, ::checkActive)
+            val writer = SplitArchiveWriter(layout, input, ::checkPreparing)
             for (index in 1..confirmed) writer.write(index, Discard)
             var first = confirmed + 1
             while (first <= layout.count) {
@@ -486,6 +530,8 @@ internal class RecordingRelay(
                     } catch (_: IOException) {
                         throw MediaFailure("无法暂存录音文件组，请检查手机剩余空间。", code = "MEDIA-STAGE")
                     }
+                    // 分组发出前让行，此时上一组的回执、取回凭证和引用已经全部落盘。
+                    yieldToOrdinary?.invoke(first > confirmed + 1)
                     checkRequest(file, target)
                     val label = recordingGroupLabel(range, layout.count)
                     if (batch == null) trace = "正在发送录音 $label"

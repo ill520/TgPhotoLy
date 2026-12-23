@@ -244,6 +244,9 @@ class SyncService : BackupForegroundService() {
     }
     private val control = ArrayBlockingQueue<Unit>(1)
     private val targetLocks = ConcurrentHashMap<String, ReentrantLock>()
+    // 有些提供方低报大小。只记住这一版媒体，下一轮重新按分卷调度。
+    private val underestimated = ConcurrentHashMap<String, MediaItem>()
+    @Volatile private var regularLiveTargets = emptySet<String>()
     private lateinit var permits: Semaphore
     @Volatile private var liveFeed: RealtimeGalleryFeed? = null
     @Volatile private var sessionMode: SyncMode? = null
@@ -597,12 +600,13 @@ class SyncService : BackupForegroundService() {
         val targetScoped: Boolean = false, val queuedAtResume: Boolean = false,
         val liveSlot: LiveQueueSlot? = null,
         // 该目标发送时使用的独立令牌：窗口 2 专属目标为其独立令牌，其余为 null（用主令牌）。
-        val routeToken: String? = null
+        val routeToken: String? = null,
+        val archive: Boolean = SplitArchive.needed(item.size)
     ) {
         val queueId: String get() = if (targetScoped) "${item.id}:$channelKey" else item.id
     }
 
-    private val liveOrder = compareBy<RoutedItem> { checkNotNull(it.liveSlot).modified }
+    private val liveOrder = compareBy<RoutedItem> { it.archive }.thenBy { checkNotNull(it.liveSlot).modified }
         .thenBy { checkNotNull(it.liveSlot).rowId }.thenBy { it.item.id }
     // 队首发布与第一字节记次共用一把锁。一个快照中的同目标工作本来就按顺序执行。
     private val liveOrderLock = Object()
@@ -637,6 +641,7 @@ class SyncService : BackupForegroundService() {
     }
     private var liveOrderSnapshot: LiveOrderSnapshot? = null
     private class EarlierLiveItemQueued : InterruptedException()
+    private class NeedsArchive : Exception()
 
     // 扫描线程已发现新件时，等调度线程把这一批按来源和目标排好。超时即让位，不占用发送次数。
     private fun awaitLiveOrder() = synchronized(liveOrderLock) {
@@ -660,7 +665,7 @@ class SyncService : BackupForegroundService() {
     private enum class PhaseResult { CHANGED, HISTORY_FINISHED, HISTORY_WAITING }
 
     // 只有调度线程维护此表。已结束的任务在下一次读取账本之前回收，避免重复发送。
-    private data class ActiveUpload(val target: String?, val exclusive: Boolean,
+    private data class ActiveUpload(val target: String?, val exclusive: Boolean, val archive: Boolean,
         val ids: Set<String>, val task: FutureTask<Unit>)
 
     internal class DeliveryHolds(
@@ -710,7 +715,7 @@ class SyncService : BackupForegroundService() {
     }
 
     internal data class ChangingFile(val attempts: Int, val retryAt: Long, val target: String? = null,
-        val waitingForNetwork: Long? = null) {
+        val waitingForNetwork: Long? = null, val archive: Boolean = false) {
         fun onConnectionChange(generation: Long): ChangingFile =
             if (waitingForNetwork != null && generation > waitingForNetwork) copy(retryAt = 0L, waitingForNetwork = null)
             else this
@@ -876,7 +881,8 @@ class SyncService : BackupForegroundService() {
         phase.rechecks = checks
         val blocked = checks.blocked
         val authProblem = AtomicReference<String?>(null)
-        val workers = Executors.newFixedThreadPool(rules.maxChannels)
+        // 给分卷留独立的准备线程；真正发请求仍受全局 permits 和目标互斥锁约束。
+        val workers = Executors.newFixedThreadPool(rules.maxChannels + if (realtimeOnly) 1 else 0)
         val completion = ExecutorCompletionService<Unit>(workers)
         val activeUploads = mutableListOf<ActiveUpload>()
         val rate = TelegramRateGate(this, config.token)
@@ -1228,6 +1234,9 @@ class SyncService : BackupForegroundService() {
                             realtime.revision.takeIf { request.scope == LogMediaScope.REALTIME }, request.scope, null, request,
                             routeToken = reviewToken.takeIf { second }))
                     }
+                    if (underestimated.isNotEmpty()) pending.replaceAll {
+                        if (underestimated[it.item.id] == it.item) it.copy(archive = true) else it
+                    }
                     // 补写中的照片可能暂时离开某个接收方的可发送列表，重新发布时修改时间还会改变。
                     val dispatchedOrder = if (realtimeOnly) synchronized(liveOrderLock) {
                         val entries = pending.map { it.item to checkNotNull(it.channelKey) }
@@ -1253,6 +1262,8 @@ class SyncService : BackupForegroundService() {
                             }
                         }
                         pending.removeAll { it.liveSlot?.skipped == true }
+                        db.deferLiveArchives(pending.filter { it.archive && it.liveSlot?.deferred == false }
+                            .map { it.item.id to checkNotNull(it.channelKey) })
                         pending.sortWith(liveOrder)
                         LiveOrderSnapshot(pending, holds, checkNotNull(frame).liveVersion).also {
                             liveOrderSnapshot = it
@@ -1272,18 +1283,22 @@ class SyncService : BackupForegroundService() {
                                 }
                                 val target = retry.target ?: continue
                                 val until = retry.retryAt + 15_000L
-                                if (until > lastScanAt) missingHeads[target] = until else waiting.remove(id, retry)
+                                if (until <= lastScanAt) waiting.remove(id, retry)
+                                else if (!retry.archive) missingHeads[target] = until
                             }
                         }
                         // 已尝试的队首先于后来发现的文件。稳定排序保留其余项目的保存时间和同秒顺序。
                         if (!realtimeOnly && heads.isNotEmpty()) pending.sortBy { it.queueId !in heads }
                     }
                     if (settleDeadlines.isNotEmpty()) settleDeadlines.keys.retainAll(pending.mapTo(HashSet()) { it.item.id })
-                    val lanes = planChannelLanes(pending) { it.target }
+                    // 先按原策略排好时间、断点和重试，再稳定分流，不改变普通文件之间的次序。
+                    if (historyOnly) pending.sortBy { it.archive }
+                    val lanes = if (historyOnly) planChannelLanes(pending) { it.target }
+                        else pending.groupBy { it.archive }.values.flatMap { planChannelLanes(it) { e -> e.target } }
                     val partialScan = !gallery.complete || gallery.volumes.isEmpty() ||
                         gallery.unavailable.isNotEmpty() || scanScope.unavailableVolumes.isNotEmpty()
                     if (historyOnly) {
-                        val reserved = pending.mapNotNullTo(mutableSetOf()) { it.target }
+                        val reserved = pending.filterNot { it.archive }.mapNotNullTo(mutableSetOf()) { it.target }
                         reserved.addAll(blocked.keys)
                         reserved.addAll(missingHeads.keys)
                         if (partialScan) reserved.addAll(historicalKeys.keys)
@@ -1300,6 +1315,12 @@ class SyncService : BackupForegroundService() {
                     // A scheduler wake can race the live feed's publication callback.
                     if (frame != null) discovery.observeLive(frame.live)
                     val now = SystemClock.elapsedRealtime()
+                    if (realtimeOnly) regularLiveTargets = pending.asSequence()
+                        .filter { !it.archive && !holds.hasHold(it.item.id, it.channelKey) &&
+                            it.target !in blocked.keys && !waitsForHistory(it.target) &&
+                            (networkRetries[it.queueId]?.retryAt ?: 0L) <= now &&
+                            (changing[it.queueId]?.retryAt ?: 0L) <= now }
+                        .mapNotNull { it.target }.toSet()
                     val deadlines = mutableMapOf<String?, Long>()
                     fun deadline(entry: RoutedItem) = deadlines.getOrPut(entry.routeToken) {
                         now + (entry.routeToken?.let(rate::forToken) ?: rate).serverWaitRemainingMs()
@@ -1317,7 +1338,9 @@ class SyncService : BackupForegroundService() {
                             settleRemaining(entry) > 0L -> if (liveImageQuietMs(item) < LIVE_IMAGE_SETTLE_MS)
                                 "新图片刚保存，确认写入完成后发送" else "此格式无法核对文件结尾，等待满 10 秒确认写完"
                             (changing[entry.queueId]?.retryAt ?: 0) > now -> "本机文件尚未稳定可读，等待重新读取"
-                            (networkRetries[entry.queueId]?.retryAt ?: 0) > now -> "等待自动补发，此接收方后续文件按序排队"
+                            (networkRetries[entry.queueId]?.retryAt ?: 0) > now ->
+                                if (entry.archive) "分卷等待重试，普通文件可继续发送" else "等待自动补发，此接收方后续文件按序排队"
+                            entry.archive -> "等待分卷补发，普通文件优先"
                             prior > 0 -> "已排队，同一接收方前面还有 ${prior} 项"
                             else -> "已排入发送队列"
                         }
@@ -1362,9 +1385,11 @@ class SyncService : BackupForegroundService() {
                         val reserved = activeUploads.flatMapTo(HashSet()) { it.ids }
                         val exclusive = pending.any { it.target?.startsWith('@') == true }
                         for (lane in lanes) {
-                            if (activeUploads.size >= rules.maxChannels) break
+                            val archive = lane.first().archive
+                            if (activeUploads.count { it.archive == archive } >= (if (archive) 1 else rules.maxChannels)) continue
                             val target = lane.first().target
-                            if (activeUploads.any { it.exclusive || exclusive || it.target == target }) continue
+                            if (activeUploads.any { it.archive == archive && (it.exclusive || exclusive || it.target == target) ||
+                                    it.archive != archive && (it.exclusive || exclusive) && it.target != target }) continue
                             if (target in missingHeads || waitsForHistory(target)) continue
                             val candidates = lane.asSequence()
                                 .filter { !holds.blocks(it.item.id, it.channelKey) && (it.target == null || it.target !in blocked.keys) }
@@ -1382,7 +1407,7 @@ class SyncService : BackupForegroundService() {
                                 }
                                 .takeWhile { it.item.id !in reserved }
                                 .takeWhile { it.routeToken == first.routeToken }
-                                .take(16).toList()
+                                .take(if (archive) 1 else 16).toList()
                             if (ready.isEmpty()) continue
                             val task = object : FutureTask<Unit>({
                                 val uploadLock = getSystemService(PowerManager::class.java)
@@ -1396,7 +1421,7 @@ class SyncService : BackupForegroundService() {
                             }, Unit) {
                                 override fun done() { events.offer(Unit) }
                             }
-                            activeUploads.add(ActiveUpload(target, exclusive, ready.mapTo(HashSet()) { it.item.id }, task))
+                            activeUploads.add(ActiveUpload(target, exclusive, archive, ready.mapTo(HashSet()) { it.item.id }, task))
                             ready.mapTo(reserved) { it.item.id }
                             workers.execute(task)
                         }
@@ -1404,13 +1429,15 @@ class SyncService : BackupForegroundService() {
                         val readyLanes = lanes.filterNot { it.first().target in missingHeads }
                         for (lane in readyLanes) {
                             completion.submit {
-                                sendLane(phase, epoch, db, config, rules, rate, lane, changing, networkRetries, nextRetry, waitingCount, blocked, holds,
-                                    authProblem, renewWakeLock)
+                                val (archives, regular) = lane.partition { it.archive }
+                                if (regular.isNotEmpty()) sendLane(phase, epoch, db, config, rules, rate, regular, changing,
+                                    networkRetries, nextRetry, waitingCount, blocked, holds, authProblem, renewWakeLock)
                                 // 本目标完成就放行，不等其他历史目标的慢回执。未完成、重试、拒绝及残缺盘点保留屏障。
                                 val target = lane.first().target
-                                if (!partialScan && target != null && target !in blocked.keys &&
-                                    lane.all { it.target == target && it.queueId !in changing.keys && it.queueId !in networkRetries.keys } &&
-                                    synchronized(stateLock) { lane.none { it.queueId in phase.queue.ids } }) {
+                                val clear = regular.all { it.queueId !in changing.keys && it.queueId !in networkRetries.keys } &&
+                                    synchronized(stateLock) { regular.none { it.queueId in phase.queue.ids } }
+                                if (!partialScan && target != null && target !in blocked.keys && clear &&
+                                    lane.all { it.target == target }) {
                                     synchronized(startLock) {
                                         if (phase.epoch == epoch) {
                                             priority = priority?.minus(target)
@@ -1418,6 +1445,8 @@ class SyncService : BackupForegroundService() {
                                         }
                                     }
                                 }
+                                if (clear && archives.isNotEmpty()) sendLane(phase, epoch, db, config, rules, rate, archives,
+                                    changing, networkRetries, nextRetry, waitingCount, blocked, holds, authProblem, renewWakeLock)
                             }
                         }
                         repeat(readyLanes.size) {
@@ -1511,12 +1540,36 @@ class SyncService : BackupForegroundService() {
             phase.rechecks = null
             refreshRechecks()
             if (feed != null) {
+                regularLiveTargets = emptySet()
                 liveFeed = null
                 feed.close()
             }
             workers.shutdownNow()
             phase.senders.forEach { it.cancel() }
             awaitWorkers(workers)
+        }
+    }
+
+    /** 普通文件占一个发送轮次。分卷只在单卷发送期间持有锁和并发名额。 */
+    private inner class TransferTurn(private val target: String?) {
+        private val mutex = targetLocks.computeIfAbsent(target.orEmpty()) { ReentrantLock(true) }
+        private var held = false
+
+        fun acquire() {
+            mutex.lockInterruptibly()
+            try {
+                permits.acquire()
+                held = true
+            } finally {
+                if (!held) mutex.unlock()
+            }
+        }
+
+        fun release() {
+            if (!held) return
+            held = false
+            permits.release()
+            mutex.unlock()
         }
     }
 
@@ -1658,7 +1711,7 @@ class SyncService : BackupForegroundService() {
                 }
             }
             val retry = ChangingFile.afterNetworkError(networkRetries[entry.queueId], SystemClock.elapsedRealtime())
-            networkRetries[entry.queueId] = retry.copy(target = entry.target,
+            networkRetries[entry.queueId] = retry.copy(target = entry.target, archive = entry.archive,
                 waitingForNetwork = if (stage == UploadLogStage.CONNECT) connectionGeneration.get() else null)
             nextRetry.accumulateAndGet(retry.retryAt, ::minOf)
             db.noteUploadEvent(entry.item.id, entry.logScope, "retry", stage, issue)
@@ -1691,12 +1744,9 @@ class SyncService : BackupForegroundService() {
                 waitingRevision = entry.realtimeRevision
                 val realtimeStartedAt = if (waitingRevision != null) snapshot.realtimeStartedAtElapsedMs else null
                 // 两个调度循环共用全局并发预算和目标互斥锁。暂停时已经写入的请求须先落回执。
-                val mutex = targetLocks.computeIfAbsent(target.orEmpty()) { ReentrantLock(true) }
-                mutex.lockInterruptibly()
-                var acquired = false
+                val turn = TransferTurn(target)
                 try {
-                    permits.acquire()
-                    acquired = true
+                    if (!entry.archive) turn.acquire()
                     if (!allowed(target)) return
                     currentEntry = entry
                     stage(entry, "正在核对和读取本机原文件")
@@ -1705,16 +1755,27 @@ class SyncService : BackupForegroundService() {
                     val catchUp = entry.logScope == LogMediaScope.REALTIME &&
                         (entry.queuedAtResume || (item.added ?: Long.MAX_VALUE) < catchUpBefore)
                     if (entry.liveSlot != null) db.checkLiveTurn(item.id, checkNotNull(entry.channelKey))
-                    val resend = retryId != null || entry.queueId in networkRetries.keys || catchUp ||
+                    val resend = entry.archive || entry.liveSlot?.deferred == true ||
+                        retryId != null || entry.queueId in networkRetries.keys || catchUp ||
                         entry.liveSlot?.originalModified != null ||
                         (entry.liveSlot?.attempts ?: 0) > 0
                     val access = GalleryAttachmentAccess.current(this)
                     activeAttachment = access
-                    upload(db, entry, transport, rules, checkRoute, retryId, resend, access, dispatchedOrder, renewWakeLock) { transmitting = it }
+                    upload(db, entry, transport, rules, checkRoute, retryId, resend, access, dispatchedOrder,
+                        renewWakeLock, turn, { target != null && target in blocked.keys }) { transmitting = it }
+                    underestimated.remove(item.id, item)
                     changing.remove(entry.queueId)
                     networkRetries.remove(entry.queueId)
                     progress(entry, "ok", realtimeStartedAt)
                     leaveQueue(entry.queueId, completed = true)
+                } catch (_: NeedsArchive) {
+                    // 尚未发请求。释放本轮名额，让后面的普通文件先走，不消耗补发次数。
+                    underestimated[item.id] = item
+                    if (entry.liveSlot != null) db.deferLiveArchives(listOf(item.id to checkNotNull(entry.channelKey)))
+                    stage(entry, "实际大小超过整发门槛，改为分卷补发")
+                    nextRetry.set(0L)
+                    events.offer(Unit)
+                    return
                 } catch (limit: LiveQueueSkip) {
                     finishSkipped(entry, limit)
                 } catch (_: EarlierLiveItemQueued) {
@@ -1835,7 +1896,7 @@ class SyncService : BackupForegroundService() {
                     if (retry != null) {
                         db.noteUploadEvent(item.id, entry.logScope, "retry", UploadLogStage.READ_RETRY,
                             UploadIssue.of(failure.code))
-                        changing[entry.queueId] = retry.copy(target = target)
+                        changing[entry.queueId] = retry.copy(target = target, archive = entry.archive)
                         stage(entry, if (failure.code == "MEDIA-INCOMPLETE") "文件还在写入，写完后自动发送"
                             else "本机文件尚未稳定可读，等待重新读取")
                         liveFeed?.refresh()
@@ -1868,8 +1929,7 @@ class SyncService : BackupForegroundService() {
                     progress(entry, failure.status)
                     leaveQueue(entry.queueId, completed = true)
                 } finally {
-                    if (acquired) permits.release()
-                    mutex.unlock()
+                    turn.release()
                     currentEntry = null
                     activeAttachment = null
                     waitingRevision = null
@@ -1887,6 +1947,7 @@ class SyncService : BackupForegroundService() {
         db: SyncDbHelper, entry: RoutedItem, transport: TelegramSender, rules: SyncRules,
         checkRoute: () -> Unit, retryId: Long?, resend: Boolean, access: GalleryAttachmentAccess,
         dispatchedOrder: LiveOrderSnapshot?, keepAwake: () -> Unit,
+        turn: TransferTurn, targetBlocked: () -> Boolean,
         onTransmit: (Boolean) -> Unit
     ) {
         val (item, local, channel) = entry
@@ -1897,7 +1958,7 @@ class SyncService : BackupForegroundService() {
         }
         val target = channel ?: throw MediaFailure("未配置 ${local.year} 年转发目标", "skip", code = "TARGET-MISSING")
         val targetKey = checkNotNull(entry.channelKey)
-        var digest = galleryRevisionDigest(item, access)
+        val digest = galleryRevisionDigest(item, access)
         // 原件复核摘要含相册行号，不能用于辨认同一文件重新登记。复用同一遍读取计算内容摘要。
         val bytesHash = if (entry.liveSlot != null) java.security.MessageDigest.getInstance("SHA-256") else null
         fun checkAttachmentAccess() {
@@ -1936,7 +1997,7 @@ class SyncService : BackupForegroundService() {
                 val latest = checkNotNull(liveOrderSnapshot)
                 if (latest.liveVersion != liveFeed?.latest?.liveVersion) throw EarlierLiveItemQueued()
                 if (latest !== dispatchedOrder && (!latest.stillIncludes(entry) ||
-                        latest.hasNewPredecessor(entry, checkNotNull(dispatchedOrder), liveOrder)))
+                        !entry.archive && latest.hasNewPredecessor(entry, checkNotNull(dispatchedOrder), liveOrder)))
                     throw EarlierLiveItemQueued()
             }
         }
@@ -2027,7 +2088,27 @@ class SyncService : BackupForegroundService() {
                 }
             }
         }
+        fun acquireVolume() {
+            // 不打断已在发送的请求。卷间礼让普通队列，持续拍摄时也给大文件保留进度。
+            if (entry.liveSlot != null) awaitLiveOrder()
+            val until = SystemClock.elapsedRealtime() + 15_000L
+            while (true) {
+                checkActive()
+                checkRoute()
+                turn.acquire()
+                // 等待上一条回执期间，调度器可能又登记了普通照片。拿到锁后必须重查。
+                if (target !in regularLiveTargets || SystemClock.elapsedRealtime() >= until) break
+                turn.release()
+                Thread.sleep(100)
+            }
+            if (targetBlocked()) throw SyncPhaseChanged()
+            checkActive()
+            checkApprovedRoute()
+            if (entry.liveSlot != null) awaitLiveOrder()
+            checkLiveOrder()
+        }
         fun deliverVolumes() {
+            stage(entry, "正在准备分卷，普通文件可继续发送")
             // 超限文件分卷发送原件。第一遍完整读取：得到与原件发送时相同的校验值（检查点、去重、改动核对）和 ZIP 所需的 CRC。
             val crc = java.util.zip.CRC32()
             var length = 0L
@@ -2078,9 +2159,8 @@ class SyncService : BackupForegroundService() {
                             }
                             if (index == layout.count) break
                             val volume = SplitVolume(index, layout.count)
+                            acquireVolume()
                             checkStillWanted(revision, contentDigest)
-                            checkLiveOrder()
-                            if (entry.liveSlot != null) awaitLiveOrder()
                             if (index == 1 && retryId == null) sendDividerIfNeeded(db, entry, transport, checkApprovedRoute, onTransmit)
                             stage(entry, "正在上传分卷 ${volume.index}/${volume.count}")
                             try {
@@ -2102,10 +2182,12 @@ class SyncService : BackupForegroundService() {
                             rememberCloudCopy(staged, volume, layout)
                             progress.mark(progressKey, index)
                         } finally {
+                            turn.release()
                             if (staged !== last) staged.delete()
                         }
                     }
                 }
+                acquireVolume()
                 deliver(checkNotNull(last), layout.volumeName(layout.count), revision, contentDigest,
                     SplitVolume(layout.count, layout.count), layout)
             } finally {
@@ -2113,7 +2195,7 @@ class SyncService : BackupForegroundService() {
             }
             progress.clear(progressKey)
         }
-        if (SplitArchive.needed(item.size)) return deliverVolumes()
+        if (entry.archive) return deliverVolumes()
         var delivering = false
         try {
             OriginalMediaStage.withStaged(cacheDir, {
@@ -2126,15 +2208,14 @@ class SyncService : BackupForegroundService() {
                     annotation = mediaAnnotations.describe(item, captionTime(), rules)
                 }
             }) { staged, _ ->
+                if (SplitArchive.needed(staged.length())) throw NeedsArchive()
                 delivering = true
                 deliver(staged, item.name, digest.galleryHex(), bytesHash?.galleryHex())
             }
         } catch (failure: MediaFailure) {
-            // 相册登记的大小可能比实际小。此时还没有发送任何内容，从头计算校验值后改为分卷。
+            // 相册登记的大小可能比实际小。改进分卷队列重新核对，不在普通队列内直接发送。
             if (delivering || failure.code != "MEDIA-SIZE") throw failure
-            digest = galleryRevisionDigest(item, access)
-            bytesHash?.reset()
-            deliverVolumes()
+            throw NeedsArchive()
         }
     }
 
@@ -2155,6 +2236,8 @@ class SyncService : BackupForegroundService() {
         if (dividerKey in rejectedTextDividers) return
         val state = db.getChannelState(target)
         val previous = state.lastDividerDate ?: state.lastMediaDate
+        // 较早的大文件在新日期之后补发时，不再插一条旧日期分割线。
+        if (entry.archive && previous != null && date.toString() < previous) return
         val divider = dividerFor(date, previous) ?: return
         if (db.hasPendingDivider(dividerKey.first, dividerKey.second)) return
         try {

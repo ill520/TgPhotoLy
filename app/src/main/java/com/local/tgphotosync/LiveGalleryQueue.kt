@@ -6,7 +6,7 @@ import androidx.core.database.sqlite.transaction
 
 internal data class LiveQueueSlot(
     val modified: Long, val rowId: Long, val discovered: Long, val attempts: Int, val skipped: Boolean,
-    val originalModified: Long? = null
+    val originalModified: Long? = null, val deferred: Boolean = false
 )
 
 private data class PriorLiveRequest(val at: Long, val revision: String?)
@@ -100,7 +100,7 @@ internal fun SyncDbHelper.liveQueueSlots(entries: List<Pair<MediaItem, String>>,
         val slots = hashMapOf<Pair<String, String>, LiveQueueSlot>()
         val lastTimes = mutableMapOf<String, Pair<Long, Long>>()
         fun lastAttempt(key: String) = lastTimes.getOrPut(key) {
-            db.rawQuery("""SELECT modified,row_id FROM live_send_queue WHERE channel_key=? AND attempts>0
+            db.rawQuery("""SELECT modified,row_id FROM live_send_queue WHERE channel_key=? AND attempts>0 AND compress_deferred=0
                 AND modified IS NOT NULL ORDER BY modified DESC,row_id DESC,media_id DESC LIMIT 1""", arrayOf(key)).use {
                 if (it.moveToFirst()) it.getLong(0) to it.getLong(1) else -1L to -1L
             }
@@ -110,11 +110,11 @@ internal fun SyncDbHelper.liveQueueSlots(entries: List<Pair<MediaItem, String>>,
             for (batch in entries.chunked(400)) {
                 val ids = batch.map { it.first.id }.distinct().toTypedArray()
                 val params = ids.joinToString(",") { "?" }
-                db.rawQuery("""SELECT media_id,channel_key,modified,row_id,discovered,attempts,skipped,original_modified
+                db.rawQuery("""SELECT media_id,channel_key,modified,row_id,discovered,attempts,skipped,original_modified,compress_deferred
                     FROM live_send_queue WHERE media_id IN ($params)""", ids).use { c ->
                     while (c.moveToNext()) slots[c.getString(0) to c.getString(1)] =
                         LiveQueueSlot(c.getLong(2), c.getLong(3), c.getLong(4), c.getInt(5), c.getInt(6) != 0,
-                            if (c.isNull(7)) null else c.getLong(7))
+                            if (c.isNull(7)) null else c.getLong(7), c.getInt(8) != 0)
                 }
                 // 首次扫描可能只拿到入库时间，下一轮才有真实保存时间。只允许未发送的文件前移，
                 // 不越过已发位置、补发位置，也不因相机补写而把队首挪到后面。
@@ -197,13 +197,29 @@ internal fun SyncDbHelper.alreadyDeliveredCopy(item: MediaItem, key: String, con
         arrayOf(key, contentDigest, item.id, item.modified.toString(), item.name, item.name)).use { it.moveToFirst() }
 }
 
-// One indexed lookup per recipient and batch. Use the same frozen order again at the first body write.
+// 普通文件越过分卷前先持久化让行标记。恢复时不能把有意让行误判成迟到。
+internal fun SyncDbHelper.deferLiveArchives(entries: List<Pair<String, String>>) {
+    if (entries.isEmpty()) return
+    val db = writableDatabase
+    db.transaction {
+        db.compileStatement("""UPDATE live_send_queue SET compress_deferred=1
+            WHERE media_id=? AND channel_key=? AND skipped=0 AND compress_deferred=0""").use { update ->
+            for ((id, key) in entries) {
+                update.bindString(1, id)
+                update.bindString(2, key)
+                update.executeUpdateDelete()
+            }
+        }
+    }
+}
+
+// 分卷的发送位置不能倒过来影响普通媒体的时间顺序。
 private const val LAST_LIVE_REQUEST = """LEFT JOIN (
     SELECT modified AS last_time,row_id AS last_row,media_id AS last_id
-    FROM live_send_queue WHERE channel_key=? AND attempts>0 AND modified IS NOT NULL
+    FROM live_send_queue WHERE channel_key=? AND attempts>0 AND compress_deferred=0 AND modified IS NOT NULL
     ORDER BY modified DESC,row_id DESC,media_id DESC LIMIT 1
 ) ON 1"""
-// 因压缩让路的超限视频不按「发现过晚」跳过：压好后作为补发件送出，其余文件的顺序规则不变。
+// 分卷让行后作为补发件送出，其余文件的顺序规则不变。
 private const val LIVE_LATE = """(compress_deferred=0 AND (last_time>modified OR
     (last_time=modified AND (last_row>row_id OR (last_row=row_id AND last_id>media_id)))))"""
 

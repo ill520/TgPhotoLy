@@ -102,7 +102,9 @@ internal object RecordingHistory {
                 }
                 if (queued.isNotEmpty()) Thread.sleep(RecordingRelay.stableMs)
                 val stable = snapshot().toHashSet()
-                for ((index, file) in candidates.withIndex()) {
+                // 两次快照和所有原件的指纹仍在首个请求前固定。普通录音先发，各队内保持录制顺序。
+                val (archives, ordinary) = candidates.partition { SplitArchive.needed(it.size) }
+                for ((index, file) in (ordinary + archives).withIndex()) {
                     if (Thread.currentThread().isInterrupted) throw InterruptedException()
                     status = app.getString(R.string.recording_batch_progress, index + 1, candidates.size)
                     val fingerprint = queued.remove(file)

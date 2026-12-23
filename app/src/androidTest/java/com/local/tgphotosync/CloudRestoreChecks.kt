@@ -569,6 +569,7 @@ private fun checkLocalOriginals(ctx: Context) {
     val name = "cloud-original-${System.nanoTime()}.jpg"
     val bytes = jpeg()
     val row = checkNotNull(ctx.contentResolver.insert(collection, ContentValues().apply {
+        put(MediaStore.MediaColumns.IS_PENDING, 1)
         put(MediaStore.MediaColumns.DISPLAY_NAME, name)
         put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
         put(MediaStore.MediaColumns.RELATIVE_PATH, "DCIM/Camera/")
@@ -576,6 +577,10 @@ private fun checkLocalOriginals(ctx: Context) {
     val previous = RecordingAccess.source
     try {
         checkNotNull(ctx.contentResolver.openOutputStream(row)).use { it.write(bytes) }
+        // 明确发布合成原件，避免媒体库尚未登记写入后的长度就开始核对。
+        check(ctx.contentResolver.update(row, ContentValues().apply {
+            put(MediaStore.MediaColumns.IS_PENDING, 0)
+        }, null, null) == 1)
         fun target(id: String, file: String = name, size: Long = bytes.size.toLong(), savedAt: Long = 0) =
             CloudTarget(id, "k", 7, file, size, null, CloudForm.DOCUMENT, 1, savedAt)
         val number = android.content.ContentUris.parseId(row)

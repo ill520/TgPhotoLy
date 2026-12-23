@@ -1,6 +1,7 @@
 package com.local.tgphotosync
 
 import android.app.Instrumentation
+import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -29,13 +30,15 @@ import java.util.Random
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.zip.CRC32
 import java.util.zip.ZipFile
 import java.util.zip.ZipInputStream
 import javax.net.ssl.HttpsURLConnection
 
-/** 超限文件分卷：标准解压器能还原原件、各卷按顺序送达且整件只算一次、限流中断后从下一卷继续。全程离线。 */
+/** 超限文件分卷：普通照片优先、分卷按序续传且整件只算一次、标准解压器能还原原件。全程离线。 */
 internal fun checkSplitArchive(test: Instrumentation, output: Bundle) {
     val ctx = test.targetContext
     check(Build.VERSION.SDK_INT >= 30 && Build.HARDWARE == "ranchu")
@@ -71,11 +74,16 @@ internal fun checkSplitArchive(test: Instrumentation, output: Bundle) {
     check(RealtimeSyncSettings.setTarget(ctx, target, token))
     val previousSources = RealtimePhotoSources.load(ctx)
     val prefix = "tg-split-archive-${UUID.randomUUID()}-"
+    val seedName = prefix + "seed.jpg"
     val bigName = prefix + "large.jpg"
     val smallName = prefix + "after.jpg"
+    val duringName = prefix + "during.jpg"
     val hiddenName = prefix + "hidden.jpg"
     val big = noiseJpeg(420, seed = 7)
     val small = noiseJpeg(16, seed = 9)
+    val photos = mapOf(seedName to noiseJpeg(16, seed = 8), smallName to small, duringName to noiseJpeg(16, seed = 10))
+    val releaseSeed = CountDownLatch(1)
+    val releaseFirstVolume = CountDownLatch(1)
     // 测试中把数百 KB 的照片当作超限文件、每卷 96 KB；正式运行默认为 49.5 MiB 门槛和 19 MiB 每卷。
     SplitArchive.threshold = 200L * 1024
     SplitArchive.volumeBytes = 96L * 1024
@@ -118,6 +126,9 @@ internal fun checkSplitArchive(test: Instrumentation, output: Bundle) {
         val document = wire.substringAfter("filename=\"").substringAfter("\r\n\r\n")
             .removeSuffix("\r\n--$boundary--\r\n").toByteArray(Charsets.ISO_8859_1)
         attempts.add(name)
+        // 两次都等调度器看见新照片才给回执，不依赖模拟器扫描速度。
+        if (name == seedName) check(releaseSeed.await(45, TimeUnit.SECONDS))
+        if (name == "$bigName.zip.001") check(releaseFirstVolume.await(45, TimeUnit.SECONDS))
         // 第 2 卷第一次上传时模拟 Telegram 限流 1 秒，核对恢复后不重发第 1 卷。
         if (name == "$bigName.zip.002" && rateLimited.compareAndSet(false, true)) {
             return@interceptSplitReceipts 429 to
@@ -128,7 +139,7 @@ internal fun checkSplitArchive(test: Instrumentation, output: Bundle) {
             return@interceptSplitReceipts 429 to
                 """{"ok":false,"error_code":429,"description":"Too Many Requests: retry after 1","parameters":{"retry_after":1}}"""
         }
-        check(name == smallName || name.startsWith("$bigName.zip.")) { "收到未登记的测试媒体 $name" }
+        check(name in photos || name.startsWith("$bigName.zip.")) { "收到未登记的测试媒体 $name" }
         captions[name] = caption
         received[name] = document
         arrived.add(name)
@@ -152,6 +163,8 @@ internal fun checkSplitArchive(test: Instrumentation, output: Bundle) {
     }
     check(RealtimePhotoSources.save(ctx, setOf(PhotoOrigin.CAMERA)))
     Closeable {
+        releaseSeed.countDown()
+        releaseFirstVolume.countDown()
         SplitArchive.load(ctx)
         SyncService.wakeWindowMs = 15 * 60_000L
         ctx.stopService(intent)
@@ -169,7 +182,7 @@ internal fun checkSplitArchive(test: Instrumentation, output: Bundle) {
         SyncService::class.java.getDeclaredField("connectionRetry\$delegate").apply { isAccessible = true }
             .set(service, lazyOf(TelegramConnectionRetry({})))
 
-        fun publish(name: String, bytes: ByteArray) {
+        fun publish(name: String, bytes: ByteArray): Long {
             val collection = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
             val row = checkNotNull(resolver.insert(collection, ContentValues().apply {
                 put(MediaStore.MediaColumns.DISPLAY_NAME, name)
@@ -180,15 +193,37 @@ internal fun checkSplitArchive(test: Instrumentation, output: Bundle) {
             rows.add(SyntheticPhotoRow(row, name, "DCIM/Camera/"))
             checkNotNull(resolver.openOutputStream(row)).use { it.write(bytes) }
             check(resolver.update(row, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null) == 1)
-        }
-        publish(bigName, big)
-        Thread.sleep(1_100)
-        publish(smallName, small)
-        await("分卷与后续照片全部送达", 120_000) {
-            arrived.size == volumeCount + 1 && SyncService.snapshot.uploaded == 2
+            return ContentUris.parseId(row)
         }
         val names = (1..volumeCount).map { String.format(java.util.Locale.ROOT, "%s.zip.%03d", bigName, it) }
-        check(arrived.toList() == names + smallName) { "送达顺序不符：$arrived" }
+        SyncDbHelper(ctx).use { store ->
+            fun awaitQueued(name: String, row: Long) {
+                await("$name 已入队并过写入防抖期", 15_000) {
+                    store.readableDatabase.rawQuery("""SELECT discovered FROM live_send_queue
+                        WHERE row_id=? AND channel_key=? AND attempts=0 AND skipped=0""",
+                        arrayOf(row.toString(), telegramChannelKey(target))).use {
+                        it.moveToFirst() && System.currentTimeMillis() - it.getLong(0) >= LIVE_IMAGE_QUIET_MS
+                    }
+                }
+            }
+            // 先占住同一目标，让先保存的大图和稍后保存的小图同时具备发送条件。
+            publish(seedName, photos.getValue(seedName))
+            await("首张照片等待回执") { seedName in attempts }
+            awaitQueued(bigName, publish(bigName, big))
+            awaitQueued(smallName, publish(smallName, small))
+            releaseSeed.countDown()
+            await("首卷等待回执") { names.first() in attempts }
+            check(arrived.toList() == listOf(seedName, smallName)) { "大图挡住了后来的小图：$attempts" }
+            // 首卷已发送，新的普通照片应先于第 2 卷的首次尝试，而非仅在限流后插入。
+            awaitQueued(duringName, publish(duringName, photos.getValue(duringName)))
+            releaseFirstVolume.countDown()
+        }
+        await("普通照片与分卷全部送达", 120_000) {
+            arrived.size == volumeCount + photos.size && SyncService.snapshot.uploaded == photos.size + 1
+        }
+        val firstFour = listOf(seedName, smallName, names.first(), duringName)
+        check(attempts.take(4) == firstFour) { "分卷未给新照片让行：$attempts" }
+        check(arrived.toList() == firstFour + names.drop(1)) { "送达顺序不符：$arrived" }
         check(SyncService.snapshot.failed == 0)
         // 原件逐字节还原。
         val joined = ByteArrayOutputStream().apply { names.forEach { write(received.getValue(it)) } }.toByteArray()
@@ -204,23 +239,27 @@ internal fun checkSplitArchive(test: Instrumentation, output: Bundle) {
             check(caption.contains("7-Zip") == (i == 0)) { "只有第 1 卷说明解压方法：$caption" }
             check(received.getValue(name).size <= SplitArchive.volumeBytes)
         }
-        check(!captions.getValue(smallName).contains("分卷"))
+        photos.forEach { (name, bytes) ->
+            check(!captions.getValue(name).contains("分卷") && received.getValue(name).contentEquals(bytes))
+        }
         SyncDbHelper(ctx).use { store ->
             // 送达的每一卷和单张照片都留下取回凭证，校验值来自原件。
             val saved = store.restorableCloudFiles().associateBy { it.target.name }
-            check(saved.keys == setOf(bigName, smallName)) { "取回凭证不符：${saved.keys}" }
+            check(saved.keys == photos.keys + bigName) { "取回凭证不符：${saved.keys}" }
             val volumes = saved.getValue(bigName)
             check(volumes.target.form == CloudForm.VOLUMES && volumes.target.size == big.size.toLong() &&
                 volumes.target.crc == CRC32().apply { update(big) }.value)
             check(store.cloudParts(volumes.id).map { it.file.fileId } == names.map { "id-$it" })
-            check(saved.getValue(smallName).target.crc == CRC32().apply { update(small) }.value)
+            photos.forEach { (name, bytes) ->
+                check(saved.getValue(name).target.crc == CRC32().apply { update(bytes) }.value)
+            }
             check(store.readableDatabase.rawQuery("SELECT COUNT(*) FROM pending_delivery", null).use {
                 it.moveToFirst() && it.getInt(0) == 0
             })
         }
         check(ctx.cacheDir.listFiles().orEmpty().none { it.name.startsWith("split-") }) { "分卷暂存文件未清理" }
         check(ctx.getSharedPreferences("split_archive_progress", Context.MODE_PRIVATE).all.isEmpty()) { "分卷进度未清除" }
-        output.putString("split_archive_delivered", "PASS: $volumeCount volumes delivered in order before the later photo, counted as one upload, reassembled byte-identically, temporary files and progress cleared")
+        output.putString("split_archive_delivered", "PASS: 同目标小图先于大图，首卷途中新增照片先于第 2 卷，$volumeCount 卷按序送达且仅计一件，原件逐字节还原，暂存和进度已清理")
 
         check(attempts.count { it == names[0] } == 1) { "限流恢复后重发了第 1 卷：$attempts" }
         check(attempts.count { it == names[1] } == 2) { "第 2 卷应在限流后重发一次：$attempts" }
@@ -241,7 +280,7 @@ internal fun checkSplitArchive(test: Instrumentation, output: Bundle) {
         val before = arrived.size
         Thread.sleep(1_100)
         publish(hiddenName, hidden)
-        await("登记大小偏小的文件改为分卷", 120_000) { SyncService.snapshot.uploaded == 3 }
+        await("登记大小偏小的文件改为分卷", 120_000) { SyncService.snapshot.uploaded == photos.size + 2 }
         check(arrived.drop(before) == (1..5).map { "$hiddenName.zip.00$it" }) { "分卷不符：${arrived.drop(before)}" }
         SyncDbHelper(ctx).use { store ->
             val actual = java.security.MessageDigest.getInstance("SHA-256").apply { update(hidden) }.hexDigest()
