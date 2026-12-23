@@ -24,6 +24,7 @@ import java.net.Proxy
 import java.net.URL
 import java.net.URLConnection
 import java.net.URLStreamHandler
+import java.security.MessageDigest
 import java.security.cert.Certificate
 import java.time.LocalDateTime
 import java.util.Random
@@ -353,6 +354,32 @@ private fun checkHugeArchive(output: Bundle) {
     output.putString("split_archive_unlimited", "PASS: 4.2 GiB 合成原件按 Zip64 分 227 卷，流式还原后大小和校验值一致；100 GiB 的布局、命名和分组连续")
 }
 
+/** 分卷第一遍保留相册行版本前缀，另算纯内容摘要。录音可不需要任何摘要。 */
+private fun checkArchiveMeasurement(bytes: ByteArray, crc: Long) {
+    fun sha() = MessageDigest.getInstance("SHA-256")
+    val prefix = byteArrayOf(1, 2, 3)
+    val revision = sha().apply { update(prefix) }
+    val content = sha()
+    val measured = SplitArchive.measure(ByteArrayInputStream(bytes), "无法读取媒体内容。", revision, content) {}
+    check(measured.size == bytes.size.toLong() && measured.crc == crc)
+    check(revision.digest().contentEquals(sha().digest(prefix + bytes)))
+    check(content.digest().contentEquals(sha().digest(bytes)))
+    check(SplitArchive.measure(ByteArrayInputStream(bytes), "无法读取录音", null) {} == measured)
+
+    val broken = object : InputStream() {
+        override fun read(): Int = throw IOException()
+    }
+    val failure = runCatching { SplitArchive.measure(broken, "无法读取录音", null) {} }.exceptionOrNull()
+    check(failure is MediaFailure && failure.code == "MEDIA-READ" && failure.reason == "无法读取录音")
+    var checks = 0
+    val stopped = runCatching {
+        SplitArchive.measure(ByteArrayInputStream(bytes), "无法读取录音", null) {
+            if (++checks == 2) throw InterruptedException()
+        }
+    }.exceptionOrNull()
+    check(stopped is InterruptedException && checks == 2)
+}
+
 private fun checkSplitFormat(context: Context) {
     // 门槛与上限。没有设置过时，49.5 MiB 以内整个发送；打开「便于取回」后超过 20 MB 就切卷。
     context.getSharedPreferences(SyncConfig.PREFS_NAME, Context.MODE_PRIVATE).edit().remove("restorable_volumes").commit()
@@ -376,6 +403,7 @@ private fun checkSplitFormat(context: Context) {
     val name = "测试 照片.jpg"
     val bytes = ByteArray(300_001).also { Random(3).nextBytes(it) }
     val crc = CRC32().apply { update(bytes) }.value
+    checkArchiveMeasurement(bytes, crc)
     SplitArchive.volumeBytes = 64L * 1024
     try {
         // 小文件强制使用 Zip64，用系统解压器核对目录部分也能读。
@@ -424,14 +452,17 @@ private fun checkSplitFormat(context: Context) {
 
         // 原件在两遍读取之间变化：拒绝写出中央目录。
         val changed = bytes.copyOf().also { it[150_000] = (it[150_000] + 1).toByte() }
-        fun rejects(input: ByteArray): Boolean = try {
+        fun rejects(input: ByteArray, confirmed: Int = 0): Boolean = try {
             val again = SplitArchiveWriter(layout, ByteArrayInputStream(input)) {}
-            (1..layout.count).forEach { again.write(it, ByteArrayOutputStream()) }
+            (1..confirmed).forEach { again.verifyConfirmed(it) }
+            (confirmed + 1..layout.count).forEach { again.write(it, ByteArrayOutputStream()) }
             false
         } catch (failure: MediaFailure) {
             failure.code == "MEDIA-CHANGED"
         }
         check(rejects(changed)) { "内容变化未被拒绝" }
+        check(!rejects(bytes, layout.count - 1)) { "断点之前的原件校验失败" }
+        check(rejects(changed, layout.count - 1)) { "已确认分卷中的改动没有被检测到" }
         check(rejects(bytes + byteArrayOf(1))) { "文件变长未被拒绝" }
         check(rejects(bytes.copyOf(bytes.size - 1))) { "文件变短未被拒绝" }
     } finally {

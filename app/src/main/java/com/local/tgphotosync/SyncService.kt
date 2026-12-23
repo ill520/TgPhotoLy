@@ -2,7 +2,6 @@ package com.local.tgphotosync
 
 import android.app.Notification
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.database.ContentObserver
@@ -19,7 +18,6 @@ import android.os.Looper
 import android.os.SystemClock
 import android.os.PowerManager
 import android.widget.Toast
-import androidx.core.app.NotificationCompat
 import java.io.File
 import java.io.IOException
 import java.time.Instant
@@ -41,42 +39,6 @@ import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 
-internal data class SyncSnapshot(
-    val status: String = "未运行", val detail: String = "等待启动",
-    val uploaded: Int = 0, val skipped: Int = 0, val failed: Int = 0, val total: Int = 0,
-    val running: Boolean = false, val scanned: Boolean = false,
-    val imageCount: Int = 0, val videoCount: Int = 0,
-    val volumeSummary: String = "", val scanComplete: Boolean = false, val filtered: Int = 0,
-    val mode: SyncMode? = null,
-    val realtimeStartedAtElapsedMs: Long? = null,
-    // 与文件的修改时间比较须用墙钟。仅在第一方向真正开启时更新。
-    val recordingStartedAtMs: Long? = null,
-    val realtimeUploadedImages: Int = 0,
-    val realtimeUploadedVideos: Int = 0,
-    val realtimeScanSummary: String = "",
-    val backfillCount: Int = 0,
-    val historyWaitingLiveCount: Int = 0,
-    val pendingReviewTargets: Int = 0,
-    val waitingForReceiptReview: Boolean = false,
-    val rejectedTargets: Int = 0,
-    val recheckTargets: Int = 0,
-    val checkingTargets: Boolean = false,
-    val connectionWait: String? = null,
-    val queueHead: MediaQueueTrace? = null,
-    val targetHeads: Map<String, MediaQueueTrace> = emptyMap()
-) {
-    val displayStatus: String get() = if (connectionWait != null) "等待网络" else status
-    val displayDetail: String get() = connectionWait ?: detail
-    val queueHeadReason: String? get() = queueHead?.description(connectionWait, SystemClock.elapsedRealtime())
-    fun targetQueueDetails(context: Context): String? {
-        if (targetHeads.size < 2) return null
-        val now = SystemClock.elapsedRealtime()
-        return targetHeads.entries.joinToString("\n") { (target, head) ->
-            "${context.savedForwardingTargetLabel(target)} · ${head.description(connectionWait, now)}"
-        }
-    }
-}
-
 class SyncService : BackupForegroundService() {
     /** Android 12 及以下：服务里的文字跟随应用内选择的语言。 */
     override fun attachBaseContext(newBase: Context) {
@@ -87,8 +49,8 @@ class SyncService : BackupForegroundService() {
         internal const val CHANNEL = "tg_photo_sync_channel"
         internal const val ACTION_RESUME_AFTER_BOOT = "com.local.tgphotosync.RESUME_AFTER_BOOT"
         internal const val ACTION_START_REALTIME = "com.local.tgphotosync.START_REALTIME"
-        private const val ACTION_PAUSE = "com.local.tgphotosync.PAUSE"
-        private const val ACTION_END_HISTORY_PRIORITY = "com.local.tgphotosync.END_HISTORY_PRIORITY"
+        internal const val ACTION_PAUSE = "com.local.tgphotosync.PAUSE"
+        internal const val ACTION_END_HISTORY_PRIORITY = "com.local.tgphotosync.END_HISTORY_PRIORITY"
         private const val NOTIFICATION = 1001
         private const val FAILURE_NOTIFICATION = 1002
         const val EXTRA_SHOW_LOG = "com.local.tgphotosync.SHOW_LOG"
@@ -2017,6 +1979,14 @@ class SyncService : BackupForegroundService() {
         }
         // 原件与分卷的最后一卷共用同一套检查点、去重与发送流程，校验值始终来自原件。
         // 摘要对象取值后会清空，只能由调用方取一次再传进来。
+        // 普通原件、前置卷和最后一卷使用同一套退让规则。日期分割线有单独的送达记录。
+        fun onMediaRetry(phase: UploadLogStage, issue: UploadIssue) {
+            if (phase == UploadLogStage.CONNECT && (entry.liveSlot != null || !resend))
+                throw RetryGalleryConnection(issue)
+            if (phase == UploadLogStage.RESPONSE && issue.code == "TG-429")
+                throw RetryGalleryConnection(issue, phase)
+            db.noteUploadEvent(item.id, entry.logScope, "retry", phase, issue)
+        }
         fun deliver(staged: File, sendName: String, revision: String, contentDigest: String?,
                     volume: SplitVolume? = null, archive: SplitArchiveLayout? = null) {
             checkStillWanted(revision, contentDigest)
@@ -2071,13 +2041,8 @@ class SyncService : BackupForegroundService() {
                             reserveMediaAttempt()
                             recordObservedStage(db, entry, MediaTraceStage.REQUEST)
                             stage(entry, "正在上传媒体")
-                        }, beforeGalleryAttempt = ::beforeGalleryAttempt, onRetry = { phase, issue ->
-                            if (phase == UploadLogStage.CONNECT && (entry.liveSlot != null || !resend))
-                                throw RetryGalleryConnection(issue)
-                            if (phase == UploadLogStage.RESPONSE && issue.code == "TG-429")
-                                throw RetryGalleryConnection(issue, phase)
-                            db.noteUploadEvent(item.id, entry.logScope, "retry", phase, issue)
-                        }, videoMime = videoMime, fallbackCaption = annotation.telegramCaption(true, volume).takeIf { entry.liveSlot != null })
+                        }, beforeGalleryAttempt = ::beforeGalleryAttempt, onRetry = ::onMediaRetry,
+                        videoMime = videoMime, fallbackCaption = annotation.telegramCaption(true, volume).takeIf { entry.liveSlot != null })
                     rememberCloudCopy(staged, volume, archive)
                 } catch (failure: MediaFailure) {
                     // An established connection can repeatedly fail while opening its output stream.
@@ -2109,31 +2074,21 @@ class SyncService : BackupForegroundService() {
         }
         fun deliverVolumes() {
             stage(entry, "正在准备分卷，普通文件可继续发送")
-            // 超限文件分卷发送原件。第一遍完整读取：得到与原件发送时相同的校验值（检查点、去重、改动核对）和 ZIP 所需的 CRC。
-            val crc = java.util.zip.CRC32()
-            var length = 0L
+            lateinit var measurement: SplitArchive.Measurement
             mediaReader.read(item, access) { input ->
-                val original = java.security.DigestInputStream(input, digest)
-                val counted = if (bytesHash == null) original else java.security.DigestInputStream(original, bytesHash)
-                val buffer = ByteArray(64 * 1024)
-                while (true) {
+                measurement = SplitArchive.measure(input, "无法读取媒体内容。", digest, bytesHash) {
                     checkActive()
                     checkRoute()
-                    val count = try { counted.read(buffer) } catch (_: IOException) {
-                        throw MediaFailure("无法读取媒体内容。")
-                    }
-                    if (count < 0) break
-                    crc.update(buffer, 0, count)
-                    length += count
                 }
                 annotation = mediaAnnotations.describe(item, captionTime(), rules)
             }
             val revision = digest.galleryHex()
             val contentDigest = bytesHash?.galleryHex()
+            val (length, crc) = measurement
             val progress = SplitArchiveProgress(this)
             // 已有断点时沿用当时的卷大小，升级或改设置后不会把两种切法拼在一起。
-            val (progressKey, volumeSize) = SplitArchive.resume(progress, "gallery:${item.id}", length, crc.value, targetKey)
-            val layout = SplitArchiveLayout(item.name, length, crc.value, captionTime(), volumeSize)
+            val (progressKey, volumeSize) = SplitArchive.resume(progress, "gallery:${item.id}", length, crc, targetKey)
+            val layout = SplitArchiveLayout(item.name, length, crc, captionTime(), volumeSize)
             val confirmed = progress.sent(progressKey).coerceAtMost(layout.count - 1)
             var last: File? = null
             try {
@@ -2144,7 +2099,7 @@ class SyncService : BackupForegroundService() {
                         // 超大文件会传很久，每卷续一次防休眠，熄屏后也不会中途停住。
                         keepAwake()
                         if (index <= confirmed) {
-                            writer.write(index, DiscardingOutput)
+                            writer.verifyConfirmed(index)
                             continue
                         }
                         val staged = try { File.createTempFile("split-", ".part", cacheDir) } catch (_: IOException) {
@@ -2168,13 +2123,7 @@ class SyncService : BackupForegroundService() {
                                     annotation.telegramCaption(resend, volume), staged, null, false, {}, {}, onStart = {
                                         checkActive()
                                         checkApprovedRoute()
-                                    }, onRetry = { phase, issue ->
-                                        if (phase == UploadLogStage.CONNECT && (entry.liveSlot != null || !resend))
-                                            throw RetryGalleryConnection(issue)
-                                        if (phase == UploadLogStage.RESPONSE && issue.code == "TG-429")
-                                            throw RetryGalleryConnection(issue, phase)
-                                        db.noteUploadEvent(item.id, entry.logScope, "retry", phase, issue)
-                                    }, fallbackCaption = annotation.telegramCaption(true, volume))
+                                    }, onRetry = ::onMediaRetry, fallbackCaption = annotation.telegramCaption(true, volume))
                             } catch (unconfirmed: DeliveryUnconfirmed) {
                                 // 前面的卷没有单独的送达检查点：回执不明时按网络问题稍后重发本卷，最多多出一份同名分卷。
                                 throw MediaFailure(unconfirmed.reason, code = "NET-BODY")
@@ -2333,44 +2282,8 @@ class SyncService : BackupForegroundService() {
         synchronized(stateLock) { if (!stopped) snapshot = transform(snapshot) }
     }
 
-    private fun notification(text: String): Notification {
-        val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
-        val pause = PendingIntent.getService(
-            this, 2, Intent(this, SyncService::class.java).setAction(ACTION_PAUSE), PendingIntent.FLAG_IMMUTABLE
-        )
-        // 只有同一接收方等待。锁屏公开版本不显示积压数或文件信息。
-        val waitingForHistory = sessionMode == SyncMode.COMBINED && !finishing
-        val realtimeOnly = sessionMode == SyncMode.REALTIME_ONLY && !finishing
-        val endHistory = PendingIntent.getService(
-            this, 3, Intent(this, SyncService::class.java).setAction(ACTION_END_HISTORY_PRIORITY), PendingIntent.FLAG_IMMUTABLE
-        )
-        fun base() = NotificationCompat.Builder(this, CHANNEL)
-            .setSilent(true)
-            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-            .setContentTitle(when {
-                realtimeOnly -> getString(R.string.sync_notice_realtime_active)
-                waitingForHistory -> getString(R.string.sync_notice_waiting_history_title)
-                else -> getString(R.string.sync_notification_title, getString(R.string.app_name))
-            })
-            .setSmallIcon(android.R.drawable.stat_sys_upload).setOngoing(true)
-            .setOnlyAlertOnce(true).setContentIntent(open)
-            .apply { if (waitingForHistory) addAction(0, getString(R.string.sync_notice_end_history_action), endHistory) }
-            .addAction(0, getString(R.string.dashboard_pause), pause)
-        if (realtimeOnly) {
-            val publicNotice = base().build()
-            return base().setPublicVersion(publicNotice).setVisibility(NotificationCompat.VISIBILITY_PRIVATE).build()
-        }
-        val publicNotice = base().setContentText(getString(if (waitingForHistory)
-            R.string.sync_notice_waiting_history else R.string.sync_notice_active)).build()
-        val count = snapshot.historyWaitingLiveCount
-        val shown = RuntimeText.display(if (waitingForHistory) {
-            val summary = if (count < 0) getString(R.string.overview_history_live_checking)
-                else getString(R.string.overview_history_live_waiting, count)
-            summary + "\n" + text
-        } else text)
-        return base().setContentText(shown).setStyle(NotificationCompat.BigTextStyle().bigText(shown))
-            .setPublicVersion(publicNotice).setVisibility(NotificationCompat.VISIBILITY_PRIVATE).build()
-    }
+    private fun notification(text: String): Notification =
+        syncProgressNotice(text, sessionMode.takeUnless { finishing }, snapshot.historyWaitingLiveCount)
 
     private fun notifyStatus(force: Boolean = false) {
         synchronized(stateLock) {
@@ -2393,34 +2306,7 @@ class SyncService : BackupForegroundService() {
             if (stopped || !manager.areNotificationsEnabled()) return
             recentFailureNotices.entries.removeAll { it.value <= now }
             if (recentFailureNotices.putIfAbsent(scope to reason, now + 60_000L) != null) return
-            val intent = Intent(this, MainActivity::class.java)
-                .putExtra(EXTRA_REJECTED_TARGET, targetRejected)
-                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                .putExtra(EXTRA_SHOW_LOG, true)
-                .putExtra(EXTRA_LOG_SCOPE, scope.name)
-                .putExtra(EXTRA_LOG_PENDING, needsVerification)
-                .putExtra(EXTRA_REJECTED_TOKEN, rejectedToken)
-            val request = when {
-                targetRejected -> 40 + scope.ordinal
-                rejectedToken -> 30 + scope.ordinal
-                else -> 10 + 2 * scope.ordinal + if (needsVerification) 1 else 0
-            }
-            val open = PendingIntent.getActivity(this, request, intent, PendingIntent.FLAG_IMMUTABLE)
-            val title = when {
-                targetRejected -> R.string.divider_target_rejected_title
-                needsVerification -> R.string.sync_verification_title
-                else -> R.string.sync_failure_title
-            }
-            fun base() = NotificationCompat.Builder(this, CHANNEL)
-                .setSilent(true)
-                .setContentTitle(getString(title, getString(R.string.app_name)))
-                .setContentText(getString(if (targetRejected) R.string.divider_target_rejected_notice
-                    else R.string.trace_notification_check_log))
-                .setSmallIcon(android.R.drawable.stat_notify_error)
-                .setOnlyAlertOnce(true)
-                .setAutoCancel(true)
-                .setContentIntent(open)
-            val notice = base().setVisibility(NotificationCompat.VISIBILITY_SECRET).build()
+            val notice = syncFailureNotice(scope, needsVerification, rejectedToken, targetRejected)
             manager.notify(FAILURE_NOTIFICATION, notice)
         }
     }
@@ -2458,9 +2344,3 @@ class SyncService : BackupForegroundService() {
 /** 实时同步：年份和照片 / 视频规则照旧，截屏与否只由实时来源勾选决定。 */
 internal fun allowsLive(rules: SyncRules, sources: Set<PhotoOrigin>, year: Int, item: MediaItem): Boolean =
     item.origin in sources && rules.allows(year, item.image, screenshot = false)
-
-/** 已确认送达的分卷只需重新读一遍做校验，写入这里直接丢弃。 */
-private object DiscardingOutput : java.io.OutputStream() {
-    override fun write(b: Int) = Unit
-    override fun write(b: ByteArray, off: Int, len: Int) = Unit
-}

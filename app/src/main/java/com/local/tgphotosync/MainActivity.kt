@@ -14,10 +14,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.provider.Settings
-import android.text.SpannableString
-import android.text.Spanned
 import android.text.method.PasswordTransformationMethod
-import android.text.style.RelativeSizeSpan
 import android.transition.AutoTransition
 import android.transition.TransitionManager
 import android.view.MotionEvent
@@ -138,8 +135,7 @@ class MainActivity : AppCompatActivity(), PinEditor {
     private var preparingHomeSession = false
     private var countingHomeSession = false
     private var nextCountRead = 0L
-    private lateinit var sessionCounts: TextView
-    private lateinit var btnRealtime: Button
+    private lateinit var homeSyncViews: HomeSyncViews
     private lateinit var homeSyncContent: RealtimePhotoSourceControls
     private var recordingAccessReminded = false
     private var shownWarningReasons: List<Int>? = null
@@ -148,7 +144,6 @@ class MainActivity : AppCompatActivity(), PinEditor {
     private var setupSeenIncomplete = false
     private lateinit var overviewBackgroundStatus: TextView
     private lateinit var overviewBackgroundDetails: TextView
-    private lateinit var homeSyncIndicator: SyncStatusIndicator
     private lateinit var btnSave: Button
     private lateinit var btnToggleToken: ImageButton
     private var tokenGuideOrigin: Page? = null
@@ -350,17 +345,12 @@ class MainActivity : AppCompatActivity(), PinEditor {
         historyRecordsHost = findViewById(R.id.historyRecordsHost)
         btnStart = findViewById(R.id.btnStart)
         btnStop = findViewById(R.id.btnStop)
-        btnRealtime = findViewById(R.id.btnOverviewRealtime)
-        sessionCounts = findViewById(R.id.tvHomeSessionCounts)
+        homeSyncViews = HomeSyncViews(this, numberFormat)
         val content = findViewById<View>(R.id.homeSyncContent)
         homeSyncContent = RealtimePhotoSourceControls(content, onChange = ::refreshUi)
         homeTransferAlerts = HomeTransferAlerts(this, diagnosticsExecutor, ::openTransferLog)
         overviewBackgroundStatus = findViewById(R.id.tvOverviewBackgroundStatus)
         overviewBackgroundDetails = findViewById(R.id.tvOverviewBackgroundDetails)
-        homeSyncIndicator = findViewById(R.id.homeSyncIndicator)
-        // 首次收到会话状态前不显示共用指示器默认的暂停图标，也不占用计数行。
-        homeSyncIndicator.isVisible = false
-        sessionCounts.isVisible = false
         btnSave = findViewById(R.id.btnSaveSettings)
         btnToggleToken = findViewById(R.id.btnToggleToken)
         btnMediaLocation = findViewById(R.id.btnMediaLocation)
@@ -419,7 +409,7 @@ class MainActivity : AppCompatActivity(), PinEditor {
                     refreshUi()
                 }.show()
         }
-        btnRealtime.setOnClickListener {
+        homeSyncViews.realtimeButton.setOnClickListener {
             GlassWindowHelper.tapFeedback(it)
             when {
                 homePhotosRunning() -> toggleRealtimeSync()
@@ -1471,7 +1461,9 @@ class MainActivity : AppCompatActivity(), PinEditor {
             else -> R.string.dashboard_configure
         }))
         btnStop.isVisible = historySession
-        renderGallerySchedule(state, historySession)
+        if (currentPage == Page.HOME || currentPage == Page.OVERVIEW) {
+            homeSyncViews.renderSchedule(state, historySession, onHome = currentPage == Page.HOME)
+        }
         renderTargetRecheck(state)
         // 运行时“暂停历史补传”已经会放行实时队列。仅在整个服务暂停后提供单独解除优先的入口。
         findViewById<View>(R.id.btnEndHistoryPriority).isVisible = currentPage == Page.OVERVIEW &&
@@ -1567,52 +1559,15 @@ class MainActivity : AppCompatActivity(), PinEditor {
         renderMediaCounts(counts)
     }
 
-    private fun renderGallerySchedule(state: SyncSnapshot, historySession: Boolean) {
-        val onHome = currentPage == Page.HOME
-        if (!onHome && currentPage != Page.OVERVIEW) return
-        val schedule = findViewById<TextView>(if (onHome) R.id.homeGallerySchedule else R.id.historyGallerySchedule)
-        schedule.isVisible = historySession
-        if (!historySession) return
-        // 主页只代表窗口 1，不能把窗口 2 单独运行显示成主页实时同步已开启。
-        val combined = state.mode == SyncMode.COMBINED && (!onHome || state.realtimeStartedAtElapsedMs != null)
-        schedule.updateText(buildList {
-            add(getString(R.string.overview_history_running))
-            if (combined) {
-                val count = state.historyWaitingLiveCount
-                add(if (count < 0) getString(R.string.overview_history_live_checking)
-                    else getString(R.string.overview_history_live_waiting, count))
-                add(getString(R.string.sync_notice_waiting_history))
-                if (onHome) add(getString(R.string.overview_pause_live_hint))
-            }
-            if (!onHome) add(getString(R.string.overview_pause_history_hint))
-        }.joinToString("\n"))
-    }
-
     private var flight: StarFlightScene? = null
 
     private fun renderRealtimeButton(state: SyncSnapshot) {
-        val startedAt = state.realtimeStartedAtElapsedMs
-        btnRealtime.isEnabled = !preparingHomeSession && !waitingForPermission
-        val running = startedAt != null
-        btnRealtime.isActivated = running
-        val showSpinner = running && flight == null
-        homeSyncIndicator.isVisible = showSpinner
-        homeSyncIndicator.setRunning(showSpinner)
-        val elapsed = startedAt?.let { ((SystemClock.elapsedRealtime() - it) / 1_000L).coerceAtLeast(0L) }
-        if (elapsed == null) {
-            btnRealtime.updateText(getString(R.string.overview_realtime_start))
-        } else {
-            // 第二行用小一号字显示本次已开启时长（时:分:秒），每次刷新界面时更新。
-            val label = getString(if (state.mode == SyncMode.COMBINED) R.string.overview_pause_live
-                else R.string.overview_realtime_pause)
-            val text = label + "\n" + getString(R.string.overview_realtime_elapsed,
-                elapsed / 3_600, elapsed / 60 % 60, elapsed % 60)
-            if (!text.contentEquals(btnRealtime.text)) {
-                btnRealtime.text = SpannableString(text).apply {
-                    setSpan(RelativeSizeSpan(0.8f), label.length + 1, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                }
-            }
+        val elapsed = state.realtimeStartedAtElapsedMs?.let {
+            ((SystemClock.elapsedRealtime() - it) / 1_000L).coerceAtLeast(0L)
         }
+        val running = elapsed != null
+        homeSyncViews.renderButton(elapsed, state.mode,
+            enabled = !preparingHomeSession && !waitingForPermission, starry = flight != null)
         flight?.let {
             val changed = it.running != running
             it.render(elapsed, realtimeConfigIssue == null && !needsSave && savedToken.isNotEmpty())
@@ -1624,16 +1579,14 @@ class MainActivity : AppCompatActivity(), PinEditor {
             StarryDecor.refreshSourceLock(this, liveRouteEditBlocked(this, LiveRouteSlot.FIRST))
         }
         // 星空在暂停后另有“上次已同步”摘要。普通主题只在实时同步期间显示本次计数。
+        val sessionCounts = homeSyncViews.sessionCounts
         sessionCounts.isVisible = running || flight?.started == true
         if (!sessionCounts.isVisible) {
             nextCountRead = 0
             return
         }
-        fun display(value: HomeSessionCounts.Totals) {
-            val label = if (!running && flight?.started == true) R.string.flight_previous else R.string.home_session_counts
-            val text = getString(label, numberFormat.format(value.photos), numberFormat.format(value.videos))
-            if (sessionCounts.text.toString() != text) sessionCounts.text = StarryDecor.highlightNumbers(this, text)
-        }
+        fun display(value: HomeSessionCounts.Totals) =
+            homeSyncViews.renderCounts(value, previous = !running && flight?.started == true)
         display(homeTotals.totals)
         if (running && nextCountRead == Long.MAX_VALUE) nextCountRead = 0
         if (!countingHomeSession && SystemClock.elapsedRealtime() >= nextCountRead) {
@@ -1927,10 +1880,6 @@ class MainActivity : AppCompatActivity(), PinEditor {
     }
 
     private fun formatCount(value: Int?, unknown: String): String = value?.let { numberFormat.format(it) } ?: unknown
-
-    private fun TextView.updateText(value: String) {
-        if (text.toString() != value) text = value
-    }
 
     private fun renderMediaCounts(counts: GalleryCounts?) {
         val hasAccess = hasFullMediaAccess(this)

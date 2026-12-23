@@ -314,7 +314,7 @@ flowchart LR
 
 正式包签名：设置环境变量 `TGPHOTOLY_SIGNING_DIR`，指向一个只放一个 `.p12` 证书和 `signing.properties`（含 `storePassword`、`keyAlias`、`keyPassword`）的本机目录。签名文件不要放进仓库。
 
-离线自动测试见 [qa/README.md](qa/README.md)。
+修改功能前可先看[代码导航与回归清单](docs/maintenance.md)，离线自动测试见 [qa/README.md](qa/README.md)。
 
 ## 许可证
 

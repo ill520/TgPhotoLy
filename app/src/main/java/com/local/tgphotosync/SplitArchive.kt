@@ -60,6 +60,27 @@ internal object SplitArchive {
     /** 超过当前单文件门槛时改用分卷。 */
     fun needed(size: Long) = size > threshold
 
+    data class Measurement(val size: Long, val crc: Long)
+
+    /** 第一遍只顺序读一次。传入的摘要可能已有相册版本信息，不在这里重置或取值。 */
+    fun measure(
+        input: InputStream, readError: String, digest: MessageDigest?, contentDigest: MessageDigest? = null,
+        checkActive: () -> Unit
+    ): Measurement {
+        val crc = CRC32()
+        val buffer = ByteArray(64 * 1024)
+        var size = 0L
+        while (true) {
+            checkActive()
+            val count = try { input.read(buffer) } catch (_: IOException) { throw MediaFailure(readError) }
+            if (count < 0) return Measurement(size, crc.value)
+            digest?.update(buffer, 0, count)
+            contentDigest?.update(buffer, 0, count)
+            crc.update(buffer, 0, count)
+            size += count
+        }
+    }
+
     /** 同一原件、同一接收方的进度键。原件内容（大小与 CRC）变化时自然换成新键，从第 1 卷重新发送。 */
     fun progressKey(source: String, size: Long, crc: Long, target: String, volume: Long = VOLUME_BYTES): String {
         // 旧版固定 48 MiB，键里没有卷大小。其他卷大小单独成键，两种切法的断点不会混用。
@@ -161,6 +182,14 @@ internal class SplitArchiveWriter(
     private val buffer = ByteArray(64 * 1024)
     private var position = 0L
     private var next = 1
+
+    /** 断点之前的卷也必须参与第二遍完整性校验，但无需落盘。 */
+    fun verifyConfirmed(index: Int) = write(index, Discard)
+
+    private object Discard : OutputStream() {
+        override fun write(b: Int) = Unit
+        override fun write(b: ByteArray, off: Int, len: Int) = Unit
+    }
 
     fun write(index: Int, out: OutputStream) {
         check(index == next) { "分卷必须按顺序写出" }
