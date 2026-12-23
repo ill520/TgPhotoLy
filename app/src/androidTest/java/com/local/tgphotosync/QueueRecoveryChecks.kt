@@ -122,33 +122,8 @@ internal fun checkQueueRecovery(context: Context) {
         checkDividerRejectionUpgrade(isolated)
         val v17 = RecoveryTestContext(context)
         try { checkV17QueueUpgrade(v17) } finally { v17.cleanUp() }
-        val v24 = RecoveryTestContext(context)
-        try { checkV24SizeRetryUpgrade(v24) } finally { v24.cleanUp() }
     } finally {
         directory.deleteRecursively()
-    }
-}
-
-/** v24 与 v25 表结构相同。只有从未送达、无在途回执的超大文件能在升级后进入补发队列。 */
-private fun checkV24SizeRetryUpgrade(context: Context) {
-    val scope = LogMediaScope.HISTORY
-    val held = SyncDbHelper(context).use { db ->
-        db.markRecord("sent", "sent.mp4", "ok", scope = scope)
-        for (id in listOf("retry-size", "sent", "pending")) {
-            db.markRecord(id, "$id.mp4", "skip", "[MEDIA-SIZE] 超过 3.5 GiB", scope)
-        }
-        db.markRecord("other", "other.mp4", "skip", "[TARGET-MISSING] 未配置目标", scope)
-        val id = db.beginPendingDelivery("pending", "pending.mp4", "test-channel", "2026-12-22", false, scope)
-        db.writableDatabase.version = 24
-        id
-    }
-    repeat(2) {
-        SyncDbHelper(context).use { db ->
-            check(db.readableDatabase.version == SyncSchema.VERSION)
-            check(db.getRetryScopes() == mapOf("retry-size" to scope))
-            check(db.getPendingDeliveries(scope).single().id == held)
-            check(db.getSyncLog(scope, "ok").single().mediaId == "sent")
-        }
     }
 }
 

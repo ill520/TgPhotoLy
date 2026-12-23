@@ -6,6 +6,7 @@ import android.os.SystemClock
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
+import java.io.OutputStream
 import java.security.DigestInputStream
 import java.security.MessageDigest
 import java.time.Instant
@@ -489,20 +490,30 @@ internal class RecordingRelay(
             checkActive()
             yieldToOrdinary?.invoke(false)
         }
-        val (length, crc) = open(file).use { input ->
-            SplitArchive.measure(input, "无法读取录音", digest, checkActive = ::checkPreparing)
+        val crc = CRC32()
+        var length = 0L
+        val buffer = ByteArray(64 * 1024)
+        open(file).use { input ->
+            while (true) {
+                checkPreparing()
+                val count = try { input.read(buffer) } catch (_: IOException) { throw MediaFailure("无法读取录音", code = "MEDIA-READ") }
+                if (count < 0) break
+                crc.update(buffer, 0, count)
+                digest?.update(buffer, 0, count)
+                length += count
+            }
         }
         if (length != file.size) throw MediaFailure("录音仍在写入，稍后自动重试", code = "MEDIA-CHANGED")
         val progress = SplitArchiveProgress(context)
-        val (progressKey, volumeSize) = SplitArchive.resume(progress, "recording:${file.documentId}", length, crc, key)
-        val layout = SplitArchiveLayout(file.name, length, crc, time, volumeSize)
-        val cloud = cloudTarget(transport, file, key, CloudForm.VOLUMES, crc, layout.count)
+        val (progressKey, volumeSize) = SplitArchive.resume(progress, "recording:${file.documentId}", length, crc.value, key)
+        val layout = SplitArchiveLayout(file.name, length, crc.value, time, volumeSize)
+        val cloud = cloudTarget(transport, file, key, CloudForm.VOLUMES, crc.value, layout.count)
         val confirmed = progress.sent(progressKey).takeIf { it in 0..layout.count } ?: 0
         var replyTo = if (confirmed > 0) progress.replyTo(progressKey) else null
         if (batch != null) checkDocument(file)
         open(file).use { input ->
             val writer = SplitArchiveWriter(layout, input, ::checkPreparing)
-            for (index in 1..confirmed) writer.verifyConfirmed(index)
+            for (index in 1..confirmed) writer.write(index, Discard)
             var first = confirmed + 1
             while (first <= layout.count) {
                 val range = recordingGroup(first, layout.count)
@@ -552,5 +563,11 @@ internal class RecordingRelay(
             }
         }
         return progressKey
+    }
+
+    /** 已确认送达的分卷只重新读一遍做校验，写入这里直接丢弃。 */
+    private object Discard : OutputStream() {
+        override fun write(b: Int) = Unit
+        override fun write(b: ByteArray, off: Int, len: Int) = Unit
     }
 }

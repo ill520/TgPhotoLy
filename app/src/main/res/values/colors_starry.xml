@@ -12,6 +12,14 @@
     <color name="starry_success">#7BE9CF</color>
     <color name="starry_card_fill">#EF1F1C3C</color>
     <color name="starry_card_stroke">#2BCAC3FF</color>
+    <color name="starry_tile_on_fill">#C20C2D73</color>
+    <color name="starry_tile_on_stroke">#CC3D9BFF</color>
+    <color name="starry_tile_on_halo">#332F8BFF</color>
+    <color name="starry_tile_off_fill">#990A1A4A</color>
+    <color name="starry_tile_off_stroke">#4D5A78B8</color>
     <color name="starry_tile_pressed">#33FFFFFF</color>
+    <color name="starry_badge_fill">#45E6F7</color>
+    <color name="starry_badge_ink">#03113A</color>
+    <color name="starry_ring">#8093A7D4</color>
     <color name="starry_telegram">#2AA3EF</color>
 </resources>
