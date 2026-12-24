@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingHorizontal="@dimen/ui_space_24"
+        android:paddingBottom="@dimen/ui_space_8">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/ui_space_8"
+            android:accessibilityHeading="true"
+            android:text="@string/log_filter_kind"
+            android:textColor="@color/app_ink_soft"
+            android:textSize="@dimen/ui_caption_text" />
+
+        <RadioGroup
+            android:id="@+id/logKindGroup"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+
+            <RadioButton
+                android:id="@+id/logKindAll"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="@dimen/ui_touch_target"
+                android:text="@string/log_kind_all"
+                android:textColor="@color/app_ink"
+                android:textSize="@dimen/ui_body_text" />
+
+            <RadioButton
+                android:id="@+id/logKindImage"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="@dimen/ui_touch_target"
+                android:text="@string/log_kind_image"
+                android:textColor="@color/app_ink"
+                android:textSize="@dimen/ui_body_text" />
+
+            <RadioButton
+                android:id="@+id/logKindVideo"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="@dimen/ui_touch_target"
+                android:text="@string/log_kind_video"
+                android:textColor="@color/app_ink"
+                android:textSize="@dimen/ui_body_text" />
+
+            <RadioButton
+                android:id="@+id/logKindAudio"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="@dimen/ui_touch_target"
+                android:text="@string/log_kind_audio"
+                android:textColor="@color/app_ink"
+                android:textSize="@dimen/ui_body_text" />
+        </RadioGroup>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/ui_space_8"
+            android:accessibilityHeading="true"
+            android:text="@string/log_filter_time"
+            android:textColor="@color/app_ink_soft"
+            android:textSize="@dimen/ui_caption_text" />
+
+        <RadioGroup
+            android:id="@+id/logTimeGroup"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+
+            <RadioButton
+                android:id="@+id/logTimeAll"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="@dimen/ui_touch_target"
+                android:text="@string/log_time_all"
+                android:textColor="@color/app_ink"
+                android:textSize="@dimen/ui_body_text" />
+
+            <RadioButton
+                android:id="@+id/logTimeToday"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="@dimen/ui_touch_target"
+                android:text="@string/log_time_today"
+                android:textColor="@color/app_ink"
+                android:textSize="@dimen/ui_body_text" />
+
+            <RadioButton
+                android:id="@+id/logTimeWeek"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="@dimen/ui_touch_target"
+                android:text="@string/log_time_week"
+                android:textColor="@color/app_ink"
+                android:textSize="@dimen/ui_body_text" />
+
+            <RadioButton
+                android:id="@+id/logTimeMonth"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="@dimen/ui_touch_target"
+                android:text="@string/log_time_month"
+                android:textColor="@color/app_ink"
+                android:textSize="@dimen/ui_body_text" />
+
+            <RadioButton
+                android:id="@+id/logTimeYear"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="@dimen/ui_touch_target"
+                android:text="@string/log_time_year"
+                android:textColor="@color/app_ink"
+                android:textSize="@dimen/ui_body_text" />
+
+            <RadioButton
+                android:id="@+id/logTimeCustom"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="@dimen/ui_touch_target"
+                android:text="@string/log_time_custom"
+                android:textColor="@color/app_ink"
+                android:textSize="@dimen/ui_body_text" />
+        </RadioGroup>
+    </LinearLayout>
+</ScrollView>

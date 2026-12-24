@@ -6,6 +6,7 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.database.SQLException
+import android.net.Uri
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
@@ -19,7 +20,11 @@ import java.util.concurrent.CopyOnWriteArraySet
 internal data class CloudJobState(
     val running: Boolean = false, val scanning: Boolean = false, val total: Int = 0, val done: Int = 0,
     val failed: Int = 0, val skipped: Int = 0, val name: String? = null, val percent: Int? = null,
+    /** 正在下载的文件编号。 */
+    val current: Long? = null,
     val checkedMessages: Long = 0, val found: Int = 0,
+    /** 只取回一个文件时，成功后可以直接打开的位置。 */
+    val savedUri: String? = null,
     /** 任务结束后的说明，运行中为空。 */
     val message: String? = null
 )
@@ -33,16 +38,54 @@ internal object CloudRestoreJob {
     fun observe(listener: () -> Unit) { listeners.add(listener) }
     fun stopObserving(listener: () -> Unit) { listeners.remove(listener) }
 
-    internal fun publish(next: CloudJobState) {
+    /** 任务运行时又点了取回的文件，按点击顺序接着下载。 */
+    private val queue = LinkedHashSet<Long>()
+    /** 批量取回的范围。服务与界面在同一进程，直接交接，避免成千上万个编号塞进系统消息。 */
+    @Volatile private var batch: ((SyncDbHelper) -> List<CloudFile>)? = null
+
+    internal fun publish(next: CloudJobState) = change { next }
+
+    /** 界面加入排队和后台更新进度会同时发生，读取和写回必须连在一起。 */
+    @Synchronized internal fun change(update: (CloudJobState) -> CloudJobState): Boolean {
+        val next = update(state)
+        if (next == state) return false
         state = next
         main.post { listeners.forEach { it() } }
+        return true
     }
 
-    /** 只取回指定的一个文件。用户已明确选择，手机里仍有原件时也照样取回。 */
-    fun restoreOne(context: Context, id: Long): Boolean = start(context, CloudRestoreService.ACTION_ONE) { putExtra("id", id) }
+    /** 只取回指定的一个文件。用户已明确选择，手机里仍有原件时也照样取回。已有取回任务时排到后面。 */
+    fun restoreOne(context: Context, id: Long): Boolean {
+        if (state.running) return enqueue(id)
+        return start(context, CloudRestoreService.ACTION_ONE) { putExtra("id", id) }
+    }
 
-    /** 取回全部尚未取回的文件，原件还在手机里的跳过。 */
-    fun restoreAll(context: Context): Boolean = start(context, CloudRestoreService.ACTION_ALL) {}
+    @Synchronized internal fun enqueue(id: Long): Boolean {
+        if (!state.running || state.scanning) return false
+        if (id != state.current && queue.add(id)) change { it.copy(total = it.total + 1) }
+        return true
+    }
+
+    @Synchronized internal fun nextQueued(): Long? = queue.firstOrNull()?.also(queue::remove)
+    @Synchronized internal fun clearQueue() = queue.clear()
+
+    /** 取回符合筛选条件、尚未取回的文件，原件还在手机里的跳过。默认全部。 */
+    fun restoreAll(context: Context, query: LogQuery = LogQuery(), view: CloudView = CloudView.ALL): Boolean =
+        startBatch(context) { it.restorableCloudFiles(query, view) }
+
+    /** 取回多选的文件，原件还在手机里的跳过。 */
+    fun restorePicked(context: Context, ids: Collection<Long>): Boolean {
+        val picked = ids.toList()
+        return startBatch(context) { db -> picked.mapNotNull(db::cloudFile) }
+    }
+
+    private fun startBatch(context: Context, files: (SyncDbHelper) -> List<CloudFile>): Boolean {
+        if (state.running) return false
+        batch = files
+        return start(context, CloudRestoreService.ACTION_ALL) {}
+    }
+
+    internal fun takeBatch(db: SyncDbHelper): List<CloudFile> = (batch ?: { it.restorableCloudFiles() }).also { batch = null }(db)
 
     /** 从已设置的接收方读取以前发送的内容，补录取回凭证。 */
     fun scan(context: Context): Boolean = start(context, CloudRestoreService.ACTION_SCAN) {}
@@ -68,6 +111,7 @@ class CloudRestoreService : Service() {
         const val ACTION_CANCEL = "cancel_restore"
         private const val NOTIFICATION = 1003
         private const val WAKE_MS = 30L * 60_000
+        private const val PROBLEM_LINES = 5
     }
 
     private var worker: Thread? = null
@@ -85,9 +129,18 @@ class CloudRestoreService : Service() {
         }
         SyncContinuity.ensureSyncNotificationChannel(this)
         startForeground(NOTIFICATION, notification())
-        if (worker != null) return START_NOT_STICKY
         val action = intent?.action
         val id = intent?.getLongExtra("id", 0L) ?: 0L
+        if (worker != null) {
+            // 连续快速点两个文件时，第二次请求可能在第一个任务登记前就已发出。
+            if (action == ACTION_ONE) CloudRestoreJob.enqueue(id)
+            return START_NOT_STICKY
+        }
+        launch(action, id)
+        return START_NOT_STICKY
+    }
+
+    private fun launch(action: String?, id: Long) {
         cancelled = false
         CloudRestoreJob.publish(CloudJobState(running = true, scanning = action == ACTION_SCAN))
         worker = Thread({
@@ -111,7 +164,6 @@ class CloudRestoreService : Service() {
             }
             Handler(Looper.getMainLooper()).post { finish(message) }
         }, "TgPhotoLy-restore").apply { start() }
-        return START_NOT_STICKY
     }
 
     private fun checkActive() {
@@ -120,22 +172,22 @@ class CloudRestoreService : Service() {
 
     private fun cancelWork() {
         cancelled = true
+        CloudRestoreJob.clearQueue()
         restorer?.cancel()
         worker?.interrupt()
     }
 
     private fun finish(message: String) {
         worker = null
-        CloudRestoreJob.publish(CloudRestoreJob.state.copy(running = false, percent = null, name = null, message = message))
+        // 任务收尾时才点的文件还在排队，接着处理。
+        CloudRestoreJob.nextQueued()?.takeUnless { cancelled }?.let { return launch(ACTION_ONE, it) }
+        CloudRestoreJob.change { it.copy(running = false, percent = null, name = null, current = null, message = message) }
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
 
     private fun update(force: Boolean = false, change: (CloudJobState) -> CloudJobState) {
-        val before = CloudRestoreJob.state
-        val next = change(before)
-        if (next == before) return
-        CloudRestoreJob.publish(next)
+        if (!CloudRestoreJob.change(change)) return
         val now = SystemClock.elapsedRealtime()
         if (!force && now < nextNotice) return
         nextNotice = now + 1_000
@@ -143,9 +195,12 @@ class CloudRestoreService : Service() {
     }
 
     private fun restore(db: SyncDbHelper, action: String?, id: Long, keepAwake: () -> Unit): String {
-        val files = if (action == ACTION_ONE) listOfNotNull(db.cloudFile(id)) else db.restorableCloudFiles()
+        val files = ArrayDeque(if (action == ACTION_ONE) listOfNotNull(db.cloudFile(id)) else CloudRestoreJob.takeBatch(db))
+        val explicit = HashSet<Long>()
+        val handled = HashSet<Long>()
+        if (action == ACTION_ONE) explicit += id
         if (files.isEmpty()) return getString(R.string.cloud_job_nothing)
-        update(force = true) { it.copy(total = files.size) }
+        update(force = true) { it.copy(total = it.total + files.size) }
         var renewAt = 0L
         val engine = CloudRestorer(applicationContext, ::checkActive, { done, total ->
             // 大文件下载时间可能超过一次防休眠的时长，下载期间每隔几分钟续一次。
@@ -159,32 +214,57 @@ class CloudRestoreService : Service() {
         })
         restorer = engine
         val originals = LocalOriginals(this)
-        var problem: String? = null
-        for (file in files) {
+        val problems = ArrayList<Pair<String?, String>>()
+        var stopped = false
+        var last: Uri? = null
+        while (!stopped) {
             checkActive()
+            // 排队的文件是用户逐个点的，放在当前这批之后。
+            val file = files.removeFirstOrNull() ?: run {
+                val next = CloudRestoreJob.nextQueued() ?: return@run null
+                explicit += next
+                db.cloudFile(next)
+            } ?: break
+            if (!handled.add(file.id)) {
+                update { it.copy(total = it.total - 1) }
+                continue
+            }
             keepAwake()
-            update(force = true) { it.copy(name = galleryLogName(file.target.name), percent = null) }
+            val name = galleryLogName(file.target.name)
+            update(force = true) { it.copy(name = name, percent = null, current = file.id) }
             // 批量取回只补手机里缺少的文件。
-            if (action != ACTION_ONE && originals.present(file.target)) {
+            if (file.id !in explicit && originals.present(file.target)) {
                 update { it.copy(skipped = it.skipped + 1) }
                 continue
             }
             try {
-                engine.restore(db, file)
+                last = engine.restore(db, file)
                 update { it.copy(done = it.done + 1) }
             } catch (failure: CloudFailure) {
-                problem = failure.describe(this)
+                problems += name to failure.describe(this)
                 update { it.copy(failed = it.failed + 1) }
                 // 空间、权限和网络问题会影响后面所有文件，继续只会重复失败。
-                if (failure.text in setOf(R.string.cloud_error_space, R.string.cloud_error_storage, R.string.cloud_error_permission,
-                        R.string.cloud_error_network)) break
+                stopped = failure.text in setOf(R.string.cloud_error_space, R.string.cloud_error_storage,
+                    R.string.cloud_error_permission, R.string.cloud_error_network)
             }
         }
+        if (stopped) CloudRestoreJob.clearQueue()
         val result = CloudRestoreJob.state
-        val summary = if (action == ACTION_ONE && problem == null) getString(R.string.cloud_job_one_done)
-            else if (action == ACTION_ONE) return checkNotNull(problem)
-            else getString(R.string.cloud_job_done, result.done, result.skipped, result.failed)
-        return listOfNotNull(summary, problem).joinToString("\n")
+        if (action == ACTION_ONE && result.total == 1) {
+            problems.firstOrNull()?.let { return it.second }
+            update { it.copy(savedUri = last?.toString()) }
+            return getString(R.string.cloud_job_one_done)
+        }
+        val left = result.total - result.done - result.skipped - result.failed
+        return buildList {
+            add(getString(R.string.cloud_job_done, result.done, result.skipped, result.failed))
+            if (left > 0) add(getString(R.string.cloud_job_left, left))
+            // 逐个说明没取回的文件和原因，过多时只列前几个。
+            problems.take(PROBLEM_LINES).forEach { (name, reason) ->
+                add(getString(R.string.cloud_job_problem, name ?: getString(R.string.failure_no_name), reason))
+            }
+            if (problems.size > PROBLEM_LINES) add(getString(R.string.cloud_job_more_problems, problems.size - PROBLEM_LINES))
+        }.joinToString("\n")
     }
 
     private fun scan(db: SyncDbHelper, keepAwake: () -> Unit): String {
@@ -224,8 +304,7 @@ class CloudRestoreService : Service() {
 
     override fun onDestroy() {
         cancelWork()
-        if (CloudRestoreJob.state.running) CloudRestoreJob.publish(CloudRestoreJob.state.copy(running = false,
-            message = getString(R.string.cloud_job_cancelled)))
+        CloudRestoreJob.change { if (it.running) it.copy(running = false, message = getString(R.string.cloud_job_cancelled)) else it }
         super.onDestroy()
     }
 }

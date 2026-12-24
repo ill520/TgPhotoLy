@@ -67,7 +67,7 @@ EXPECT = {
     "motion-photo": ("camera_placeholder_sizes", "partial_motion_clip", "camera_photo_routes", "live_photo_receipts"),
     "motion-photo-realtime": ("realtime_motion_photo",),
     "split-archive": ("split_archive_format", "split_archive_unlimited", "split_archive_fallback", "split_archive_delivered", "split_archive_resume", "recording_group_layout"),
-    "cloud-restore": ("cloud_ledger", "cloud_restore_volumes", "cloud_restore_single", "cloud_restore_enhanced", "cloud_restore_live",
+    "cloud-restore": ("cloud_ledger", "log_query", "log_tools", "cloud_restore_volumes", "cloud_restore_single", "cloud_restore_enhanced", "cloud_restore_live",
                       "cloud_history_scan", "cloud_restored_not_uploaded", "cloud_originals_skipped", "cloud_records_screen"),
     "recording-sync": ("recording_rules", "recording_realtime_delivery", "recording_access_lost", "recording_consent_and_year",
                        "recording_history_manual", "recording_history_changed", "recording_group_reply", "recording_archive_yield"),

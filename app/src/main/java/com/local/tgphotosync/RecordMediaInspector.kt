@@ -19,7 +19,7 @@ import java.io.FilterInputStream
 import java.io.IOException
 import java.io.InputStream
 
-internal class RecordMediaInspector(private val context: Context) {
+internal class RecordMediaInspector(private val context: Context, private val edge: Int = PREVIEW_EDGE) {
     internal data class Inspection(
         val media: Media? = null,
         val thumbnail: Bitmap? = null,
@@ -62,7 +62,7 @@ internal class RecordMediaInspector(private val context: Context) {
                 if (media.isImage) {
                     readImage(resolver, media, signal)
                 } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    resolver.loadThumbnail(media.uri, Size(PREVIEW_EDGE, PREVIEW_EDGE), signal)
+                    resolver.loadThumbnail(media.uri, Size(edge, edge), signal)
                 } else {
                     @Suppress("DEPRECATION")
                     MediaStore.Video.Thumbnails.getThumbnail(resolver, ContentUris.parseId(media.uri),
@@ -146,7 +146,7 @@ internal class RecordMediaInspector(private val context: Context) {
         if (options.outWidth <= 0 || options.outHeight <= 0 || size > 32_768 ||
             options.outWidth.toLong() * options.outHeight > 200_000_000) return null
         var sample = 1
-        while ((size + sample - 1) / sample > PREVIEW_EDGE) sample *= 2
+        while ((size + sample - 1) / sample > edge) sample *= 2
         signal.throwIfCanceled()
         val bitmap = resolver.openInputStream(media.uri)?.use {
             BitmapFactory.decodeStream(PreviewInput(it, signal), null,

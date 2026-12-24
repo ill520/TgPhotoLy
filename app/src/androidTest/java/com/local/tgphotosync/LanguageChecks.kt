@@ -45,7 +45,16 @@ internal fun checkEnglishInterface(test: Instrumentation, result: Bundle) {
             if (passed) return
             Thread.sleep(100)
         } while (SystemClock.elapsedRealtime() < end)
-        error("等待界面超时：$label")
+        var seen = ""
+        onMain {
+            seen = resumed.get()?.let { now ->
+                val pages = listOf(R.id.homeScreen, R.id.overviewScreen, R.id.recordsScreen, R.id.settingsScreen, R.id.helpScreen)
+                    .filter { now.findViewById<View>(it)?.isShown == true }.map(app.resources::getResourceEntryName)
+                "${now.javaClass.simpleName}@${System.identityHashCode(now)} destroyed=${now.isDestroyed} $pages " +
+                    now.findViewById<TextView>(R.id.btnSettingsLanguage)?.text
+            } ?: "没有前台页面"
+        }
+        error("等待界面超时：$label / $seen")
     }
     fun click(id: Int) = onMain {
         val view = resumed.get().findViewById<View>(id)
@@ -96,6 +105,11 @@ internal fun checkEnglishInterface(test: Instrumentation, result: Bundle) {
         click(R.id.navRecords)
         awaitScreen(R.id.recordsScreen)
         checkPage(R.id.recordsScreen)
+        for (tab in listOf(R.id.btnRecordCloud, R.id.btnRecordFailures, R.id.btnRecordPending)) {
+            // 主页内嵌的历史日志有同名按钮，这里只点当前页的。
+            onMain { check(resumed.get().findViewById<View>(R.id.recordsScreen).findViewById<View>(tab).performClick()) }
+            checkPage(R.id.recordsScreen)
+        }
         click(R.id.navSettings)
         awaitScreen(R.id.settingsScreen)
         checkPage(R.id.settingsScreen)
@@ -133,7 +147,13 @@ internal fun checkEnglishInterface(test: Instrumentation, result: Bundle) {
 
         // 切到中文：页面重建，设置页显示中文，代码提示保持中文原文。
         val english = resumed.get()
-        onMain { AppLanguage.select(app, AppLanguage.CHINESE) }
+        onMain {
+            // 切换生效前恰好有文字刷新时，不能把旧语言记住。
+            RuntimeText.reset()
+            check(RuntimeText.display("未运行") == "Not running")
+            AppLanguage.select(app, AppLanguage.CHINESE)
+            RuntimeText.display("未运行")
+        }
         await("切换到中文后设置页重建") {
             it !== english && it is MainActivity && it.findViewById<View>(R.id.settingsScreen).isShown &&
                 it.findViewById<TextView>(R.id.btnSettingsLanguage).text.toString() == "语言：简体中文"

@@ -80,22 +80,22 @@
     </com.local.tgphotosync.FrostedGlassLayout>
 
     <Button
+        android:id="@+id/btnClearQuery"
+        style="@style/Widget.TgPhotoLy.Secondary"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/ui_space_8"
+        android:maxLines="3"
+        android:text="@string/log_filter_clear"
+        android:visibility="gone" />
+
+    <Button
         android:id="@+id/btnCloudRestore"
         style="@style/Widget.TgPhotoLy.Secondary"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="@dimen/ui_space_8"
         android:maxLines="6"
-        android:visibility="gone" />
-
-    <Button
-        android:id="@+id/btnCloudScan"
-        style="@style/Widget.TgPhotoLy.Secondary"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="@dimen/ui_space_8"
-        android:maxLines="6"
-        android:text="@string/cloud_scan_action"
         android:visibility="gone" />
 
     <Button

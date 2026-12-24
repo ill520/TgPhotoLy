@@ -57,5 +57,44 @@
             android:textColor="@color/app_ink"
             android:textSize="@dimen/ui_body_text"
             android:visibility="gone" />
+
+        <Button
+            android:id="@+id/btnDetailOpen"
+            style="@style/Widget.TgPhotoLy.Secondary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/ui_space_8"
+            android:maxLines="3"
+            android:text="@string/cloud_open_file"
+            android:visibility="gone" />
+
+        <Button
+            android:id="@+id/btnDetailShare"
+            style="@style/Widget.TgPhotoLy.Secondary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/ui_space_8"
+            android:maxLines="3"
+            android:text="@string/cloud_share_file"
+            android:visibility="gone" />
+
+        <Button
+            android:id="@+id/btnDetailTelegram"
+            style="@style/Widget.TgPhotoLy.Secondary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/ui_space_8"
+            android:maxLines="3"
+            android:text="@string/cloud_open_telegram"
+            android:visibility="gone" />
+
+        <Button
+            android:id="@+id/btnDetailCopy"
+            style="@style/Widget.TgPhotoLy.Secondary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/ui_space_8"
+            android:maxLines="3"
+            android:text="@string/log_copy" />
     </LinearLayout>
 </ScrollView>

@@ -51,6 +51,9 @@ internal fun checkCloudRestore(test: Instrumentation, output: Bundle) {
     RecoveryTestContext(ctx).let { isolated ->
         try { checkCloudLedger(isolated) } finally { isolated.cleanUp() }
     }
+    RecoveryTestContext(ctx).let { isolated ->
+        try { checkLogQuery(isolated, output) } finally { isolated.cleanUp() }
+    }
     output.putString("cloud_ledger", "PASS: 23→25 只新增两张表且旧记录保留，凭证逐卷累积，内容变化时重新记录")
 
     check(ForwardingRoutes.saveBotToken(ctx, CLOUD_TOKEN, history = false))
@@ -98,6 +101,89 @@ private fun checkCloudLedger(isolated: RecoveryTestContext) {
         // 空回执和无效机器人编号不写入，也不抛出异常。
         db.noteCloudParts(target(6), 2, emptyList())
         check(checkNotNull(db.cloudFile(id)).storedParts == 1)
+    }
+}
+
+/** 搜索、筛选、统计、取回清单和导出，直接对数据库核对。 */
+private fun checkLogQuery(isolated: RecoveryTestContext, output: Bundle) {
+    val day = 86_400_000L
+    val base = 1_700_000_000_000L
+    SyncDbHelper(isolated).use { db ->
+        fun log(id: String, name: String?, status: String, at: Long, detail: String = "") =
+            db.writableDatabase.insertOrThrow("sync_log", null, ContentValues().apply {
+                put("media_id", id); put("file_name", name); put("status", status); put("detail", detail)
+                put("updated_at", at); put("log_scope", LogMediaScope.REALTIME.storedValue)
+            })
+        log("img_1", "海边 100%_a.JPG", "ok", base)
+        log("vid_2", "海边.mp4", "ok", base + day)
+        log("rec:3", "会议.m4a", "skip", base + 2 * day)
+        log("tg:c:4", "找回.MOV", "ok", base + 3 * day)
+        log("img_5", "=1+1\"x.png", "fail", base + 4 * day, "[TG-403]")
+        log("img_6", null, "fail", base + 5 * day)
+        log("img_7", "123456789:SecretSecretSecretSecret.jpg", "ok", base + 5 * day)
+        fun ids(query: LogQuery, status: String? = null) =
+            db.getSyncLog(LogMediaScope.REALTIME, status, 0, 50, query).map { it.mediaId }
+        check(ids(LogQuery("海边")) == listOf("vid_2", "img_1") && ids(LogQuery("100%_A.jpg")) == listOf("img_1"))
+        check(ids(LogQuery("' OR 1=1 --")).isEmpty() && ids(LogQuery("%")) == listOf("img_1") && ids(LogQuery("  ")).size == 7)
+        check(ids(LogQuery(kind = LogKind.VIDEO)) == listOf("tg:c:4", "vid_2") && ids(LogQuery(kind = LogKind.AUDIO)) == listOf("rec:3"))
+        check(ids(LogQuery(from = base + day, until = base + 3 * day)) == listOf("rec:3", "vid_2"))
+        check(ids(LogQuery("海", LogKind.IMAGE), "ok") == listOf("img_1") && ids(LogQuery(), "fail").size == 2)
+        check(db.logCounts(LogMediaScope.REALTIME) == LogCounts(4, 2, 1, 7))
+        check(db.logCounts(LogMediaScope.REALTIME, LogQuery("海边")) == LogCounts(2, 0, 0, 2))
+        check(db.logCounts(LogMediaScope.HISTORY) == LogCounts())
+
+        val limit = SplitArchive.DOWNLOAD_LIMIT_BYTES
+        fun cloud(id: String, channel: String, savedAt: Long, sizes: List<Long>, parts: Int = sizes.size, name: String = "$id.jpg") =
+            db.saveCloudParts(CloudTarget(id, channel, 7, name, 0, null, if (parts == 1) CloudForm.DOCUMENT else CloudForm.VOLUMES,
+                parts, savedAt), 1, sizes.mapIndexed { i, size -> StoredFile("$id-$channel-$i", i + 1L, size, StoredFile.DOCUMENT) })
+        cloud("img_a", "k1", base, listOf(10))
+        cloud("img_a", "k2", base, listOf(limit + 1))
+        cloud("vid_b", "k1", base + day, listOf(limit + 1))
+        cloud("vid_c", "k1", base + 2 * day, listOf(5, 5), parts = 3)
+        val done = cloud("img_d", "k1", base + 3 * day, listOf(20))
+        db.markCloudRestored(checkNotNull(db.cloudFile(done)), "content://x/1")
+        fun names(view: CloudView, query: LogQuery = LogQuery()) = db.cloudPage(query, view, 0, 50).map { it.target.mediaId }
+        check(names(CloudView.ALL) == listOf("img_d", "vid_c", "vid_b", "img_a")) { "${names(CloudView.ALL)}" }
+        check(names(CloudView.WAITING) == listOf("vid_b", "img_a") && names(CloudView.RESTORED) == listOf("img_d"))
+        // 有一份能直接下载就不算大文件，清单里也采用那一份。
+        check(names(CloudView.LARGE) == listOf("vid_b") && db.cloudPage(LogQuery(), CloudView.ALL, 3, 1).single().direct)
+        check(names(CloudView.ALL, LogQuery(kind = LogKind.IMAGE, until = base + day)) == listOf("img_a"))
+        check(db.cloudTotals(LogQuery(), CloudView.ALL, waitingOnly = true) == CloudTotals(2, limit + 11, 1))
+        check(db.restorableCloudFiles(LogQuery(kind = LogKind.VIDEO)).map { it.target.mediaId } == listOf("vid_b"))
+        check(db.restorableCloudFiles(view = CloudView.RESTORED).isEmpty())
+
+        val table = java.io.ByteArrayOutputStream().also {
+            check(SyncLogStore(isolated).export(LogMediaScope.REALTIME, null, LogQuery(), it) == 7)
+        }.toString("UTF-8")
+        check(table.startsWith("\uFEFF") && table.trim().lines().size == 8) { table }
+        check("\"'=1+1\"\"x.png\"" in table && "SecretSecret" !in table && "TG-403" in table) { table }
+
+        // 两万条记录仍要能及时翻页。
+        db.writableDatabase.beginTransaction()
+        try {
+            repeat(20_000) {
+                log("img_9$it", "bulk_$it.jpg", "ok", base - it * 60_000L)
+                val row = db.writableDatabase.insertOrThrow("cloud_files", null, ContentValues().apply {
+                    put("media_id", "img_9$it"); put("channel_key", "k1"); put("bot_id", 7); put("file_name", "bulk_$it.jpg")
+                    put("size", 100); put("form", "document"); put("parts", 1); put("saved_at", base - it * 60_000L); put("created_at", base)
+                })
+                db.writableDatabase.execSQL("INSERT INTO cloud_parts VALUES($row,1,'f$it',$it,100,'document')")
+            }
+            db.writableDatabase.setTransactionSuccessful()
+        } finally { db.writableDatabase.endTransaction() }
+        val store = SyncLogStore(isolated)
+        fun timed(block: () -> SyncLogPage): Long {
+            val started = SystemClock.elapsedRealtime()
+            check(block().rows.isNotEmpty())
+            return SystemClock.elapsedRealtime() - started
+        }
+        val cloudMs = timed { store.page(LogMediaScope.REALTIME, SyncLogMode.CLOUD, null, 10_000) }
+        val logMs = timed { store.page(LogMediaScope.REALTIME, SyncLogMode.LOG, null, 0, query = LogQuery("bulk_19999")) }
+        check(cloudMs < 3_000 && logMs < 3_000) { "翻页过慢：取回 $cloudMs ms，日志 $logMs ms" }
+        val exported = java.io.ByteArrayOutputStream().also { store.export(LogMediaScope.REALTIME, "ok", LogQuery("bulk_1"), it) }.toString("UTF-8")
+        val lines = exported.trim().lines()
+        check(lines.size == 11_112 && lines.toSet().size == lines.size) { "导出条数 ${lines.size}" }
+        output.putString("log_query", "PASS: 搜索、类型、日期、统计、取回清单去重和导出正确，两万条时取回翻页 $cloudMs ms、日志搜索 $logMs ms")
     }
 }
 
@@ -283,6 +369,7 @@ private fun checkCloudScreen(test: Instrumentation, server: FakeFileServer, outp
     val photo = File(app.cacheDir, "cloud-fixture/ui").apply { writeBytes(jpeg()) }
     server.files["ui"] = photo
     server.files["ui-2"] = photo
+    for (index in 3..6) server.files["ui-$index"] = photo
     val fake = FakeArchive(server).apply { configured = false }
     EnhancedArchive.current = fake
     SyncDbHelper(app).use { db ->
@@ -293,6 +380,14 @@ private fun checkCloudScreen(test: Instrumentation, server: FakeFileServer, outp
             db.markRecord(media, name, "ok", "", LogMediaScope.REALTIME)
             if (parts != null) db.saveCloudParts(CloudTarget(media, "k", 123456789, name, 0, null, form, parts.size, 0), 1, parts)
         }
+        // Telegram 原消息链接：只对得上现有设置的数字频道，分卷指向第一卷，对不上时没有链接。
+        check(RealtimeSyncSettings.setTarget(app, CLOUD_CHAT.toString(), CLOUD_TOKEN))
+        fun link(channel: String) = checkNotNull(db.cloudFile(db.saveCloudParts(CloudTarget("vid_link", channel, 123456789, "link.mp4", 0, null,
+            CloudForm.VOLUMES, 2, 5), 1, listOf(StoredFile("l1", 41, 9, StoredFile.DOCUMENT), StoredFile("l2", 42, 9, StoredFile.DOCUMENT)))))
+        check(SyncLogStore(app).telegramMessage(link(telegramChannelKey(CLOUD_CHAT.toString()))) == 123456791L to 41L)
+        check(SyncLogStore(app).telegramMessage(link(telegramChannelKey("-1009999999999"))) == null)
+        db.writableDatabase.execSQL("DELETE FROM cloud_parts")
+        db.writableDatabase.execSQL("DELETE FROM cloud_files")
         row("img_ui_old", "ui-old.jpg", null)
         row("img_ui_big", "ui-big.mp4", listOf(StoredFile("ui-big", 1, 30L * 1024 * 1024, StoredFile.DOCUMENT)))
         row("img_ui_1", "ui-first.jpg", listOf(StoredFile("ui", 1, photo.length(), StoredFile.DOCUMENT)))
@@ -308,7 +403,14 @@ private fun checkCloudScreen(test: Instrumentation, server: FakeFileServer, outp
     fun await(label: String, predicate: () -> Boolean) {
         val deadline = SystemClock.elapsedRealtime() + 20_000L
         while (!onMain(predicate)) {
-            check(SystemClock.elapsedRealtime() < deadline) { "等待超时：$label / ${CloudRestoreJob.state}" }
+            if (SystemClock.elapsedRealtime() >= deadline) {
+                val page = activity.findViewById<ViewGroup>(R.id.recordsScreen)
+                val seen = onMain { listOf(R.id.btnCloudRestore, R.id.syncLogPageStatus, R.id.recordSelectText).map { id ->
+                    page.findViewById<TextView>(id)?.let { "${it.text}(${it.isShown})" } } }
+                test.uiAutomation.takeScreenshot()?.let { image -> File(checkNotNull(app.getExternalFilesDir("qa")), "failure.png")
+                    .outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+                error("等待超时：$label / $seen / ${CloudRestoreJob.state}")
+            }
             Thread.sleep(80)
         }
     }
@@ -347,13 +449,54 @@ private fun checkCloudScreen(test: Instrumentation, server: FakeFileServer, outp
         shot("records-top")
         // 主页内嵌的历史日志有同名按钮，这里只取当前页的。
         val all = onMain { checkNotNull(page().findViewById<Button>(R.id.btnCloudRestore)) }
+        // 小屏上表头会滚出屏幕，先回到顶部再核对。
+        fun waiting(): Int? {
+            if (!all.isShown) checkNotNull(page().list()).setSelection(0)
+            return if (all.isShown) Regex("\\d+").find(all.text)?.value?.toInt() else null
+        }
+        fun tap(id: Int) = await("可点 ${app.resources.getResourceEntryName(id)}") {
+            val view = page().findViewById<View>(id)
+            if (view?.isShown != true) checkNotNull(page().list()).setSelection(0)
+            view != null && view.isShown && view.isEnabled && view.performClick()
+        }
+        fun names() = checkNotNull(page().list()).adapter.let { rows ->
+            (0 until rows.count).mapNotNull { (rows.getItem(it) as? SyncLogRow)?.fileName }.toSet()
+        }
+        /** 点这一行右侧的一键操作。 */
+        fun act(name: String) {
+            await("$name 可见") {
+                val list = checkNotNull(page().list())
+                val position = (0 until list.adapter.count).first { (list.adapter.getItem(it) as? SyncLogRow)?.fileName == name }
+                val row = list.getChildAt(position - list.firstVisiblePosition)
+                if (row == null) list.setSelection(position)
+                row?.findViewById<View>(R.id.recordRowAction)?.let { it.isShown && it.performClick() } == true
+            }
+        }
         shows("ui-first.jpg", R.string.cloud_state_ready)
         shows("ui-big.mp4", R.string.cloud_state_enhanced)
         shows("ui-录音.mp3", R.string.sync_log_succeeded)
         onMain { checkNotNull(page().list()).setSelection(0) }
-        await("回到表头") { all.isShown }
-        check(onMain { all.isShown && all.text.toString() == app.getString(R.string.cloud_restore_all, 3) }) { "${all.text}" }
-        shot("records")
+        await("日志统计") { !all.isShown && page().hasText(app.getString(R.string.log_counts, 5, 5, 0, 0)) }
+
+        // 日志页：搜索、清除和导出。
+        onMain { page().findViewById<TextView>(R.id.recordSearch).text = "SECOND" }
+        await("搜索结果") { names() == setOf("ui-second.jpg") }
+        shot("log-search")
+        tap(R.id.btnClearQuery)
+        await("清除筛选") { names().size == 5 && page().findViewById<TextView>(R.id.recordSearch).text.isEmpty() }
+        tap(R.id.btnRecordFilter)
+        await("筛选窗口") { windows().any { it.findViewById<View>(R.id.logKindVideo)?.isShown == true } }
+        shot("log-filter")
+        onMain { windows().firstNotNullOf { it.findViewById<View>(R.id.logKindAudio) }.performClick() }
+        press(app.getString(R.string.log_filter_apply))
+        await("只看录音") { names() == setOf("ui-录音.mp3") }
+        tap(R.id.btnClearQuery)
+        await("再次清除") { names().size == 5 }
+        tap(R.id.btnRecordExport)
+        press(app.getString(R.string.log_export_start))
+        await("导出完成") { windows().any { it.hasText(app.getString(R.string.log_export_done, 5)) } }
+        press(app.getString(R.string.close_dialog))
+        check(restoredRows(app).any { it.second.startsWith("TgPhotoLy-") && it.second.endsWith(".csv") }) { "没有导出文件" }
 
         open("ui-old.jpg")
         await("没有凭证的说明") { windows().any { it.hasText(app.getString(R.string.cloud_detail_none)) } }
@@ -365,27 +508,76 @@ private fun checkCloudScreen(test: Instrumentation, server: FakeFileServer, outp
         await("需要增强通道") { windows().any { it.button(app.getString(R.string.cloud_restore_setup)) != null } }
         press(app.getString(R.string.close_dialog))
 
+        // 取回分页：只列 Telegram 里有凭证的文件，大文件给出两条出路。
+        tap(R.id.btnRecordCloud)
+        await("取回列表") { waiting() == 3 && names() == setOf("ui-first.jpg", "ui-second.jpg", "ui-big.mp4") }
+        shot("cloud")
+        act("ui-big.mp4")
+        await("大文件的两条出路") { windows().any { it.button(app.getString(R.string.cloud_open_telegram)) != null &&
+            it.button(app.getString(R.string.cloud_restore_setup)) != null } }
+        shot("cloud-large")
+        press(app.getString(R.string.close_dialog))
+
         // 单个取回，用真实的前台服务。
         open("ui-first.jpg")
         await("详情出现取回按钮") { windows().any { it.button(app.getString(R.string.cloud_restore_one)) != null } }
         shot("detail")
         press(app.getString(R.string.cloud_restore_one))
         await("单个取回完成") { !CloudRestoreJob.state.running && CloudRestoreJob.state.message == app.getString(R.string.cloud_job_one_done) }
+        await("可以直接打开") { windows().any { it.button(app.getString(R.string.cloud_open_file)) != null } }
+        shot("one-done")
         press(app.getString(R.string.close_dialog))
-        await("可取回数量减少") { all.text.toString() == app.getString(R.string.cloud_restore_all, 2) }
+        await("可取回数量减少") { waiting() == 2 }
         shows("ui-first.jpg", R.string.cloud_state_restored)
         onMain { checkNotNull(page().list()).setSelection(0) }
 
         // 批量取回：一个成功，一个缺增强通道，运行中按钮显示进度并可停止。
         server.delayMs = 1_500
-        onMain { all.performClick() }
+        await("可点全部取回") { waiting() != null && all.performClick() }
         press(app.getString(R.string.cloud_restore_start))
-        await("按钮显示进度") { CloudRestoreJob.state.running && all.text.toString() != app.getString(R.string.cloud_restore_all, 2) }
+        await("底部显示进度") { CloudRestoreJob.state.running && !all.isShown && page().findViewById<View>(R.id.recordJobBar).isShown }
         shot("running")
         await("批量取回结束") { !CloudRestoreJob.state.running && CloudRestoreJob.state.done == 1 && CloudRestoreJob.state.failed == 1 }
+        await("说明没取回的文件") { windows().any { it.hasText("ui-big.mp4：") } }
         shot("result")
         press(app.getString(R.string.close_dialog))
-        await("批量后只剩一个") { all.text.toString() == app.getString(R.string.cloud_restore_all, 1) }
+        onMain { checkNotNull(page().list()).setSelection(0) }
+        await("批量后只剩一个") { waiting() == 1 }
+        tap(R.id.btnFilterSuccess)
+        await("只看未取回") { names() == setOf("ui-big.mp4") }
+        tap(R.id.btnFilterFailure)
+        await("只看已取回") { names() == setOf("ui-first.jpg", "ui-second.jpg") }
+        tap(R.id.btnFilterAll)
+        await("看全部") { names().size == 3 }
+
+        // 连续点两个文件：第二个排队，两个都要完成。
+        SyncDbHelper(app).use { db ->
+            for (index in 3..6) db.saveCloudParts(CloudTarget("img_ui_$index", "k", 123456789, "ui-$index.jpg", 0, null, CloudForm.DOCUMENT, 1, 0),
+                1, listOf(StoredFile("ui-$index", index.toLong(), photo.length(), StoredFile.DOCUMENT)))
+        }
+        tap(R.id.btnRefreshRecords)
+        await("新文件出现") { names().size == 7 }
+        act("ui-3.jpg")
+        act("ui-4.jpg")
+        await("排队的两个都完成") { !CloudRestoreJob.state.running && CloudRestoreJob.state.let { it.done == 2 && it.total == 2 } }
+        press(app.getString(R.string.close_dialog))
+        await("排队后剩余") { waiting() == 3 }
+
+        // 多选：返回键退出勾选，勾选两个后一起取回。
+        tap(R.id.btnRecordSelect)
+        await("勾选栏") { page().findViewById<View>(R.id.recordSelectBar).isShown }
+        test.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+        await("返回键只退出勾选") { page().isShown && !page().findViewById<View>(R.id.recordSelectBar).isShown }
+        tap(R.id.btnRecordSelect)
+        open("ui-5.jpg")
+        open("ui-6.jpg")
+        await("已选两个") { page().findViewById<TextView>(R.id.recordSelectText).text.contains("2") }
+        shot("select")
+        tap(R.id.btnSelectRestore)
+        press(app.getString(R.string.cloud_restore_start))
+        await("多选取回完成") { !CloudRestoreJob.state.running && CloudRestoreJob.state.let { it.done == 2 && it.failed == 0 } }
+        press(app.getString(R.string.close_dialog))
+        await("多选后剩余") { waiting() == 1 && !page().findViewById<View>(R.id.recordSelectBar).isShown }
 
         // 运行中停止。
         server.delayMs = 15_000
@@ -394,13 +586,14 @@ private fun checkCloudScreen(test: Instrumentation, server: FakeFileServer, outp
                 listOf(StoredFile("ui", 1, photo.length(), StoredFile.DOCUMENT)))
             check(CloudRestoreJob.restoreOne(app, id))
         }
-        await("任务已开始") { CloudRestoreJob.state.name != null }
+        await("任务已开始") { CloudRestoreJob.state.name != null && page().findViewById<View>(R.id.btnRecordJobStop).isShown }
         val started = SystemClock.elapsedRealtime()
-        onMain { all.performClick() }
+        tap(R.id.btnRecordJobStop)
         press(app.getString(R.string.cloud_restore_cancel))
         await("停止取回") { !CloudRestoreJob.state.running && CloudRestoreJob.state.message == app.getString(R.string.cloud_job_cancelled) }
         check(SystemClock.elapsedRealtime() - started < 12_000) { "停止不及时" }
         press(app.getString(R.string.close_dialog))
+        output.putString("log_tools", "PASS: 日志搜索、类型筛选、统计和导出可用，点两个文件会排队，多选可一起取回，返回键只退出勾选")
         output.putString("cloud_records_screen", "PASS: 日志页显示可取回状态，单个和批量取回经前台服务完成，可中途停止，录音和旧记录有说明")
     } finally {
         server.delayMs = 0

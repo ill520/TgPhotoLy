@@ -1,6 +1,7 @@
 package com.local.tgphotosync
 
 import android.content.Context
+import android.os.Build
 import java.time.Month
 import java.time.format.TextStyle
 import java.util.Locale
@@ -73,8 +74,13 @@ internal object RuntimeText {
     /** 当前界面是否中文；尚未初始化时按中文处理（保持原有行为）。 */
     fun prefersChinese(): Boolean = appContext?.let { showsChinese(it) } ?: true
 
+    /**
+     * Android 13 起由系统切换语言，新语言在 [reset] 之后才生效。这段空档里若缓存结果，切到中文后仍会一直翻译成英文，
+     * 所以每次直接读系统配置，开销很小。更早的版本读取保存的选择，切换前已写好，可以缓存。
+     */
     private fun showsChinese(context: Context): Boolean =
-        chinese ?: AppLanguage.showsChinese(context).also { chinese = it }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) AppLanguage.showsChinese(context)
+        else chinese ?: AppLanguage.showsChinese(context).also { chinese = it }
 
     /** 供测试直接调用：不看当前语言，强制翻译成英文。 */
     internal fun translate(text: String): String {

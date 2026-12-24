@@ -38,8 +38,12 @@ internal data class CloudTarget(
 
 internal data class CloudFile(
     val id: Long, val target: CloudTarget, val storedParts: Int, val bytes: Long, val largestPart: Long,
-    val restoredAt: Long?, val restoredUri: String?
+    val restoredAt: Long?, val restoredUri: String?,
+    /** 凭证写入的时间，即上传或找回的时间。 */
+    val createdAt: Long = 0
 ) {
+    /** 列表按照片原来的保存时间排列，未知时用上传时间。 */
+    val shownAt: Long get() = target.savedAt.takeIf { it > 0 } ?: createdAt
     val complete: Boolean get() = target.parts > 0 && storedParts == target.parts
     /** 机器人接口能直接下载。不满足时需要增强通道。 */
     val direct: Boolean get() = largestPart <= SplitArchive.DOWNLOAD_LIMIT_BYTES
@@ -154,9 +158,45 @@ internal fun SyncDbHelper.cloudFilesFor(mediaIds: Collection<String>): Map<Strin
 
 private val cloudPreference = compareBy<CloudFile>({ it.complete }, { it.direct }, { it.restoredAt != null }, { it.id })
 
+/** 取回列表的四种视图。[LARGE] 是机器人接口下载不了、需要增强通道的文件。 */
+internal enum class CloudView { ALL, WAITING, RESTORED, LARGE }
+
+/** 同一文件发给多个接收方时只算一个，大小取最小的一份。 */
+internal data class CloudTotals(val files: Int = 0, val bytes: Long = 0, val large: Int = 0)
+
+private fun cloudFilter(query: LogQuery, view: CloudView, waitingOnly: Boolean = false): Pair<String, Array<String>> {
+    val (where, args) = query.where("f.media_id", "f.file_name", CLOUD_TIME)
+    val state = when (view) {
+        CloudView.ALL -> "1"
+        CloudView.WAITING -> CLOUD_WAITING
+        CloudView.RESTORED -> CLOUD_RESTORED
+        CloudView.LARGE -> CLOUD_LARGE
+    }
+    return "$where AND $state${if (waitingOnly) " AND $CLOUD_WAITING" else ""}" to args
+}
+
+/** 取回列表的一页，新的在前。 */
+internal fun SyncDbHelper.cloudPage(query: LogQuery, view: CloudView, offset: Int, limit: Int): List<CloudFile> {
+    val (where, args) = cloudFilter(query, view)
+    val ids = readableDatabase.rawQuery("""SELECT f.media_id FROM cloud_files f WHERE $where GROUP BY f.media_id
+        ORDER BY MAX($CLOUD_TIME) DESC, MAX(f.id) DESC LIMIT $limit OFFSET $offset""", args)
+        .use { rows -> buildList { while (rows.moveToNext()) add(rows.getString(0)) } }
+    val files = cloudFilesFor(ids)
+    return ids.mapNotNull(files::get)
+}
+
+internal fun SyncDbHelper.cloudTotals(query: LogQuery, view: CloudView, waitingOnly: Boolean = false): CloudTotals {
+    val (where, args) = cloudFilter(query, view, waitingOnly)
+    return readableDatabase.rawQuery("""SELECT COUNT(*),COALESCE(SUM(size),0),COALESCE(SUM(large),0) FROM (
+        SELECT MIN(MAX(f.size,(SELECT COALESCE(SUM(p.size),0) FROM cloud_parts p WHERE p.cloud_id=f.id))) AS size,
+            $CLOUD_LARGE AS large FROM cloud_files f WHERE $where GROUP BY f.media_id)""", args)
+        .use { it.moveToFirst(); CloudTotals(it.getInt(0), it.getLong(1), it.getInt(2)) }
+}
+
 /** 凭证完整且尚未取回的文件，按上传先后排列。同一文件发给多个接收方时只算一次。 */
-internal fun SyncDbHelper.restorableCloudFiles(): List<CloudFile> {
-    val ids = readableDatabase.rawQuery("SELECT DISTINCT f.media_id FROM cloud_files f WHERE $CLOUD_WAITING", null)
+internal fun SyncDbHelper.restorableCloudFiles(query: LogQuery = LogQuery(), view: CloudView = CloudView.ALL): List<CloudFile> {
+    val (where, args) = cloudFilter(query, view, waitingOnly = true)
+    val ids = readableDatabase.rawQuery("SELECT DISTINCT f.media_id FROM cloud_files f WHERE $where", args)
         .use { rows -> buildList { while (rows.moveToNext()) add(rows.getString(0)) } }
     return cloudFilesFor(ids).values.filter { it.complete }.sortedBy { it.id }
 }
@@ -172,16 +212,24 @@ internal fun SyncDbHelper.markCloudRestored(file: CloudFile, uri: String, at: Lo
 private const val CLOUD_WAITING = """f.parts=(SELECT COUNT(*) FROM cloud_parts p WHERE p.cloud_id=f.id)
     AND NOT EXISTS (SELECT 1 FROM cloud_files r WHERE r.media_id=f.media_id AND r.restored_at IS NOT NULL)"""
 
+private const val CLOUD_RESTORED = "EXISTS (SELECT 1 FROM cloud_files r WHERE r.media_id=f.media_id AND r.restored_at IS NOT NULL)"
+
+/** 每一份都含有超过机器人下载上限的部分。只要有一份能直接下载就不算。 */
+private const val CLOUD_LARGE = """NOT EXISTS (SELECT 1 FROM cloud_files o WHERE o.media_id=f.media_id AND NOT EXISTS (
+    SELECT 1 FROM cloud_parts p WHERE p.cloud_id=o.id AND p.size>${SplitArchive.DOWNLOAD_LIMIT_BYTES}))"""
+
+private const val CLOUD_TIME = "(CASE WHEN f.saved_at>0 THEN f.saved_at ELSE f.created_at END)"
+
 private const val CLOUD_SELECT = """SELECT f.id,f.media_id,f.channel_key,f.bot_id,f.file_name,f.size,f.crc,f.form,f.parts,f.saved_at,
     f.restored_at,f.restored_uri,
     (SELECT COUNT(*) FROM cloud_parts p WHERE p.cloud_id=f.id),
     (SELECT COALESCE(SUM(p.size),0) FROM cloud_parts p WHERE p.cloud_id=f.id),
-    (SELECT COALESCE(MAX(p.size),0) FROM cloud_parts p WHERE p.cloud_id=f.id) FROM cloud_files f"""
+    (SELECT COALESCE(MAX(p.size),0) FROM cloud_parts p WHERE p.cloud_id=f.id),f.created_at FROM cloud_files f"""
 
 private fun Cursor.cloudFile() = CloudFile(getLong(0),
     CloudTarget(getString(1), getString(2), getLong(3), getString(4), getLong(5), if (isNull(6)) null else getLong(6),
         CloudForm.of(getString(7)), getInt(8), getLong(9)),
-    getInt(12), getLong(13), getLong(14), if (isNull(10)) null else getLong(10), getString(11))
+    getInt(12), getLong(13), getLong(14), if (isNull(10)) null else getLong(10), getString(11), getLong(15))
 
 /** 本机保存的机器人令牌。取回必须使用当初发送的那个机器人。 */
 internal object CloudTokens {
