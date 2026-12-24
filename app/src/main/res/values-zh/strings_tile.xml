@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 简体中文界面文字（中文手机显示）。英文默认文字在 values/ 同名文件里，两边条目需保持一致。 -->
+<resources>
+    <string name="tile_label">TG 自动同步</string>
+    <string name="tile_on">已开启</string>
+    <string name="tile_off">已暂停</string>
+    <string name="tile_working">正在切换</string>
+    <string name="tile_wait_wifi">等待 Wi-Fi</string>
+    <string name="tile_wait_network">等待网络</string>
+    <string name="tile_add">添加下拉快捷开关</string>
+    <string name="tile_added">已添加。下拉控制中心，点「TG 自动同步」即可开始或暂停。</string>
+    <string name="tile_add_manual">1. 从屏幕顶部下拉，打开控制中心。\n2. 点编辑（铅笔图标或「编辑」按钮）。\n3. 找到「TG 自动同步」，拖到开关区后保存。\n\n以后点一下开始同步，再点一下暂停。</string>
+</resources>

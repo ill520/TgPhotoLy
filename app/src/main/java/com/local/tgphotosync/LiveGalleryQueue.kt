@@ -281,6 +281,16 @@ internal fun SyncDbHelper.checkLiveTurn(id: String, key: String, reserve: Boolea
     }
 }
 
+/** 发到一半离开 Wi-Fi 而主动停下，Telegram 必定没有收到：退回这次占用的机会，恢复到发送前的状态。 */
+internal fun SyncDbHelper.refundLiveTurn(id: String, key: String) {
+    writableDatabase.execSQL("""UPDATE live_send_queue SET attempts=attempts-1,
+        first_request=CASE WHEN attempts=1 THEN NULL ELSE first_request END,
+        second_request=NULL,
+        retired_revision=CASE WHEN attempts=1 THEN NULL ELSE retired_revision END,
+        content_digest=CASE WHEN attempts=1 THEN NULL ELSE content_digest END
+        WHERE attempts>0 AND skipped=0 AND media_id=? AND channel_key=?""", arrayOf(id, key))
+}
+
 internal fun SyncDbHelper.skipLiveTurn(item: MediaItem, key: String, failure: LiveQueueSkip) {
     val db = writableDatabase
     db.transaction {

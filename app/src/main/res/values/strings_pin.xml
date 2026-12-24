@@ -37,4 +37,15 @@
     <string name="pin_history_target">Use history settings</string>
     <string name="pin_updated">%1$s updated</string>
     <string name="pin_off">%1$s turned off</string>
+    <string name="fingerprint_unlock">Unlock with fingerprint</string>
+    <string name="fingerprint_help">Touch the fingerprint sensor to unlock, or keep using the PIN. Changing or turning off the PIN still needs the PIN.</string>
+    <string name="fingerprint_not_enrolled">No fingerprint is set up on this phone. Add one in system settings, then come back.</string>
+    <string name="fingerprint_lock_enabled">%1$s · On, fingerprint allowed</string>
+    <string name="fingerprint_unlock_title">Touch the sensor to unlock</string>
+    <string name="fingerprint_enroll_title">Touch the sensor to finish</string>
+    <string name="fingerprint_use_pin">Use PIN</string>
+    <string name="fingerprint_on">Fingerprint unlock turned on</string>
+    <string name="fingerprint_off">Fingerprint unlock turned off. The PIN still works</string>
+    <string name="fingerprint_changed">Fingerprints on this phone changed, so fingerprint unlock was turned off. Enter the PIN; you can turn it back on in PIN locks.</string>
+    <string name="fingerprint_unavailable">Fingerprint is unavailable right now. Use the PIN.</string>
 </resources>

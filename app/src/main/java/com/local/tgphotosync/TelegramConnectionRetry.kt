@@ -13,6 +13,7 @@ import kotlin.concurrent.withLock
 
 internal enum class TelegramNetworkIssue(val code: String, private val reason: String) {
     OFFLINE("NET-OFFLINE", "手机当前未连接网络，请开启 Wi-Fi 或移动数据"),
+    WIFI("NET-WIFI", "已设为只走 Wi-Fi，连上 Wi-Fi 后自动继续发送"),
     DNS("NET-DNS", "无法解析 Telegram 地址，请检查当前网络能否访问 api.telegram.org"),
     TIMEOUT("NET-TIMEOUT", "Telegram 请求超时，请检查当前网络能否访问 Telegram"),
     TLS("NET-TLS", "Telegram 安全连接失败，请检查手机时间和当前网络"),
@@ -47,21 +48,25 @@ internal enum class TelegramNetworkIssue(val code: String, private val reason: S
 internal class TelegramConnectionRetry(
     private val onWaitChanged: (String?) -> Unit,
     private val hasNetwork: () -> Boolean = { true },
-    private val now: () -> Long = SystemClock::elapsedRealtime
+    private val now: () -> Long = SystemClock::elapsedRealtime,
+    /** 没有可用网络时的原因：断网，或设为只走 Wi-Fi 而当前不是 Wi-Fi。 */
+    private val offlineIssue: () -> TelegramNetworkIssue = { TelegramNetworkIssue.OFFLINE }
 ) {
     private val lock = ReentrantLock()
     private val changed = lock.newCondition()
     private var retryDelayMs = 0L
     private var retryAt = 0L
     private var probing = false
+    private var holding = false
 
     fun networkAvailable(): Boolean = hasNetwork()
 
     fun connect(checkActive: () -> Unit, onFailure: (String) -> Unit = {}, attempt: () -> Unit): Boolean {
         val probe = awaitAttempt(checkActive)
         try {
+            var waitsForWifi = false
             val issue = if (!hasNetwork()) {
-                TelegramNetworkIssue.OFFLINE.detail
+                offlineIssue().also { waitsForWifi = it == TelegramNetworkIssue.WIFI }.detail
             } else try {
                 attempt()
                 null
@@ -71,14 +76,13 @@ internal class TelegramConnectionRetry(
             checkActive()
             lock.withLock {
                 if (issue == null) {
-                    if (retryDelayMs != 0L) {
-                        retryDelayMs = 0L
-                        onWaitChanged(null)
-                        changed.signalAll()
-                    }
+                    if (retryDelayMs != 0L) release()
+                } else if (waitsForWifi) {
+                    holdForWifi()
                 } else if (probe || retryDelayMs == 0L) {
                     retryDelayMs = (retryDelayMs * 2).coerceIn(5_000L, 60_000L)
                     retryAt = now() + retryDelayMs
+                    holding = false
                     onWaitChanged("$issue。${retryDelayMs / 1000} 秒后将自动重试。")
                 }
             }
@@ -98,11 +102,30 @@ internal class TelegramConnectionRetry(
         if (retryDelayMs != 0L && retryAt - now() >= delay) return@withLock
         retryDelayMs = delay
         retryAt = now() + delay
+        holding = false
         onWaitChanged("$issue。${delay / 1000} 秒后将自动重试。")
     }
 
+    /** 设为只走 Wi-Fi 而当前不是 Wi-Fi：只说明原因，不倒计时，等网络或设置变化。 */
+    fun holdForWifi() = lock.withLock {
+        retryDelayMs = 60_000L
+        retryAt = now() + retryDelayMs
+        if (!holding) {
+            holding = true
+            onWaitChanged("${TelegramNetworkIssue.WIFI.detail}。")
+        }
+    }
+
+    private fun release() {
+        retryDelayMs = 0L
+        holding = false
+        onWaitChanged(null)
+        changed.signalAll()
+    }
+
     fun retryNow() = lock.withLock {
-        if (retryDelayMs != 0L) {
+        if (holding) release()
+        else if (retryDelayMs != 0L) {
             retryAt = now()
             changed.signalAll()
         }

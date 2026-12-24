@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="upload_network_title">Network used for sending</string>
+    <string name="upload_network_row">Send over: %1$s</string>
+    <string name="upload_network_any">Any network</string>
+    <string name="upload_network_wifi">Wi-Fi only</string>
+    <string name="upload_network_any_choice">Any network\nSends whenever online, including on mobile data</string>
+    <string name="upload_network_wifi_choice">Wi-Fi only\nQueues without Wi-Fi and sends once connected. Phone hotspots count as Wi-Fi</string>
+</resources>

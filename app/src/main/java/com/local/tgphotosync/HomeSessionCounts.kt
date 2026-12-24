@@ -9,6 +9,8 @@ internal class HomeSessionCounts(context: Context) {
     private val app = context.applicationContext
     private val prefs = app.getSharedPreferences("home_session_counts", Context.MODE_PRIVATE)
     private var lastAlbum = -1L
+    // 下拉快捷开关也会重新计数，起点变了就要重算。
+    private var lastStart = -1L
     @Volatile var totals = Totals()
         private set
 
@@ -21,6 +23,7 @@ internal class HomeSessionCounts(context: Context) {
         val album = SyncDbHelper(app).use { albumHead(it.readableDatabase) }
         check(prefs.edit().putLong("album", album).commit())
         lastAlbum = album
+        lastStart = album
         totals = Totals()
     }
 
@@ -30,8 +33,9 @@ internal class HomeSessionCounts(context: Context) {
         SyncDbHelper(app).use { helper ->
             val db = helper.readableDatabase
             val head = albumHead(db)
-            if (head != lastAlbum) {
-                val args = arrayOf(prefs.getLong("album", 0).toString(), head.toString())
+            val start = prefs.getLong("album", 0)
+            if (head != lastAlbum || start != lastStart) {
+                val args = arrayOf(start.toString(), head.toString())
                 db.rawQuery("""SELECT COUNT(DISTINCT CASE WHEN media_id GLOB 'img_*' THEN media_id END),
                     COUNT(DISTINCT CASE WHEN media_id GLOB 'vid_*' THEN media_id END) FROM sync_log
                     WHERE log_id > ? AND log_id <= ? AND log_scope='realtime' AND status='ok'""", args).use {
@@ -39,6 +43,7 @@ internal class HomeSessionCounts(context: Context) {
                     updated = updated.copy(photos = it.getLong(0), videos = it.getLong(1))
                 }
                 lastAlbum = head
+                lastStart = start
                 totals = updated
             }
         }

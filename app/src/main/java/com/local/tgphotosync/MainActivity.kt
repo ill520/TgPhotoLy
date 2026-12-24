@@ -527,6 +527,12 @@ class MainActivity : AppCompatActivity(), PinEditor {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
             findViewById<TextView>(R.id.attachmentPrivacyHelp).setText(R.string.attachment_privacy_legacy)
         }
+        renderUploadNetwork()
+        findViewById<View>(R.id.btnUploadNetwork).setOnClickListener { chooseUploadNetwork() }
+        findViewById<View>(R.id.btnWatermark).setOnClickListener {
+            startActivity(Intent(this, WatermarkActivity::class.java))
+        }
+        findViewById<View>(R.id.btnAddTile).setOnClickListener { SyncTileService.offer(this) }
         findViewById<View>(R.id.btnSettingsLocks).setOnClickListener { PinPrompts.settings(this) }
         findViewById<View>(R.id.btnRecordingHistory).setOnClickListener {
             if (PinAccess.appOpen) startActivity(Intent(this, RecordingHistoryActivity::class.java))
@@ -847,6 +853,7 @@ class MainActivity : AppCompatActivity(), PinEditor {
         if (intent?.getBooleanExtra(EXTRA_OPEN_HOME, false) == true) {
             intent.removeExtra(EXTRA_OPEN_HOME)
             goHome()
+            if (LiveSyncSwitch.takeHomeRequest() && !homePhotosRunning()) requestHomeStart()
         } else if (intent?.getBooleanExtra(SyncService.EXTRA_REJECTED_TARGET, false) == true) {
             val realtime = intent.getStringExtra(SyncService.EXTRA_LOG_SCOPE) == LogMediaScope.REALTIME.name
             intent.removeExtra(SyncService.EXTRA_REJECTED_TARGET)
@@ -2039,6 +2046,31 @@ class MainActivity : AppCompatActivity(), PinEditor {
             .show()
     }
 
+    private fun renderUploadNetwork() {
+        findViewById<Button>(R.id.btnUploadNetwork).text = getString(R.string.upload_network_row,
+            getString(if (UploadNetwork.wifiOnly(this)) R.string.upload_network_wifi else R.string.upload_network_any))
+    }
+
+    private fun chooseUploadNetwork() {
+        val options = arrayOf(getString(R.string.upload_network_any_choice), getString(R.string.upload_network_wifi_choice))
+        AlertDialog.Builder(this)
+            .setTitle(R.string.upload_network_title)
+            .setSingleChoiceItems(options, if (UploadNetwork.wifiOnly(this)) 1 else 0) { dialog, which ->
+                dialog.dismiss()
+                UploadNetwork.setWifiOnly(this, which == 1)
+                renderUploadNetwork()
+                refreshUi()
+            }
+            .setNegativeButton(R.string.cancel_action, null)
+            .show()
+    }
+
+    private fun renderWatermarkRow() {
+        val config = Watermark.load(this)
+        findViewById<Button>(R.id.btnWatermark).text = getString(R.string.watermark_row,
+            getString(if (config.active) config.style.label else R.string.watermark_off))
+    }
+
     /** 语言：跟随系统、简体中文、English。选中后已打开的页面由系统重建为新语言。 */
     private fun chooseLanguage() {
         val languages = AppLanguage.entries
@@ -2060,6 +2092,7 @@ class MainActivity : AppCompatActivity(), PinEditor {
         handleNavigationIntent(intent)
         botTransfer.resumeExport()
         BackupResumeReminder.dismiss(this)
+        renderWatermarkRow()
         homeAlertsResumed = true
         nextCountRead = 0
         homeSyncContent.reload()

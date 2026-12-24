@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 简体中文界面文字（中文手机显示）。英文默认文字在 values/ 同名文件里，两边条目需保持一致。 -->
+<resources>
+    <string name="upload_network_title">用什么网络发送</string>
+    <string name="upload_network_row">发送网络：%1$s</string>
+    <string name="upload_network_any">任何网络</string>
+    <string name="upload_network_wifi">只走 Wi-Fi</string>
+    <string name="upload_network_any_choice">任何网络\n有网就发，会用手机流量</string>
+    <string name="upload_network_wifi_choice">只走 Wi-Fi\n没有 Wi-Fi 时先排队，连上后自动发送。手机热点也算 Wi-Fi</string>
+</resources>

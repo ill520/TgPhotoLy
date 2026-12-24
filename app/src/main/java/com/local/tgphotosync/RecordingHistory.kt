@@ -38,8 +38,9 @@ internal object RecordingHistory {
         val until = if (live == null) now else minOf(now, maxOf(live, RecordingAccess.since(app)))
         val batch = Batch(folder, target, valid, until)
         val relay = RecordingRelay(app, { TelegramConnectionRetry({ message ->
-            if (message != null) status = app.getString(R.string.recording_batch_network)
-        }) }, batch) { false }
+            if (message != null) status = app.getString(if (UploadNetwork.waitsForWifi(app)) R.string.recording_batch_wifi
+                else R.string.recording_batch_network)
+        }, hasNetwork = { !UploadNetwork.waitsForWifi(app) }, offlineIssue = { TelegramNetworkIssue.WIFI }) }, batch) { false }
         status = app.getString(R.string.recording_batch_scan)
         val worker = Thread({
             try {
@@ -113,7 +114,11 @@ internal object RecordingHistory {
                         file !in stable || fingerprint == null -> skipped++
                         else -> {
                             try {
-                                relay.sendHistory(db, file, fingerprint)
+                                // 途中离开 Wi-Fi 会停下当前录音。再次发送时会先等 Wi-Fi，次数设上限以免原件读不出时空转。
+                                for (attempt in 1..5) {
+                                    relay.sendHistory(db, file, fingerprint)
+                                    if (delivered(file) || !UploadNetwork.waitsForWifi(app)) break
+                                }
                             } catch (_: MediaFailure) {
                                 // 入队后被替换或移除的文件不能影响后续条目。
                             }

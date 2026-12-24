@@ -89,6 +89,22 @@
             android:padding="@dimen/ui_space_8"
             app:glassVariant="card">
 
+            <Button
+                android:id="@+id/btnUploadNetwork"
+                style="@style/Widget.TgPhotoLy.PreferenceRow"
+                android:drawableEnd="@drawable/ic_row_chevron"
+                android:drawableStart="@drawable/ic_row_network"
+                android:text="@string/upload_network_title" />
+
+            <Button
+                android:id="@+id/btnWatermark"
+                style="@style/Widget.TgPhotoLy.PreferenceRow"
+                android:drawableEnd="@drawable/ic_row_chevron"
+                android:drawableStart="@drawable/ic_record_image"
+                android:text="@string/watermark_title" />
+
+            <View style="@style/Widget.TgPhotoLy.PreferenceDivider" />
+
             <androidx.appcompat.widget.SwitchCompat
                 android:id="@+id/swOriginalAttachment"
                 android:layout_width="match_parent"
@@ -182,6 +198,13 @@
                 android:text="@string/recording_history_title" />
 
             <View style="@style/Widget.TgPhotoLy.PreferenceDivider" />
+
+            <Button
+                android:id="@+id/btnAddTile"
+                style="@style/Widget.TgPhotoLy.PreferenceRow"
+                android:drawableEnd="@drawable/ic_row_chevron"
+                android:drawableStart="@drawable/ic_row_app_icon"
+                android:text="@string/tile_add" />
 
             <Button
                 android:id="@+id/btnSettingsLocks"

@@ -96,7 +96,10 @@ internal object PinAccess : Application.ActivityLifecycleCallbacks {
         editor = null
         started.toList().forEach {
             PinPrompts.dismiss(it)
-            if (it is AppUnlockActivity) it.resetInput()
+            if (it is AppUnlockActivity) {
+                it.resetInput()
+                it.resetFingerprint()
+            }
             else {
                 cover(it)
                 if (PinStore.any()) (it as? PinEditor)?.refreshPinAccess()

@@ -23,15 +23,7 @@ internal object OriginalMediaStage {
         readMedia: ((InputStream) -> Unit) -> Unit,
         use: (File, Long) -> T
     ): T {
-        val file = try {
-            synchronized(active) {
-                val parent = directory(cache)
-                if (!parent.isDirectory && !parent.mkdirs() && !parent.isDirectory) throw IOException()
-                File.createTempFile(PREFIX, SUFFIX, parent).also { active.add(it) }
-            }
-        } catch (_: IOException) {
-            throw cacheFailure()
-        }
+        val file = create(cache)
         try {
             var size = 0L
             try {
@@ -58,10 +50,30 @@ internal object OriginalMediaStage {
             checkActive()
             return use(file, size)
         } finally {
-            synchronized(active) {
-                file.delete()
-                active.remove(file)
-            }
+            discard(file)
+        }
+    }
+
+    /** 由暂存副本加工出的文件，用完即删，中途崩溃留下的由 [prune] 清理。 */
+    fun <T> withDerived(cache: File, use: (File) -> T): T {
+        val file = create(cache)
+        try { return use(file) } finally { discard(file) }
+    }
+
+    private fun create(cache: File): File = try {
+        synchronized(active) {
+            val parent = directory(cache)
+            if (!parent.isDirectory && !parent.mkdirs() && !parent.isDirectory) throw IOException()
+            File.createTempFile(PREFIX, SUFFIX, parent).also { active.add(it) }
+        }
+    } catch (_: IOException) {
+        throw cacheFailure()
+    }
+
+    private fun discard(file: File) {
+        synchronized(active) {
+            file.delete()
+            active.remove(file)
         }
     }
 

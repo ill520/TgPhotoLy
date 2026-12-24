@@ -380,6 +380,11 @@ ZIP 分卷缺少成员记录	The ZIP split archive is missing member records
 等待录音写完	Waiting for the recording to finish
 等待相册新增照片或视频	Waiting for new photos or videos in the gallery
 等待网络	Waiting for network
+等待 Wi-Fi	Waiting for Wi-Fi
+正在加水印	Adding watermark
+已设为只走 Wi-Fi，连上 Wi-Fi 后自动继续发送	Set to Wi-Fi only. Sending continues automatically once Wi-Fi is connected
+已设为只走 Wi-Fi，录音等连上 Wi-Fi 后发送	Set to Wi-Fi only. Recordings will be sent once Wi-Fi is connected
+已离开 Wi-Fi，本次发送已停下，连上 Wi-Fi 后重新发送。	Wi-Fi was lost, so this upload stopped. It will be sent again once Wi-Fi is connected.
 等待自动补发，此接收方后续文件按序排队	Waiting for automatic resend; later files to this destination queue in order
 系统不允许读取 Android/data 里的文件，请选 MIUI → sound_recorder 文件夹。	The system doesn't allow reading files in Android/data. Choose MIUI → sound_recorder.
 系统无法按所选方式提供此附件，请在设置中核对附件方式后重试。	The system can't provide this attachment the selected way. Check the attachment mode in Settings and try again.

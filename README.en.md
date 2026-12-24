@@ -117,6 +117,8 @@ Go to **Settings → PIN locks**, choose a lock, select **Set PIN** and enter th
 | 6-digit app lock | When opening the app, returning from the background or after screen off. Existing sync continues. You can pause all sync from the lock screen. |
 | 4-digit bot and destination lock | Before viewing or changing bot tokens, editing live or historical destinations, changing the second bot configuration or importing or exporting a transfer code. Leaving the page ends access. |
 
+Once a PIN is set, you can turn on **Unlock with fingerprint** for that lock. It needs Android 9 or later and a fingerprint enrolled on the phone. The app never receives your fingerprint, only the system's result. The PIN always works, and changing or disabling the lock still needs it. Adding a fingerprint or removing all of them turns this off until you enable it again.
+
 To change or disable a lock, enter its current PIN. After five incorrect entries, wait 30 seconds. Further mistakes extend the wait up to 15 minutes. The app does not erase your data after failed attempts.
 
 **Keep both PINs safe.** These controls are local to this device. They cannot be recovered and are excluded from transfer codes. Clearing app data loses your settings and sync history. Protect the transfer code separately with its own password.
@@ -134,6 +136,11 @@ Generation and import work offline. Only import your own codes. If a code leaks,
 ## Features
 
 - **Live sync**: choose which photos and videos to sync by camera, screenshots, downloads and other sources. Screen recordings count as screenshots; files saved by WeChat and QQ count as downloads. JPEG, PNG, WebP, HEIC and AVIF are debounced for 1.5 seconds, then the file ending is checked and the file is uploaded as soon as it's complete; files still being written are re-read for up to 45 seconds.
+- **Network for sending**: choose any network or Wi-Fi only under **Settings → Send over**. The default is any network. With Wi-Fi only, photos, videos and recordings wait and continue once Wi-Fi is back. A transfer interrupted by leaving Wi-Fi stops and doesn't use up a resend. Retrieving files and other manual actions are not limited.
+- **Quick Settings tile**: add the sync tile from **Settings** and tap it to start or pause live sync. It works like the button on Home and controls the first route only. If something isn't set up, it opens Home and explains what is missing.
+- **Photo watermark**: off by default. Under **Settings → Photo watermark**, pick the bottom bar, on-photo or frame style, then set the text, size, opacity and whether to show the time, with a live preview. The time is when the photo appeared in this phone's gallery. Only camera photos are marked unless you include screenshots and downloads.
+  - When on, Telegram stores the marked copy, and that is what you retrieve later. The photo is saved again without HDR brightness data, and HEIC and WebP become JPG. The original on the phone is unchanged. Keep this off to back up originals.
+  - Motion photos, animated images, RAW files, photos over 49.5 MiB and photos too large for the phone's free memory are still sent as originals.
 - **Older photo backup**: older photos and videos are sent from oldest to newest, either all to one place or split by year.
 - **When both are running**, new photos and videos wait for older files going to the same destination. Other destinations can continue. Home shows the waiting count. Pausing live sync leaves history running. Pausing history saves its progress and lets live sync proceed once in-flight requests finish. If you resume history later, older files may appear after newer ones.
   - Pausing live sync on Home affects the first route only. A separately enabled second route keeps running. Both tasks share a concurrency limit. When a username has no verified numeric ID, sending may wait to avoid treating one chat as two destinations.
@@ -246,6 +253,7 @@ So we recommend:
 | Limitation | Details and workaround |
 |---|---|
 | Photos are sent as files | So Telegram doesn't compress them. They show as files with thumbnails rather than large in-chat images; tap to view the original. |
+| Watermarked photos are not originals | With the watermark on, a re-saved photo is sent. Turn it off to send originals; photos already sent stay as they are. |
 | Files over 49.5 MiB can't be previewed in Telegram | Bots can upload at most 50 MB at a time, so larger files are sent as 19 MiB ZIP parts. To play them directly, hand them to the official app under Advanced features. |
 | Files between 20 MB and 49.5 MiB need the enhanced channel to be retrieved | They're sent whole, but bots can only download files up to 20 MB. You can also turn on **Split large files so they can be retrieved** in Settings; files sent after that are split and can be retrieved without the enhanced channel. |
 | Very large files arrive in many parts | There is no size limit, but each GiB takes about 54 parts, which fills up the channel. Retrieving a file needs free space of about twice its size. |

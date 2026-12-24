@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tile_label">TG auto sync</string>
+    <string name="tile_on">On</string>
+    <string name="tile_off">Paused</string>
+    <string name="tile_working">Switching</string>
+    <string name="tile_wait_wifi">Waiting for Wi-Fi</string>
+    <string name="tile_wait_network">Waiting for network</string>
+    <string name="tile_add">Add Quick Settings tile</string>
+    <string name="tile_added">Added. Swipe down and tap TG auto sync to start or pause.</string>
+    <string name="tile_add_manual">1. Swipe down from the top to open Quick Settings.\n2. Tap Edit (pencil icon).\n3. Find TG auto sync, drag it into the active tiles and save.\n\nTap once to start syncing and again to pause.</string>
+</resources>

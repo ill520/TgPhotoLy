@@ -33,6 +33,7 @@ internal class RecordingRelay(
 ) {
     companion object {
         internal const val STABLE_MS = 10_000L
+        private const val WIFI_WAIT = "已设为只走 Wi-Fi，录音等连上 Wi-Fi 后发送"
         private const val BUSY_DELAY_MS = 4_000L
         private const val IDLE_DELAY_MS = 20_000L
         private const val ERROR_DELAY_MS = 60_000L
@@ -110,6 +111,12 @@ internal class RecordingRelay(
         if (sessionStart == null || sessionStart != SyncService.snapshot.recordingStartedAtMs) throw InterruptedException()
         if (!realtimeActive() || accessRevision != RecordingAccess.currentRevision() ||
             !RecordingAccess.anyEnabled(context)) throw InterruptedException()
+    }
+
+    /** 每次写出前核对。只走 Wi-Fi 时，发送途中换到流量会停下，不占补发次数。 */
+    private fun checkBody() {
+        checkActive()
+        if (UploadNetwork.waitsForWifi(context)) throw UploadNetwork.leftWifi()
     }
 
     private fun checkSource(file: RecordingDocument) {
@@ -202,7 +209,7 @@ internal class RecordingRelay(
         }
         val transport = sender?.takeIf { senderToken == token }
             ?: TelegramSender(context, token, ::checkActive, report = {}, connectionRetry = testConnectionRetry ?: connectionRetry(),
-                beforeBodyWrite = ::checkActive, checkReceiptActive = ::checkRunning)
+                beforeBodyWrite = ::checkBody, checkReceiptActive = ::checkRunning)
                 .also { sender = it; senderToken = token }
         status = null
         val initial = scan(start)
@@ -214,6 +221,11 @@ internal class RecordingRelay(
             val shared = SharedRecordings.contentId(file) != null
             for (target in targets) {
                 checkActive()
+                // 未发出的录音留到连上 Wi-Fi 后的下一轮，不占补发次数。
+                if (UploadNetwork.waitsForWifi(context)) {
+                    if (pending(db, file, telegramChannelKey(target))) status = WIFI_WAIT
+                    return
+                }
                 if (!attempted.add(file to target)) continue
                 trace = if (shared) "正在发送分享的录音" else "正在发送（${file.kind.label}）"
                 deliver(db, transport, file, target, yieldToOrdinary)
@@ -341,7 +353,7 @@ internal class RecordingRelay(
         checkSource(file)
         checkDocument(file)
         val transport = sender ?: TelegramSender(context, route.token, ::checkActive, report = {},
-            connectionRetry = testConnectionRetry ?: connectionRetry(), beforeBodyWrite = ::checkActive,
+            connectionRetry = testConnectionRetry ?: connectionRetry(), beforeBodyWrite = ::checkBody,
             checkReceiptActive = ::checkRunning).also { sender = it; senderToken = route.token }
         queuedContent = fingerprint
         try {

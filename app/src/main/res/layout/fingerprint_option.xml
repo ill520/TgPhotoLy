@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 密码锁管理弹窗里的指纹开关。 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:filterTouchesWhenObscured="true"
+    android:orientation="vertical"
+    android:paddingHorizontal="@dimen/ui_space_16">
+
+    <androidx.appcompat.widget.SwitchCompat
+        android:id="@+id/swFingerprint"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="@dimen/ui_touch_target"
+        app:switchPadding="@dimen/ui_space_8"
+        app:thumbTint="@color/switch_thumb_tint"
+        app:trackTint="@color/switch_track_tint"
+        android:paddingHorizontal="@dimen/ui_space_8"
+        android:text="@string/fingerprint_unlock"
+        android:textColor="@color/app_ink"
+        android:textSize="@dimen/ui_control_text" />
+
+    <TextView
+        android:id="@+id/fingerprintHelp"
+        style="@style/Widget.TgPhotoLy.SettingsHint"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingHorizontal="@dimen/ui_space_8"
+        android:text="@string/fingerprint_help" />
+</LinearLayout>

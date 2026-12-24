@@ -313,7 +313,9 @@ internal class LocalOriginals(private val context: Context) {
             else MediaStore.Video.Media.getContentUri(volume)
         return context.contentResolver.query(ContentUris.withAppendedId(collection, match.groupValues[2].toLong()),
             arrayOf(MediaStore.MediaColumns.DISPLAY_NAME, MediaStore.MediaColumns.SIZE), null, null, null)?.use {
-            it.moveToFirst() && it.getString(0) == target.name && (target.size <= 0 || it.getLong(1) == target.size)
+            it.moveToFirst() && if (target.size > 0) it.getString(0) == target.name && it.getLong(1) == target.size
+                // 加了水印的照片与原件大小不同，扩展名也可能变成 jpg，按编号和主文件名核对。
+                else it.getString(0).orEmpty().substringBeforeLast('.') == target.name.substringBeforeLast('.')
         } == true
     }
 

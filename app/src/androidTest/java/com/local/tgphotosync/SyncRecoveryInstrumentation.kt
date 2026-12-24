@@ -188,7 +188,8 @@ class SyncRecoveryInstrumentation : Instrumentation() {
             if (scenario == "open-screen") {
                 // 手动查看页面用：打开指定页面停留一段时间以便截图，不在离线全套里。
                 val screen = screen.orEmpty()
-                check(screen in setOf("TdlibActivity", "RecordingAccessActivity", "ClashProxyActivity", "TelegramNetworkActivity"))
+                check(screen in setOf("TdlibActivity", "RecordingAccessActivity", "ClashProxyActivity", "TelegramNetworkActivity",
+                    "WatermarkActivity"))
                 startActivitySync(android.content.Intent(targetContext, Class.forName("com.local.tgphotosync.$screen"))
                     .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
                 Thread.sleep(20_000)
@@ -281,6 +282,26 @@ class SyncRecoveryInstrumentation : Instrumentation() {
                 } finally {
                     isolated.cleanUp()
                 }
+                finish(Activity.RESULT_OK, output)
+                return
+            }
+            if (scenario == "upload-network") {
+                checkUploadNetwork(this, output)
+                finish(Activity.RESULT_OK, output)
+                return
+            }
+            if (scenario == "quick-tile") {
+                checkQuickTile(this, output)
+                finish(Activity.RESULT_OK, output)
+                return
+            }
+            if (scenario == "watermark") {
+                checkWatermark(this, output)
+                finish(Activity.RESULT_OK, output)
+                return
+            }
+            if (scenario == "fingerprint-lock") {
+                checkFingerprintLock(this, output)
                 finish(Activity.RESULT_OK, output)
                 return
             }

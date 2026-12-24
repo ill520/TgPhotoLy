@@ -10,6 +10,7 @@ import android.database.sqlite.SQLiteException
 import android.database.sqlite.SQLiteConstraintException
 import android.net.ConnectivityManager
 import android.net.Network
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
 import android.os.CancellationSignal
@@ -65,7 +66,12 @@ internal data class SyncSnapshot(
     val queueHead: MediaQueueTrace? = null,
     val targetHeads: Map<String, MediaQueueTrace> = emptyMap()
 ) {
-    val displayStatus: String get() = if (connectionWait != null) "等待网络" else status
+    val displayStatus: String get() = when {
+        connectionWait == null -> status
+        waitsForWifi -> "等待 Wi-Fi"
+        else -> "等待网络"
+    }
+    val waitsForWifi: Boolean get() = connectionWait?.startsWith("[${TelegramNetworkIssue.WIFI.code}]") == true
     val displayDetail: String get() = connectionWait ?: detail
     val queueHeadReason: String? get() = queueHead?.description(connectionWait, SystemClock.elapsedRealtime())
     fun targetQueueDetails(context: Context): String? {
@@ -91,6 +97,8 @@ class SyncService : BackupForegroundService() {
         private const val ACTION_END_HISTORY_PRIORITY = "com.local.tgphotosync.END_HISTORY_PRIORITY"
         private const val NOTIFICATION = 1001
         private const val FAILURE_NOTIFICATION = 1002
+        /** 等待 Wi-Fi 期间的兜底检查间隔，平时靠系统的网络变化通知。 */
+        private const val WIFI_RECHECK_MS = 5 * 60_000L
         const val EXTRA_SHOW_LOG = "com.local.tgphotosync.SHOW_LOG"
         const val EXTRA_LOG_SCOPE = "com.local.tgphotosync.LOG_SCOPE"
         const val EXTRA_LOG_PENDING = "com.local.tgphotosync.LOG_PENDING"
@@ -179,6 +187,15 @@ class SyncService : BackupForegroundService() {
 
         internal fun <T> withPausedSync(action: () -> T): T? = synchronized(startLock) {
             if (snapshot.running || activeSessions.get() != 0) null else action()
+        }
+
+        /** 「只走 Wi-Fi」开关变化后，正在等待的任务立即重新判断。 */
+        internal fun onUploadNetworkChanged() {
+            activeService?.let {
+                it.resumeAfterWifi()
+                it.signalBoth()
+                it.recordingRelay?.wake()
+            }
         }
 
         /** 录音设置变化后立即检查一次录音文件夹。 */
@@ -372,7 +389,33 @@ class SyncService : BackupForegroundService() {
                 change { it.copy(connectionWait = detail) }
                 notifyStatus(force = true)
             }
-        }, hasNetwork = { connectivity.activeNetwork != null })
+        }, hasNetwork = { UploadNetwork.issue(this) == null },
+            offlineIssue = {
+                (UploadNetwork.issue(this) ?: TelegramNetworkIssue.OFFLINE).also {
+                    if (it == TelegramNetworkIssue.WIFI) heldForWifi = true
+                }
+            })
+    }
+    @Volatile private var heldForWifi = false
+
+    /** 设为只走 Wi-Fi 而当前不是 Wi-Fi 时返回真，并在界面说明原因。此时不读文件、不占补发次数。 */
+    private fun holdForWifi(): Boolean {
+        if (!UploadNetwork.waitsForWifi(this)) return false
+        heldForWifi = true
+        connectionRetry.holdForWifi()
+        // 登记等待前恰好连上 Wi-Fi 时，系统通知已经错过，这里再看一次。
+        resumeAfterWifi()
+        return heldForWifi
+    }
+
+    private fun resumeAfterWifi() {
+        if (!heldForWifi || stopped || UploadNetwork.waitsForWifi(this)) return
+        heldForWifi = false
+        catchUpBefore = System.currentTimeMillis() / 1000L + 1
+        connectionGeneration.incrementAndGet()
+        connectionRetry.retryNow()
+        signalBoth()
+        recordingRelay?.wake()
     }
     @Volatile private var catchUpBefore = System.currentTimeMillis() / 1000L
     private val connectionGeneration = AtomicLong()
@@ -389,10 +432,13 @@ class SyncService : BackupForegroundService() {
                     connectionGeneration.incrementAndGet()
                 }
                 wasOffline = false
-                connectionRetry.retryNow()
+                // 只走 Wi-Fi 时，换到流量不算恢复，由下面的能力变化通知放行。
+                if (!heldForWifi) connectionRetry.retryNow()
                 signalBoth()
             }
         }
+
+        override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) = resumeAfterWifi()
     }
     private val mediaReader by lazy { StableMediaReader(applicationContext) }
 
@@ -1381,7 +1427,12 @@ class SyncService : BackupForegroundService() {
                     notifyStatus(force = true)
                     val nextRetry = AtomicLong(Long.MAX_VALUE)
                     missingHeads.values.minOrNull()?.let { nextRetry.set(it) }
-                    if (feed != null) {
+                    val sendable = lanes.any { lane -> lane.any { entry ->
+                        (entry.target == null || entry.target !in blocked.keys) && !holds.blocks(entry.item.id, entry.channelKey)
+                    } }
+                    if (sendable && holdForWifi()) {
+                        nextRetry.accumulateAndGet(now + WIFI_RECHECK_MS, ::minOf)
+                    } else if (feed != null) {
                         val reserved = activeUploads.flatMapTo(HashSet()) { it.ids }
                         val exclusive = pending.any { it.target?.startsWith('@') == true }
                         for (lane in lanes) {
@@ -1637,6 +1688,7 @@ class SyncService : BackupForegroundService() {
                 finishWith(getString(R.string.attachment_access_changed))
                 throw InterruptedException()
             }
+            if (UploadNetwork.waitsForWifi(this)) throw UploadNetwork.leftWifi()
         },
             checkReceiptActive = ::checkTransferActive,
             onGalleryAwaitingReceipt = { currentEntry?.let { stage(it, "请求体已写完，等待 Telegram 回执") } })
@@ -1728,6 +1780,10 @@ class SyncService : BackupForegroundService() {
                 if (!allowed(entry.target) || phase.rebuild.get() || authProblem.get() != null) return
                 // 大批历史文件可持续数小时；某个补试到期时，在两份文件之间重新按时间排队。
                 if (SystemClock.elapsedRealtime() >= nextRetry.get()) return
+                if (holdForWifi()) {
+                    nextRetry.accumulateAndGet(SystemClock.elapsedRealtime() + WIFI_RECHECK_MS, ::minOf)
+                    return
+                }
                 val item = entry.item
                 val target = entry.target
                 if (holds.blocks(item.id, entry.channelKey)) continue
@@ -1869,6 +1925,10 @@ class SyncService : BackupForegroundService() {
                         return
                     }
                     val now = SystemClock.elapsedRealtime()
+                    if (failure.code == TelegramNetworkIssue.WIFI.code) {
+                        retryInOrder(entry, UploadLogStage.CONNECT, UploadIssue.of(failure.code))
+                        return
+                    }
                     if (failure.code == "NET-BODY" && failure.scope == FailureScope.ITEM) {
                         retryInOrder(entry, UploadLogStage.BODY, UploadIssue.of(failure.code))
                         return
@@ -2001,10 +2061,10 @@ class SyncService : BackupForegroundService() {
                     throw EarlierLiveItemQueued()
             }
         }
-        fun cloudTarget(form: CloudForm, size: Long, crc: Long?, parts: Int) = CloudTarget(item.id, targetKey, transport.botId,
-            item.name, size, crc, form, parts, item.savedSecondOr(0L) * 1_000L)
+        fun cloudTarget(form: CloudForm, size: Long, crc: Long?, parts: Int, name: String = item.name) = CloudTarget(item.id, targetKey, transport.botId,
+            name, size, crc, form, parts, item.savedSecondOr(0L) * 1_000L)
         // 回执确认后、登记送达前保存取回凭证。这一步失败只影响以后取回，不影响送达结果。
-        fun rememberCloudCopy(staged: File, volume: SplitVolume?, archive: SplitArchiveLayout?) {
+        fun rememberCloudCopy(staged: File, volume: SplitVolume?, archive: SplitArchiveLayout?, marked: String? = null) {
             val files = transport.stored
             if (volume != null && archive != null) {
                 db.noteCloudParts(cloudTarget(CloudForm.VOLUMES, archive.size, archive.crc, volume.count), volume.index, files)
@@ -2012,13 +2072,14 @@ class SyncService : BackupForegroundService() {
             }
             val live = files.any { it.role != StoredFile.DOCUMENT }
             val crc = if (live) null else try { crc32Of(staged) } catch (_: IOException) { null }
-            db.noteCloudParts(cloudTarget(if (live) CloudForm.LIVE else CloudForm.DOCUMENT, if (live) 0 else staged.length(), crc,
-                files.size), 1, files)
+            // 水印版与相册原件大小不同，大小记为未知，免得以后误以为手机里没有原件；内容仍按 CRC 核对。
+            db.noteCloudParts(cloudTarget(if (live) CloudForm.LIVE else CloudForm.DOCUMENT,
+                if (live || marked != null) 0 else staged.length(), crc, files.size, marked ?: item.name), 1, files)
         }
         // 原件与分卷的最后一卷共用同一套检查点、去重与发送流程，校验值始终来自原件。
         // 摘要对象取值后会清空，只能由调用方取一次再传进来。
-        fun deliver(staged: File, sendName: String, revision: String, contentDigest: String?,
-                    volume: SplitVolume? = null, archive: SplitArchiveLayout? = null) {
+        fun deliverPrepared(staged: File, sendName: String, revision: String, contentDigest: String?,
+                            volume: SplitVolume?, archive: SplitArchiveLayout?, derived: File?) {
             checkStillWanted(revision, contentDigest)
             // 分卷是 ZIP 片段：原件的完整性由 ZIP 校验值和两遍读取的一致性核对保证。
             val motion = if (volume == null) inspectMotionPhoto(staged, item) else null
@@ -2029,6 +2090,16 @@ class SyncService : BackupForegroundService() {
                 throw MediaFailure("无法核对此图片是否写完，等保存满 10 秒后再发送。", code = "MEDIA-CHANGED")
             }
             checkRoute()
+            // 核对始终针对原件，之后才加工要发送的副本。实况照片拆开后无法合成，仍发原件。
+            val marked = if (derived == null || motion != null) null else {
+                stage(entry, "正在加水印")
+                WatermarkFile.render(this, staged, item.name, Watermark.load(this),
+                    Watermark.timeLabel(Watermark.albumSecond(item)), derived) { checkActive(); checkRoute() }
+                    ?.takeUnless { SplitArchive.needed(it.file.length()) }
+            }
+            if (derived != null && marked == null)
+                db.noteUploadEvent(item.id, entry.logScope, "skip", UploadLogStage.READABLE, UploadIssue.of("MEDIA-MARK"))
+            val outgoing = marked?.file ?: staged
             // MIME 只作回执核对的附加证据，提供方缺少类型时仍可以按文档发送原件。
             val videoMime = if (volume != null || item.image) null else try {
                 contentResolver.getType(item.uri)?.lowercase(java.util.Locale.ROOT)?.takeIf { it.startsWith("video/") }
@@ -2066,7 +2137,7 @@ class SyncService : BackupForegroundService() {
                     reserved = true
                 }
                 try {
-                    sendStagedPhotoOrDocument(transport, target, sendName, annotation.telegramCaption(resend, volume), staged,
+                    sendStagedPhotoOrDocument(transport, target, marked?.name ?: sendName, annotation.telegramCaption(resend, volume), outgoing,
                         motion, MotionPhotoDelivery.nativeEnabled(this), arm, clear, onStart = {
                             reserveMediaAttempt()
                             recordObservedStage(db, entry, MediaTraceStage.REQUEST)
@@ -2078,14 +2149,26 @@ class SyncService : BackupForegroundService() {
                                 throw RetryGalleryConnection(issue, phase)
                             db.noteUploadEvent(item.id, entry.logScope, "retry", phase, issue)
                         }, videoMime = videoMime, fallbackCaption = annotation.telegramCaption(true, volume).takeIf { entry.liveSlot != null })
-                    rememberCloudCopy(staged, volume, archive)
+                    rememberCloudCopy(outgoing, volume, archive, marked?.name)
                 } catch (failure: MediaFailure) {
                     // An established connection can repeatedly fail while opening its output stream.
                     // Count that failed media operation once; an offline, cancelled or rerouted wait is free.
                     if (entry.liveSlot != null && !reserved && failure.code == "NET-BODY" && connectionRetry.networkAvailable())
                         reserveMediaAttempt()
+                    if (entry.liveSlot != null && reserved && failure.code == TelegramNetworkIssue.WIFI.code)
+                        db.refundLiveTurn(item.id, targetKey)
                     throw failure
                 }
+            }
+        }
+        fun deliver(staged: File, sendName: String, revision: String, contentDigest: String?,
+                    volume: SplitVolume? = null, archive: SplitArchiveLayout? = null) {
+            val watermark = Watermark.load(this)
+            if (volume != null || !item.image || !watermark.active ||
+                !watermark.allImages && item.origin != PhotoOrigin.CAMERA)
+                return deliverPrepared(staged, sendName, revision, contentDigest, volume, archive, null)
+            OriginalMediaStage.withDerived(cacheDir) {
+                deliverPrepared(staged, sendName, revision, contentDigest, volume, archive, it)
             }
         }
         fun acquireVolume() {

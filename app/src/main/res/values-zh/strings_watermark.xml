@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 简体中文界面文字（中文手机显示）。英文默认文字在 values/ 同名文件里，两边条目需保持一致。 -->
+<resources>
+    <string name="watermark_title">照片水印</string>
+    <string name="watermark_row">照片水印：%1$s</string>
+    <string name="watermark_off">未开启</string>
+    <string name="watermark_switch">发送时给照片加水印</string>
+    <string name="watermark_status_on">已开启，从下一张要发送的照片开始生效。手机里的原件不会改动。</string>
+    <string name="watermark_status_off">未开启，照片按原件发送。可以先在下面调好样子再打开。</string>
+    <string name="watermark_empty">请填写文字，或打开「显示时间」。两样都没有时按原件发送。</string>
+    <string name="watermark_style">水印样式</string>
+    <string name="watermark_style_bottom">底部</string>
+    <string name="watermark_style_overlay">画面上</string>
+    <string name="watermark_style_frame">相框</string>
+    <string name="watermark_text">水印文字</string>
+    <string name="watermark_text_hint">例如手机型号、名字，可以留空</string>
+    <string name="watermark_size">文字大小：%1$d%%</string>
+    <string name="watermark_opacity">不透明度：%1$d%%（越小越淡）</string>
+    <string name="watermark_time">显示时间</string>
+    <string name="watermark_time_help">显示照片出现在这台手机相册里的时间。</string>
+    <string name="watermark_all">截屏和下载的图片也加</string>
+    <string name="watermark_all_help">关闭时只给相机拍的照片加。</string>
+    <string name="watermark_notes">加水印要把照片重新保存一遍，Telegram 里存的、以后取回的都是带水印的这一张，HDR 亮度信息不保留。需要存原件时请关闭水印。\n\n这些照片仍按原件发送：实况照片、动图、RAW、超过 49.5 MB 的照片，以及手机内存不够处理的超大照片。</string>
+    <string name="watermark_preview">水印效果预览</string>
+    <string name="watermark_next">换一张</string>
+    <string name="watermark_source_photo">预览用的是你最近的照片，入相册时间 %1$s</string>
+    <string name="watermark_source_sample">暂无可用照片，预览用的是示例图</string>
+    <string name="watermark_reset">恢复默认样子</string>
+</resources>

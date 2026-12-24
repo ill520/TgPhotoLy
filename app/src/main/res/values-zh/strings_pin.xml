@@ -36,4 +36,15 @@
     <string name="pin_history_target">使用历史相册配置</string>
     <string name="pin_updated">%1$s已更新</string>
     <string name="pin_off">%1$s已关闭</string>
+    <string name="fingerprint_unlock">用指纹解锁</string>
+    <string name="fingerprint_help">打开后按一下指纹就能解锁，也可以继续输入密码。修改或关闭密码仍要输入原密码。</string>
+    <string name="fingerprint_not_enrolled">手机还没有录入指纹。请先到系统设置录入，再回来打开。</string>
+    <string name="fingerprint_lock_enabled">%1$s · 已开启，可用指纹</string>
+    <string name="fingerprint_unlock_title">按指纹解锁</string>
+    <string name="fingerprint_enroll_title">按一下指纹，完成开启</string>
+    <string name="fingerprint_use_pin">改用密码</string>
+    <string name="fingerprint_on">已开启指纹解锁</string>
+    <string name="fingerprint_off">已关闭指纹解锁，仍可用密码</string>
+    <string name="fingerprint_changed">手机里的指纹有增减，指纹解锁已自动关闭。请输入密码，之后可在「密码锁」里重新打开。</string>
+    <string name="fingerprint_unavailable">指纹暂时不可用，请使用密码。</string>
 </resources>

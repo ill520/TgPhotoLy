@@ -38,6 +38,7 @@ internal object PinStore {
 
     fun init(application: Application) {
         app = application
+        PinFingerprint.init(application)
         active = PinKind.entries.filter { kind ->
             val path = file(kind).baseFile
             path.exists() || File(path.path + ".bak").exists()
@@ -48,7 +49,10 @@ internal object PinStore {
     fun any() = active.isNotEmpty()
 
     // This proof stays in the current challenge only. A second edit invalidates it.
-    class Proof internal constructor(internal val kind: PinKind, internal val verifier: ByteArray)
+    // 指纹得到的凭证只能解锁，不能用来修改或关闭密码。
+    class Proof internal constructor(
+        internal val kind: PinKind, internal val verifier: ByteArray, internal val fingerprint: Boolean = false
+    )
     sealed interface Result {
         class Accepted(val proof: Proof) : Result
         class Incorrect(val remaining: Int) : Result
@@ -160,7 +164,7 @@ internal object PinStore {
 
     fun configure(kind: PinKind, proof: Proof?, replacement: ByteArray?): Result = safely {
         val exists = enabled(kind)
-        check(exists == (proof != null))
+        check(exists == (proof != null) && proof?.fingerprint != true)
         val key = key(kind, create = !exists)
         if (proof != null) {
             val before = read(kind, key)
@@ -179,7 +183,26 @@ internal object PinStore {
             write(kind, key, State(salt, mac(key, 1, salt, replacement)))
             active = active + kind
         }
+        // 密码变了，旧的指纹凭证随之作废，需要时重新打开。
+        PinFingerprint.clear(kind)
         Result.Changed
+    }
+
+    /** 系统已核对指纹。再确认凭证对应当前密码，才算解锁成功。 */
+    fun checkFingerprint(kind: PinKind, authorized: Mac): Result = safely {
+        check(enabled(kind) && PinFingerprint.enabled(kind))
+        val verifier = read(kind, key(kind, create = false)).verifier
+        check(PinFingerprint.matches(kind, verifier, authorized))
+        Result.Accepted(Proof(kind, verifier, fingerprint = true))
+    }
+
+    /** 用刚通过的密码凭证登记指纹。 */
+    fun enrollFingerprint(proof: Proof, authorized: Mac): Result = safely {
+        check(!proof.fingerprint && enabled(proof.kind))
+        val verifier = read(proof.kind, key(proof.kind, create = false)).verifier
+        check(MessageDigest.isEqual(proof.verifier, verifier))
+        PinFingerprint.save(proof.kind, verifier, authorized)
+        Result.Accepted(proof)
     }
 
     private inline fun safely(block: () -> Result): Result = try {

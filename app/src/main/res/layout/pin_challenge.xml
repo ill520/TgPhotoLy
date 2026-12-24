@@ -70,6 +70,15 @@
             android:orientation="vertical" />
 
         <Button
+            android:id="@+id/pinFingerprint"
+            style="@style/Widget.TgPhotoLy.TextButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/ui_space_12"
+            android:text="@string/fingerprint_unlock"
+            android:visibility="gone" />
+
+        <Button
             android:id="@+id/pinPause"
             style="@style/Widget.TgPhotoLy.TextButton"
             android:layout_width="match_parent"

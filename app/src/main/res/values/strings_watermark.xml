@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="watermark_title">Photo watermark</string>
+    <string name="watermark_row">Photo watermark: %1$s</string>
+    <string name="watermark_off">Off</string>
+    <string name="watermark_switch">Add a watermark when sending</string>
+    <string name="watermark_status_on">On, starting with the next photo sent. Originals on the phone are not changed.</string>
+    <string name="watermark_status_off">Off. Photos are sent as originals. You can adjust the look below before turning it on.</string>
+    <string name="watermark_empty">Enter some text or turn on Show time. With neither, originals are sent.</string>
+    <string name="watermark_style">Watermark style</string>
+    <string name="watermark_style_bottom">Bottom bar</string>
+    <string name="watermark_style_overlay">On photo</string>
+    <string name="watermark_style_frame">Frame</string>
+    <string name="watermark_text">Watermark text</string>
+    <string name="watermark_text_hint">Phone model or a name, or leave empty</string>
+    <string name="watermark_size">Text size: %1$d%%</string>
+    <string name="watermark_opacity">Opacity: %1$d%% (lower is fainter)</string>
+    <string name="watermark_time">Show time</string>
+    <string name="watermark_time_help">Shows when the photo appeared in this phone\'s gallery.</string>
+    <string name="watermark_all">Also mark screenshots and downloads</string>
+    <string name="watermark_all_help">When off, only camera photos are marked.</string>
+    <string name="watermark_notes">Adding a watermark saves the photo again. Telegram stores the marked copy, which is also what you download later, and HDR brightness data is not kept. Turn this off to back up originals.\n\nStill sent as originals: motion photos, animated images, RAW files, photos over 49.5 MB, and photos too large for the phone\'s free memory.</string>
+    <string name="watermark_preview">Watermark preview</string>
+    <string name="watermark_next">Next photo</string>
+    <string name="watermark_source_photo">Previewing a recent photo, added %1$s</string>
+    <string name="watermark_source_sample">No photo available, showing a sample</string>
+    <string name="watermark_reset">Reset look</string>
+</resources>

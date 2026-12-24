@@ -141,6 +141,11 @@ internal class PinChallenge(
         keys.forEach { it.isEnabled = value }
     }
 
+    /** 指纹不可用等说明，不影响继续输入密码。 */
+    fun note(value: String) {
+        if (!closed && !waiting) message(value, true)
+    }
+
     private fun message(value: String, error: Boolean = false) {
         status.setTextColor(ContextCompat.getColor(host, if (error) R.color.app_danger else R.color.app_muted))
         status.text = value
