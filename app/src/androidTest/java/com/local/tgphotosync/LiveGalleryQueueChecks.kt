@@ -16,10 +16,90 @@ internal fun checkLiveGalleryQueueStorage(context: Context) {
         verifyEarlyQueueSkips(isolated)
         verifyLateAndReindexed(isolated)
         verifyArchiveDeferral(isolated)
+        verifyOversizeArchiveRecovery(isolated)
         verifyRecoveryDelays()
         verifyCorrectedSaveTime(isolated)
     } finally {
         isolated.cleanUp()
+    }
+}
+
+private fun verifyOversizeArchiveRecovery(context: Context) {
+    val target = "oversize-recovery"
+    val other = "oversize-unplanned"
+    val live = LogMediaScope.REALTIME
+    val reason = "[MEDIA-SIZE] 超过 3.5 GiB"
+    fun archive(row: Long) = queueSample(row, 600).copy(size = 4L * 1024 * 1024 * 1024)
+    val retired = archive(951)
+    val firstScan = archive(952)
+    val attempted = archive(953)
+    val confirmed = archive(954)
+    val pending = archive(955)
+    val renamed = archive(956)
+    val modified = archive(957)
+    val reindexed = archive(958)
+    val small = archive(959)
+    val changed = archive(960)
+    val history = archive(961)
+    val noLog = archive(962)
+    val normal = queueSample(963, 600)
+    val newer = queueSample(964, 601)
+    val originals = listOf(retired, firstScan, attempted, confirmed, pending, renamed, modified, reindexed,
+        small, changed, history, noLog)
+    val entries = (originals + normal + newer).map { it to target } + listOf(retired to other, newer to other)
+    SyncDbHelper(context).use { db ->
+        db.liveQueueSlots(entries, 602_000L)
+        db.saveGalleryDeliveryPlans(originals.associate { it.id to setOf(target) })
+        // v25 只把旧超限记录改为 retry，日志仍是原来的 skip。
+        for (item in originals) {
+            val scope = if (item == history) LogMediaScope.HISTORY else live
+            db.markRecord(item.id, item.name, if (item == noLog) "retry" else "skip", reason, scope)
+            db.writableDatabase.execSQL("UPDATE media_records SET status='retry' WHERE media_id=? AND status='skip'",
+                arrayOf(item.id))
+        }
+        fun begin(item: MediaItem) = db.beginPendingDelivery(item.id, item.name, target, "2026-01-01", false,
+            live, numericTarget = true, targetScoped = true, mediaRevision = "fixture")
+        check(db.resolvePendingDelivery(begin(confirmed), delivered = true))
+        begin(pending)
+        db.checkLiveTurn(attempted.id, target, true, "fixture")
+        for (key in listOf(target, other)) db.checkLiveTurn(newer.id, key, true, "newer")
+        val late = db.liveQueueSkips(entries, emptySet())
+        for (item in listOf(retired, firstScan, normal)) check(late.getValue(item.id to target).issue == "MEDIA-LATE")
+        db.skipLiveTurn(retired, target, late.getValue(retired.id to target))
+        db.skipLiveTurn(changed, target, LiveQueueSkip("MEDIA-CHANGED", "合成原件已变化"))
+    }
+    val current = entries.map { (item, key) ->
+        when (item) {
+            renamed -> item.copy(name = "renamed.jpg")
+            modified -> item.copy(modified = 602)
+            reindexed -> item.copy(uri = queueSample(965, 600).uri)
+            small -> item.copy(size = 3)
+            else -> item
+        } to key
+    }
+    val eligible = setOf(retired.id to target, firstScan.id to target)
+    // 首轮恢复后重开数据库，确认让行持久化且重复扫描不会重置发送次数。
+    repeat(2) { round ->
+        SyncDbHelper(context).use { db ->
+            if (round == 1) for ((id, key) in eligible) db.checkLiveTurn(id, key)
+            db.recoverOversizeArchives(current)
+            val slots = db.liveQueueSlots(current, 603_000L + round)
+            val deferred = slots.filterValues { it.deferred }.keys
+            check(deferred == eligible) { "第 ${round + 1} 轮旧超限恢复范围有误：$deferred" }
+            check(slots.filterValues { it.skipped }.keys == setOf(changed.id to target))
+            check(slots.getValue(attempted.id to target).attempts == 1)
+            check(db.getPendingDeliveries(live).any { it.mediaId == pending.id && it.channelKey == target })
+            val plans = db.galleryDeliveryPlans(originals)
+            check(plans.getValue(confirmed.id).getValue(target))
+            check(plans.getValue(retired.id) == mapOf(target to false))
+            val skips = db.liveQueueSkips(current, emptySet())
+            check(skips.getValue(normal.id to target).issue == "MEDIA-LATE")
+            check(skips.getValue(retired.id to other).issue == "MEDIA-LATE")
+            for ((id, key) in eligible) {
+                check((id to key) !in skips && slots.getValue(id to key).attempts == round)
+                db.checkLiveTurn(id, key, reserve = round == 0, revision = "archive")
+            }
+        }
     }
 }
 

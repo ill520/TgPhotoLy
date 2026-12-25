@@ -15,7 +15,7 @@ import java.util.zip.CRC32
  * 再切成 .zip.001、.zip.002……依次发送，每卷配文标注「分卷 几/几」。
  *
  * 默认 49.5 MiB 以内整个发送原件（用户 2026-12-23 确认），超过才切卷。
- * 机器人能上传 50 MB，却只能下载 20 MB，所以一律按 19 MiB 切卷，
+ * 机器人能上传 50 MB，却只能下载 20 MB，所以一律按 16 MiB 切卷，
  * 每卷都能用同一个机器人令牌下载并还原原件（做法参考 Avithegod2010/photogrambot，MIT）。
  * 用户可打开「便于取回」，改为超过 20 MB 就切卷。
  * 接收方下载全部分卷后，用 7-Zip、ZArchiver 等打开 .001 即可解压出与原件逐字节相同的文件。
@@ -32,7 +32,10 @@ internal object SplitArchive {
     const val RESTORABLE_SINGLE_BYTES = 20_000_000L
     /** 旧版发送的文件先按二进制 20 MB 尝试直接下载，被拒绝时再改用增强通道。 */
     const val DOWNLOAD_LIMIT_BYTES = 20L * 1024 * 1024
-    const val RESTORABLE_VOLUME_BYTES = 19L * 1024 * 1024
+    /** 三卷 48 MiB 正好装满一条消息，单卷也在机器人的下载上限以内。 */
+    const val RESTORABLE_VOLUME_BYTES = 16L * 1024 * 1024
+    /** 测试版用过的卷大小，只用于续发。 */
+    private const val PREVIEW_VOLUME_BYTES = 19L * 1024 * 1024
     private const val KEY_RESTORABLE = "restorable_volumes"
 
     /** 由 [load] 按设置写入；离线测试可用小样片模拟超限文件。 */
@@ -72,7 +75,7 @@ internal object SplitArchive {
     /** 已有断点时沿用当时的卷大小续发，否则按当前设置开始。返回进度键和卷大小。 */
     fun resume(progress: SplitArchiveProgress, source: String, size: Long, crc: Long, target: String): Pair<String, Long> {
         val current = volumeBytes
-        val started = listOf(current, RESTORABLE_VOLUME_BYTES, VOLUME_BYTES).distinct()
+        val started = listOf(current, RESTORABLE_VOLUME_BYTES, PREVIEW_VOLUME_BYTES, VOLUME_BYTES).distinct()
             .map { progressKey(source, size, crc, target, it) to it }
         return started.firstOrNull { progress.sent(it.first) > 0 } ?: started.first()
     }
@@ -85,6 +88,7 @@ internal class SplitArchiveLayout(
     val volume: Long = SplitArchive.volumeBytes,
     zip64: Boolean = size > SplitArchive.ZIP32_BYTES
 ) {
+    val perMessage = volumesPerMessage(volume)
     val entryName: String = originalName.replace('/', '_').replace('\\', '_').ifBlank { "media" }
     private val nameBytes = entryName.toByteArray(Charsets.UTF_8)
     private val dosTime: Int

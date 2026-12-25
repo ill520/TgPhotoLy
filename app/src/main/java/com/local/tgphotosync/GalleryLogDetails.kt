@@ -42,7 +42,7 @@ internal fun Context.galleryLogReason(status: String, detail: String?): String {
         "MEDIA-EMPTY" -> "读取到空文件，请等原件保存完成。"
         "MEDIA-PERMISSION" -> "没有读取原件的权限，请检查相册授权。"
         "MEDIA-STAGE" -> "无法暂存原件，请检查手机剩余空间。"
-        "MEDIA-SIZE" -> "文件超限，旧版本没有发送。新版不限大小，历史相册下次同步时会分卷发送。"
+        "MEDIA-SIZE" -> "文件超限，旧版本没有发送。新版不限大小。请先核对原会话。确认未收到后，按原模式同步到原目标，符合条件的文件可分卷补发。"
         "MEDIA-INDEX" -> "暂时无法读取相册目录，请检查存储和相册权限。"
         "TARGET-MISSING" -> "没有可用的接收目标，请核对转发方向。"
         "NET-BODY" -> "上传中断，未能完整发送文件。请检查网络。"

@@ -96,6 +96,7 @@ class SyncService : BackupForegroundService() {
         private const val ACTION_PAUSE = "com.local.tgphotosync.PAUSE"
         private const val ACTION_END_HISTORY_PRIORITY = "com.local.tgphotosync.END_HISTORY_PRIORITY"
         private const val NOTIFICATION = 1001
+        private const val MAX_BROKEN_GROUPS = 6
         private const val FAILURE_NOTIFICATION = 1002
         /** 等待 Wi-Fi 期间的兜底检查间隔，平时靠系统的网络变化通知。 */
         private const val WIFI_RECHECK_MS = 5 * 60_000L
@@ -444,6 +445,8 @@ class SyncService : BackupForegroundService() {
 
     // 实时录音发送，与相册队列分开运行。
     @Volatile private var recordingRelay: RecordingRelay? = null
+    /** 本次运行期间，各文件的分卷组中途断开或回执不明的次数。 */
+    private val brokenGroups = java.util.concurrent.ConcurrentHashMap<String, Int>()
     private val mediaAnnotations by lazy { MediaAnnotations(applicationContext) }
 
     override fun onCreate() {
@@ -1126,7 +1129,8 @@ class SyncService : BackupForegroundService() {
                     val activeScope = if (historyOnly) LogMediaScope.HISTORY else LogMediaScope.REALTIME
                     val holds = DeliveryHolds(db.getPendingDeliveryHolds(knownNumericChannels, activeScope), activeRoutes.values.toSet(),
                         activeRoutes.keys.any { it.startsWith('@') })
-                    val retryScopes = db.getRetryScopes()
+                    val oversizeLive = hashSetOf<String>()
+                    val retryScopes = db.getRetryScopes(oversizeLive)
                     val pending = ArrayList<RoutedItem>()
                     val reviewRequests = db.galleryRequests()
                     val deliveryPlans = if (realtimeOnly) db.galleryDeliveryPlans(eligibleItems) else emptyMap()
@@ -1229,6 +1233,8 @@ class SyncService : BackupForegroundService() {
                                             val (since, window) = windows.getValue(slot)
                                             val key = liveKeys.getValue(target)
                                             val plannedBefore = plan?.get(key) == false
+                                            // 旧超限重试只属于原计划，不能因新增方向、补发窗口而转交。
+                                            if (item.id in oversizeLive && !plannedBefore) return@forEach
                                             val optedIn = window != null && item.added != null && item.added in window
                                             if ((if (first) window1On else window2On) && target !in chosen &&
                                                 (since == 0L || (item.added ?: savedTime) >= since || plannedBefore || optedIn)) {
@@ -1277,6 +1283,11 @@ class SyncService : BackupForegroundService() {
                                 pending.add(RoutedItem(item, local, target, historicalKeys[target], null, logScope, observation))
                             }
                         }
+                    }
+                    if (realtimeOnly && oversizeLive.isNotEmpty()) {
+                        // 先核实旧计划和原有队列位置，不能将本轮刚补建的记录当成旧发送凭据。
+                        db.recoverOversizeArchives(pending.filter { it.archive && it.item.id in oversizeLive }
+                            .map { it.item to checkNotNull(it.channelKey) })
                     }
                     if (newDeliveryPlans.isNotEmpty()) {
                         val saved = persist {
@@ -2007,7 +2018,7 @@ class SyncService : BackupForegroundService() {
                     val detail = if (watch == null) affected else
                         "$affected 下次历史补传或实时恢复时会重新打开。"
                     val remoteItemFailure = failure.status == "fail" &&
-                        (failure.code == "NET-BODY" || failure.code.startsWith("TG-"))
+                        (failure.code == "NET-BODY" || failure.code == "SEND-UNKNOWN" || failure.code.startsWith("TG-"))
                     val firstNotice = if (entry.targetScoped && remoteItemFailure) {
                         persist { db.markGalleryTargetFailure(item.id, item.name, checkNotNull(entry.channelKey), detail, entry.logScope) }
                         true
@@ -2093,26 +2104,57 @@ class SyncService : BackupForegroundService() {
         fun cloudTarget(form: CloudForm, size: Long, crc: Long?, parts: Int, name: String = item.name) = CloudTarget(item.id, targetKey, transport.botId,
             name, size, crc, form, parts, item.savedSecondOr(0L) * 1_000L)
         // 回执确认后、登记送达前保存取回凭证。这一步失败只影响以后取回，不影响送达结果。
-        fun rememberCloudCopy(staged: File, volume: SplitVolume?, archive: SplitArchiveLayout?, marked: String? = null) {
+        fun rememberVolumes(volumes: VolumeGroup) = db.noteCloudParts(cloudTarget(CloudForm.VOLUMES, volumes.layout.size,
+            volumes.layout.crc, volumes.layout.count), volumes.range.first, transport.stored)
+        fun rememberCloudCopy(staged: File, marked: String?) {
             val files = transport.stored
-            if (volume != null && archive != null) {
-                db.noteCloudParts(cloudTarget(CloudForm.VOLUMES, archive.size, archive.crc, volume.count), volume.index, files)
-                return
-            }
             val live = files.any { it.role != StoredFile.DOCUMENT }
             val crc = if (live) null else try { crc32Of(staged) } catch (_: IOException) { null }
             // 水印版与相册原件大小不同，大小记为未知，免得以后误以为手机里没有原件；内容仍按 CRC 核对。
             db.noteCloudParts(cloudTarget(if (live) CloudForm.LIVE else CloudForm.DOCUMENT,
                 if (live || marked != null) 0 else staged.length(), crc, files.size, marked ?: item.name), 1, files)
         }
-        // 原件与分卷的最后一卷共用同一套检查点、去重与发送流程，校验值始终来自原件。
+        fun noteRetry(phase: UploadLogStage, issue: UploadIssue) {
+            if (phase == UploadLogStage.CONNECT && (entry.liveSlot != null || !resend)) throw RetryGalleryConnection(issue)
+            if (phase == UploadLogStage.RESPONSE && issue.code == "TG-429") throw RetryGalleryConnection(issue, phase)
+            db.noteUploadEvent(item.id, entry.logScope, "retry", phase, issue)
+        }
+        // 后面的组引用第一组的首条消息，在 Telegram 里点一下就能跳到开头。
+        var groupAnchor: Long? = null
+        fun sendVolumes(volumes: VolumeGroup, arm: () -> Unit, clear: () -> Unit, onStart: () -> Unit,
+                        beforeAttempt: () -> Unit, onRetry: (UploadLogStage, UploadIssue) -> Unit) {
+            val total = volumes.layout.count
+            if (volumes.parts.size == 1) {
+                // 旧版 48 MiB 的卷一条只装得下一卷，或断点只剩一卷。Telegram 不接受单文件组。
+                val part = volumes.parts.single()
+                val volume = SplitVolume(volumes.range.first, total)
+                sendStagedPhotoOrDocument(transport, target, part.name, annotation.telegramCaption(resend, volume), part.file, null, false,
+                    arm, clear, onStart, fallbackCaption = annotation.telegramCaption(true, volume),
+                    beforeGalleryAttempt = beforeAttempt, onRetry = onRetry)
+                return
+            }
+            fun send(caption: String, html: Boolean) {
+                // 一组要传很久，每卷续一次防休眠。
+                val anchor = transport.sendVolumeGroup(target, volumes.parts, caption, groupAnchor,
+                    beforePart = { keepAwake(); checkActive(); checkApprovedRoute() }, definitelyNotDelivered = clear,
+                    onRequestStart = onStart, beforeTransmit = arm, beforeAttempt = beforeAttempt, onRetry = onRetry, htmlCaption = html)
+                groupAnchor = groupAnchor ?: anchor
+            }
+            try {
+                send(volumeGroupCaption(annotation.telegramCaption(resend), volumes.range, total, volumes.layout.perMessage), true)
+            } catch (failure: MediaFailure) {
+                if (!failure.captionRejected) throw failure
+                onRetry(UploadLogStage.RESPONSE, UploadIssue.fromLegacyDetail(failure.diagnostic))
+                send(plainCaption(volumeGroupCaption(annotation.telegramCaption(true), volumes.range, total, volumes.layout.perMessage)), false)
+            }
+        }
+        // 原件与最后一组分卷共用同一套检查点、去重与发送流程，校验值始终来自原件。
         // 摘要对象取值后会清空，只能由调用方取一次再传进来。
-        fun deliverPrepared(staged: File, sendName: String, revision: String, contentDigest: String?,
-                            volume: SplitVolume?, archive: SplitArchiveLayout?, derived: File?) {
+        fun deliverPrepared(staged: File, revision: String, contentDigest: String?, volumes: VolumeGroup?, derived: File?) {
             checkStillWanted(revision, contentDigest)
             // 分卷是 ZIP 片段：原件的完整性由 ZIP 校验值和两遍读取的一致性核对保证。
-            val motion = if (volume == null) inspectMotionPhoto(staged, item) else null
-            val tailVerified = volume != null || checkGalleryIntegrity(staged, item) { checkActive() }
+            val motion = if (volumes == null) inspectMotionPhoto(staged, item) else null
+            val tailVerified = volumes != null || checkGalleryIntegrity(staged, item) { checkActive() }
             // 按扩展名走了快速通道、实际格式却无法核对结尾（如扩展名写错）：仍等满 10 秒再发。
             if (!tailVerified && item.image && entry.liveSlot != null &&
                 System.currentTimeMillis() - entry.liveSlot.discovered < LIVE_IMAGE_SETTLE_MS) {
@@ -2130,7 +2172,7 @@ class SyncService : BackupForegroundService() {
                 db.noteUploadEvent(item.id, entry.logScope, "skip", UploadLogStage.READABLE, UploadIssue.of("MEDIA-MARK"))
             val outgoing = marked?.file ?: staged
             // MIME 只作回执核对的附加证据，提供方缺少类型时仍可以按文档发送原件。
-            val videoMime = if (volume != null || item.image) null else try {
+            val videoMime = if (volumes != null || item.image) null else try {
                 contentResolver.getType(item.uri)?.lowercase(java.util.Locale.ROOT)?.takeIf { it.startsWith("video/") }
             } catch (_: RuntimeException) { null }
             recordObservedStage(db, entry, MediaTraceStage.READABLE)
@@ -2165,43 +2207,48 @@ class SyncService : BackupForegroundService() {
                     }
                     reserved = true
                 }
+                val onStart = {
+                    reserveMediaAttempt()
+                    recordObservedStage(db, entry, MediaTraceStage.REQUEST)
+                    stage(entry, if (volumes == null) "正在上传媒体" else volumes.uploading)
+                }
                 try {
-                    sendStagedPhotoOrDocument(transport, target, marked?.name ?: sendName, annotation.telegramCaption(resend, volume), outgoing,
-                        motion, MotionPhotoDelivery.nativeEnabled(this), arm, clear, onStart = {
-                            reserveMediaAttempt()
-                            recordObservedStage(db, entry, MediaTraceStage.REQUEST)
-                            stage(entry, "正在上传媒体")
-                        }, beforeGalleryAttempt = ::beforeGalleryAttempt, onRetry = { phase, issue ->
-                            if (phase == UploadLogStage.CONNECT && (entry.liveSlot != null || !resend))
-                                throw RetryGalleryConnection(issue)
-                            if (phase == UploadLogStage.RESPONSE && issue.code == "TG-429")
-                                throw RetryGalleryConnection(issue, phase)
-                            db.noteUploadEvent(item.id, entry.logScope, "retry", phase, issue)
-                        }, videoMime = videoMime, fallbackCaption = annotation.telegramCaption(true, volume).takeIf { entry.liveSlot != null })
-                    rememberCloudCopy(outgoing, volume, archive, marked?.name)
+                    if (volumes != null) {
+                        sendVolumes(volumes, arm, clear, onStart, ::beforeGalleryAttempt, ::noteRetry)
+                        rememberVolumes(volumes)
+                    } else {
+                        sendStagedPhotoOrDocument(transport, target, marked?.name ?: item.name, annotation.telegramCaption(resend), outgoing,
+                            motion, MotionPhotoDelivery.nativeEnabled(this), arm, clear, onStart,
+                            beforeGalleryAttempt = ::beforeGalleryAttempt, onRetry = ::noteRetry, videoMime = videoMime,
+                            fallbackCaption = annotation.telegramCaption(true).takeIf { entry.liveSlot != null })
+                        rememberCloudCopy(outgoing, marked?.name)
+                    }
+                } catch (limited: RetryGalleryConnection) {
+                    // 限流时 Telegram 明确没有收下这组分卷，不占补发机会。
+                    if (volumes != null && entry.liveSlot != null && reserved) db.refundLiveTurn(item.id, targetKey)
+                    throw limited
                 } catch (failure: MediaFailure) {
                     // An established connection can repeatedly fail while opening its output stream.
                     // Count that failed media operation once; an offline, cancelled or rerouted wait is free.
                     if (entry.liveSlot != null && !reserved && failure.code == "NET-BODY" && connectionRetry.networkAvailable())
                         reserveMediaAttempt()
-                    if (entry.liveSlot != null && reserved && failure.code == TelegramNetworkIssue.WIFI.code)
+                    // 一组分卷体积大，弱网下容易中途断开，此时 Telegram 必定没有收到。前几次不占补发机会，避免大文件被过早跳过。
+                    if (entry.liveSlot != null && reserved && (failure.code == TelegramNetworkIssue.WIFI.code ||
+                            volumes != null && failure.code == "NET-BODY" &&
+                            (brokenGroups.merge(entry.queueId.toString(), 1) { a, b -> a + b } ?: 1) <= MAX_BROKEN_GROUPS))
                         db.refundLiveTurn(item.id, targetKey)
                     throw failure
                 }
             }
         }
-        fun deliver(staged: File, sendName: String, revision: String, contentDigest: String?,
-                    volume: SplitVolume? = null, archive: SplitArchiveLayout? = null) {
+        fun deliver(staged: File, revision: String, contentDigest: String?) {
             val watermark = Watermark.load(this)
-            if (volume != null || !item.image || !watermark.active ||
-                !watermark.allImages && item.origin != PhotoOrigin.CAMERA)
-                return deliverPrepared(staged, sendName, revision, contentDigest, volume, archive, null)
-            OriginalMediaStage.withDerived(cacheDir) {
-                deliverPrepared(staged, sendName, revision, contentDigest, volume, archive, it)
-            }
+            if (!item.image || !watermark.active || !watermark.allImages && item.origin != PhotoOrigin.CAMERA)
+                return deliverPrepared(staged, revision, contentDigest, null, null)
+            OriginalMediaStage.withDerived(cacheDir) { deliverPrepared(staged, revision, contentDigest, null, it) }
         }
-        fun acquireVolume() {
-            // 不打断已在发送的请求。卷间礼让普通队列，持续拍摄时也给大文件保留进度。
+        fun acquireGroup() {
+            // 不打断已在发送的请求。组间礼让普通队列，持续拍摄时也给大文件保留进度。
             if (entry.liveSlot != null) awaitLiveOrder()
             val until = SystemClock.elapsedRealtime() + 15_000L
             while (true) {
@@ -2247,64 +2294,70 @@ class SyncService : BackupForegroundService() {
             val (progressKey, volumeSize) = SplitArchive.resume(progress, "gallery:${item.id}", length, crc.value, targetKey)
             val layout = SplitArchiveLayout(item.name, length, crc.value, captionTime(), volumeSize)
             val confirmed = progress.sent(progressKey).coerceAtMost(layout.count - 1)
-            var last: File? = null
+            if (confirmed > 0) groupAnchor = progress.replyTo(progressKey)
+            fun prepare(range: IntRange, writer: SplitArchiveWriter): VolumeGroup {
+                val parts = ArrayList<ArchiveVolume>()
+                try {
+                    for (index in range) {
+                        // 超大文件会读很久，每卷续一次防休眠，熄屏后也不会中途停住。
+                        keepAwake()
+                        val staged = File.createTempFile("split-", ".part", cacheDir)
+                        parts += ArchiveVolume(layout.volumeName(index), layout.volumeLength(index), staged)
+                        staged.outputStream().buffered().use { writer.write(index, it) }
+                    }
+                    return VolumeGroup(layout, range, parts)
+                } catch (failure: Exception) {
+                    parts.forEach { it.file.delete() }
+                    throw if (failure is IOException) MediaFailure("无法暂存分卷，请检查手机剩余空间。", code = "MEDIA-STAGE") else failure
+                }
+            }
+            var last: VolumeGroup? = null
             try {
-                // 第二遍：逐卷暂存（每次只占一卷的空间）。前面的卷直接发送并记下进度；最后一卷读完后走送达检查点，确认后整件才算送达。
+                // 第二遍：每次暂存一组，合成一条消息发送并记下进度。最后一组读完后走送达检查点，确认后整件才算送达。
                 mediaReader.read(item, access) { input ->
                     val writer = SplitArchiveWriter(layout, input) { checkActive(); checkRoute() }
-                    for (index in 1..layout.count) {
-                        // 超大文件会传很久，每卷续一次防休眠，熄屏后也不会中途停住。
+                    for (index in 1..confirmed) {
                         keepAwake()
-                        if (index <= confirmed) {
-                            writer.write(index, DiscardingOutput)
-                            continue
+                        writer.write(index, DiscardingOutput)
+                    }
+                    var first = confirmed + 1
+                    while (first <= layout.count) {
+                        val volumes = prepare(volumeGroup(first, layout.count, layout.perMessage), writer)
+                        if (volumes.range.last == layout.count) {
+                            last = volumes
+                            break
                         }
-                        val staged = try { File.createTempFile("split-", ".part", cacheDir) } catch (_: IOException) {
-                            throw MediaFailure("无法暂存分卷，请检查手机剩余空间。", code = "MEDIA-STAGE")
-                        }
-                        if (index == layout.count) last = staged
                         try {
-                            try {
-                                staged.outputStream().buffered().use { writer.write(index, it) }
-                            } catch (_: IOException) {
-                                throw MediaFailure("无法暂存分卷，请检查手机剩余空间。", code = "MEDIA-STAGE")
-                            }
-                            if (index == layout.count) break
-                            val volume = SplitVolume(index, layout.count)
-                            acquireVolume()
+                            acquireGroup()
                             checkStillWanted(revision, contentDigest)
-                            if (index == 1 && retryId == null) sendDividerIfNeeded(db, entry, transport, checkApprovedRoute, onTransmit)
-                            stage(entry, "正在上传分卷 ${volume.index}/${volume.count}")
+                            if (first == 1 && retryId == null) sendDividerIfNeeded(db, entry, transport, checkApprovedRoute, onTransmit)
+                            stage(entry, volumes.uploading)
                             try {
-                                sendStagedPhotoOrDocument(transport, target, layout.volumeName(index),
-                                    annotation.telegramCaption(resend, volume), staged, null, false, {}, {}, onStart = {
-                                        checkActive()
-                                        checkApprovedRoute()
-                                    }, onRetry = { phase, issue ->
-                                        if (phase == UploadLogStage.CONNECT && (entry.liveSlot != null || !resend))
-                                            throw RetryGalleryConnection(issue)
-                                        if (phase == UploadLogStage.RESPONSE && issue.code == "TG-429")
-                                            throw RetryGalleryConnection(issue, phase)
-                                        db.noteUploadEvent(item.id, entry.logScope, "retry", phase, issue)
-                                    }, fallbackCaption = annotation.telegramCaption(true, volume))
+                                sendVolumes(volumes, {}, {}, { checkActive(); checkApprovedRoute() }, {}, ::noteRetry)
                             } catch (unconfirmed: DeliveryUnconfirmed) {
-                                // 前面的卷没有单独的送达检查点：回执不明时按网络问题稍后重发本卷，最多多出一份同名分卷。
+                                // 前面的组没有单独的送达检查点。回执不明时稍后重发一次，仍不明就停下，免得频道里反复出现同一组。
+                                if ((brokenGroups.merge("$progressKey:$first", 1) { a, b -> a + b } ?: 1) > 1) {
+                                    brokenGroups.remove("$progressKey:$first")
+                                    throw MediaFailure("分卷组两次都没有收到完整回执。请先到目标会话核对，再重试。", code = "SEND-UNKNOWN")
+                                }
                                 throw MediaFailure(unconfirmed.reason, code = "NET-BODY")
                             }
-                            rememberCloudCopy(staged, volume, layout)
-                            progress.mark(progressKey, index)
+                            rememberVolumes(volumes)
+                            progress.mark(progressKey, volumes.range.last, groupAnchor)
                         } finally {
                             turn.release()
-                            if (staged !== last) staged.delete()
+                            volumes.parts.forEach { it.file.delete() }
                         }
+                        first = volumes.range.last + 1
                     }
                 }
-                acquireVolume()
-                deliver(checkNotNull(last), layout.volumeName(layout.count), revision, contentDigest,
-                    SplitVolume(layout.count, layout.count), layout)
+                val final = checkNotNull(last)
+                acquireGroup()
+                deliverPrepared(final.parts.last().file, revision, contentDigest, final, null)
             } finally {
-                last?.delete()
+                last?.parts?.forEach { it.file.delete() }
             }
+            brokenGroups.remove(entry.queueId.toString())
             progress.clear(progressKey)
         }
         if (entry.archive) return deliverVolumes()
@@ -2322,13 +2375,18 @@ class SyncService : BackupForegroundService() {
             }) { staged, _ ->
                 if (SplitArchive.needed(staged.length())) throw NeedsArchive()
                 delivering = true
-                deliver(staged, item.name, digest.galleryHex(), bytesHash?.galleryHex())
+                deliver(staged, digest.galleryHex(), bytesHash?.galleryHex())
             }
         } catch (failure: MediaFailure) {
             // 相册登记的大小可能比实际小。改进分卷队列重新核对，不在普通队列内直接发送。
             if (delivering || failure.code != "MEDIA-SIZE") throw failure
             throw NeedsArchive()
         }
+    }
+
+    /** 一条消息里的连续分卷，总大小不超过官方上限。 */
+    private class VolumeGroup(val layout: SplitArchiveLayout, val range: IntRange, val parts: List<ArchiveVolume>) {
+        val uploading get() = "正在上传分卷 ${if (range.first == range.last) "${range.first}" else "${range.first}–${range.last}"}/${layout.count}"
     }
 
     private fun recordObservedStage(db: SyncDbHelper, entry: RoutedItem, mark: MediaTraceStage) {

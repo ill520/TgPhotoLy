@@ -132,9 +132,12 @@ internal fun checkRecordingLocked(test: Instrumentation, output: Bundle) {
         // Shizuku 掉线（例如手机重启）：提示重新启动，其他录音照常发送；恢复后继续。
         shizuku.set(LockedRecordingState.NOT_RUNNING)
         putRecorder("Recordings/$lateRecorder", ByteArray(800) { 9 })
-        putFolder("微信录音 掉线期间_20261215090000.aac", ByteArray(900) { 4 })
+        // 文件名带当前时间，写死的旧日期会按录音时间归为历史。
+        val offlineName = "微信录音 掉线期间_" + java.time.LocalDateTime.now()
+            .format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMddHHmmss")) + ".aac"
+        putFolder(offlineName, ByteArray(900) { 4 })
         SyncService.requestRecordingScan()
-        await("掉线时文件夹录音照常发送") { "微信录音 掉线期间_20261215090000.aac" in arrived }
+        await("掉线时文件夹录音照常发送") { offlineName in arrived }
         await("掉线提示") { RecordingRelay.status?.contains("Shizuku 没有运行") == true }
         check(lateRecorder !in arrived)
         shizuku.set(LockedRecordingState.READY)

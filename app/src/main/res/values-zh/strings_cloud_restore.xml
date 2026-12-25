@@ -2,7 +2,7 @@
 <!-- 简体中文界面文字（中文手机显示）。英文默认文字在 values/ 同名文件里，两边条目需保持一致。 -->
 <resources>
     <string name="restorable_volumes">大文件分成小卷，便于取回</string>
-    <string name="restorable_volumes_help">关闭（默认）：49.5 MB 以内整个发送原件，可在 Telegram 里直接打开，但超过 20 MB 的要设置增强通道才能取回。开启：超过 20 MB 就按 19 MB 一卷发送，内容不变，可在日志里直接取回。超过 49.5 MB 的文件始终分卷。</string>
+    <string name="restorable_volumes_help">关闭（默认）：49.5 MB 以内整个发送原件，可在 Telegram 里直接打开，但超过 20 MB 的要设置增强通道才能取回。开启：超过 20 MB 就按 16 MiB 一卷发送，内容不变，可在日志里直接取回。超过 49.5 MB 的文件始终分卷。</string>
     <string name="cloud_restore_one">取回到手机</string>
     <string name="cloud_restore_again">再次取回</string>
     <string name="cloud_restore_setup">设置增强通道</string>

@@ -55,12 +55,15 @@ internal class CloudHistoryScan(
                 val base = volume.groupValues[1]
                 val index = volume.groupValues[2].toInt()
                 // 第一卷的回执丢失后会重发，只剩一卷的旧记录没有保留价值。
-                if (index == 1) open.remove(base)?.takeIf { it.files.size > 1 }?.let(::close)
+                if (index == 1) open.remove(base)?.takeIf { it.files.size > 1 && !sameStart(it, message) }?.let(::close)
                 val current = if (index == 1) Volumes(base, message).also { open[base] = it } else open[base] ?: continue
-                // 回执丢失后重发的同一卷只取较新的一份，缺卷时不拼接。
+                // 回执丢失后会从某一卷起整组重发，只取较新的一份，缺卷时不拼接。
                 when (index) {
                     current.files.size + 1 -> current.files += message.files.single()
-                    current.files.size -> current.files[index - 1] = message.files.single()
+                    in 1..current.files.size -> {
+                        current.files.subList(index - 1, current.files.size).clear()
+                        current.files += message.files.single()
+                    }
                     else -> { open.remove(base); continue }
                 }
                 current.lastId = message.id
@@ -79,6 +82,11 @@ internal class CloudHistoryScan(
         open.values.toList().forEach(::close)
         return found
     }
+
+    /** 第一组回执丢失后重发：时间和大小都相同，说明是同一份原件，旧的半份不必保留。 */
+    private fun sameStart(old: Volumes, message: ArchivedMessage): Boolean =
+        savedTime(old.first.caption).let { it != null && it == savedTime(message.caption) } &&
+            old.files.first().bytes == message.files.single().bytes
 
     private fun saveSingle(db: SyncDbHelper, bot: Long, channel: String, message: ArchivedMessage): Boolean {
         val time = savedTime(message.caption) ?: return false

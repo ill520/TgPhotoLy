@@ -125,7 +125,9 @@ ZIP 分卷缺少成员记录	The ZIP split archive is missing member records
 分割线发送失败	Failed to send the divider
 分割线被限流，媒体等待限流解除后发送。	The divider was rate limited; media will be sent after the limit lifts.
 分卷必须按顺序写出	Split parts must be written in order
+分卷文件组回执缺失或与分卷不符，无法确认整组送达。	The receipt for this group of split parts is missing or doesn't match, so delivery can't be confirmed.
 分卷期间原件发生变化，请等文件保存完成后重试。	The original changed while being split. Wait until the file finishes saving and try again.
+分卷组两次都没有收到完整回执。请先到目标会话核对，再重试。	No complete receipt for this group of split parts after two tries. Check the destination chat first, then retry.
 勾选了录音的接收窗口还没有确认接收方	The forwarding window with recordings ticked has no confirmed destination yet
 单次传输已到总时限	The single transfer reached its total time limit
 历史	backfill
@@ -471,4 +473,15 @@ ZIP 分卷缺少成员记录	The ZIP split archive is missing member records
 首发和一次补发机会已用完，仍无法确认送达。请到原会话核对是否收到。	The first send and one resend have been used up and delivery still can't be confirmed. Check whether the original chat received it.
 （分卷 {0}/{1}）	 (part {0}/{1})
 （补）	 (resent)
-文件超限，旧版本没有发送。新版不限大小，历史相册下次同步时会分卷发送。	The file was over the old size limit, so an older version didn't send it. There is no limit now: the next backfill sends it in parts.
+文件超限，旧版本没有发送。新版不限大小。请先核对原会话。确认未收到后，按原模式同步到原目标，符合条件的文件可分卷补发。	An older version skipped this file because of its size. There is no size limit now. Check the original chat first. If the file is missing, sync using the original mode and destination. Eligible files can be resent in parts.
+此接收方正在补传历史，完成后按序发送	Sending older items to this destination first; new files follow in order
+分卷等待重试，普通文件可继续发送	Split parts are waiting to retry; other files can still be sent
+等待分卷补发，普通文件优先	Split parts are waiting; other files go first
+实际大小超过整发门槛，改为分卷补发	The file is too large to send whole, so it will be split
+正在准备分卷，普通文件可继续发送	Preparing split parts; other files can still be sent
+分卷暂存文件不可用，请检查剩余空间后重试。	A temporary split part isn't available. Check free space and try again.
+分卷暂存文件读取失败。	Couldn't read a temporary split part.
+分卷暂存文件不完整。	A temporary split part is incomplete.
+录音读取权限已失效	Access to recordings has expired
+网络不可用，恢复后请重新核验并继续	No network. When it returns, verify again and continue
+无法暂存录音文件组，请检查手机剩余空间。	Couldn't stage the recording parts. Check the phone's free space.

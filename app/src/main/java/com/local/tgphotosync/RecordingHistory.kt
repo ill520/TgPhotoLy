@@ -77,7 +77,10 @@ internal object RecordingHistory {
         }
         // 两次只读快照排除正在写入或被替换的文件。只处理第一次清单，期间新增文件不入队。
         val first = snapshot()
-        val candidates = first.filter { it.size > 0 && it.modified in 1L until batch.until }
+        // 实时录音正在运行时，两边各管一半：修改时间虽新、其实早就录完的旧录音归这里。
+        val now = System.currentTimeMillis()
+        val candidates = first.filter { it.size > 0 && (it.modified in 1L until batch.until ||
+                it.modified in 1L..now && it.recordedBefore(batch.until) { recordingFacts(app, it) }) }
             .sortedWith(compareBy({ it.recordedAt }, { it.documentId }))
         var skipped = first.count { it.modified <= 0 || it.size <= 0 }
         var sent = 0

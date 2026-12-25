@@ -19,7 +19,11 @@ class TgPhotoLyApplication : Application() {
         AppLanguage.restore(this)
         SplitArchive.load(this)
         AppCompatDelegate.setDefaultNightMode(Appearance.current(this).nightMode)
+        val started = System.currentTimeMillis()
         Thread({
+            // 发送途中被系统结束时留下的分卷暂存。只删本次启动前的，不影响正在写的。
+            cacheDir.listFiles { file -> file.name.startsWith("split-") && file.name.endsWith(".part") && file.lastModified() < started }
+                ?.forEach { it.delete() }
             releaseRetiredFolderAccess(this)
             removeRetiredProviderSettings(this)
         }, "retired-settings-cleanup").start()

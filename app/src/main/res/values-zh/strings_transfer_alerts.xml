@@ -15,6 +15,6 @@
     <string name="home_transfer_history_gallery">历史相册</string>
     <string name="home_transfer_live_gallery">实时相册</string>
     <string name="home_transfer_legacy_gallery">旧版相册</string>
-    <string name="transfer_oversized_reason">[MEDIA-SIZE] 文件超限，旧版本没有发送。新版不限大小，历史相册下次同步时会分卷发送，也可以用官方 Telegram 手动发送。</string>
+    <string name="transfer_oversized_reason">[MEDIA-SIZE] 文件超限，旧版本没有发送。新版不限大小。请先核对原会话。确认未收到后，按原模式同步到原目标，符合条件的文件可分卷补发。</string>
     <string name="transfer_oversized_manual">手动发送</string>
 </resources>

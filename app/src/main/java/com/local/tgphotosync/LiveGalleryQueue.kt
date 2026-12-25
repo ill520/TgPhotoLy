@@ -197,6 +197,52 @@ internal fun SyncDbHelper.alreadyDeliveredCopy(item: MediaItem, key: String, con
         arrayOf(key, contentDigest, item.id, item.modified.toString(), item.name, item.name)).use { it.moveToFirst() }
 }
 
+// 旧版在上传前因超限结束，升级只把 media_records 改成了 retry。普通分卷让行
+// 晚于迟到检查，故需在此处核验旧条目。只恢复从未开始投递、能对上原件和原目标的
+// 记录；若旧队列已关闭，须有该目标最后一次明确的 MEDIA-LATE 证据。
+internal fun SyncDbHelper.recoverOversizeArchives(entries: List<Pair<MediaItem, String>>) {
+    if (entries.isEmpty()) return
+    val db = writableDatabase
+    db.transaction {
+        db.compileStatement("""UPDATE live_send_queue SET compress_deferred=1, skipped=0
+            WHERE media_id=?1 AND channel_key=?2 AND row_id=?3 AND COALESCE(original_modified,modified)=?4
+            AND compress_deferred=0 AND attempts=0 AND first_request IS NULL AND second_request IS NULL
+            AND retired_revision IS NULL AND content_digest IS NULL AND last_issue IS NULL
+            AND EXISTS (SELECT 1 FROM gallery_target_delivery WHERE media_id=?1 AND channel_key=?2 AND confirmed_at IS NULL)
+            AND NOT EXISTS (SELECT 1 FROM gallery_target_failure WHERE media_id=?1 AND channel_key=?2)
+            AND NOT EXISTS (SELECT 1 FROM pending_delivery WHERE media_id=?1)
+            AND NOT EXISTS (SELECT 1 FROM pending_archive_members WHERE media_id=?1)
+            AND NOT EXISTS (SELECT 1 FROM gallery_review_requests WHERE media_id=?1)
+            AND NOT EXISTS (SELECT 1 FROM cloud_files WHERE media_id=?1 AND channel_key=?2)
+            AND NOT EXISTS (SELECT 1 FROM sync_log WHERE media_id=?1 AND status='ok')
+            AND EXISTS (
+                SELECT 1 FROM media_records m JOIN sync_log s ON s.media_id=m.media_id
+                WHERE m.media_id=?1 AND m.file_name=?5 AND m.log_scope='realtime'
+                AND m.status='retry' AND m.detail LIKE '[MEDIA-SIZE] %'
+                AND s.log_scope=m.log_scope AND s.file_name=m.file_name AND s.status='skip'
+                AND s.detail=m.detail AND s.updated_at=m.updated_at
+                AND (s.alert_target_key IS NULL OR s.alert_target_key=?2)
+                AND (live_send_queue.skipped=0 OR (
+                    SELECT l.status='skip' AND l.detail LIKE '[MEDIA-LATE] %'
+                        AND l.file_name=?5 AND l.alert_target_key=?2
+                    FROM sync_log l WHERE l.media_id=?1 AND l.log_scope='realtime' AND l.log_id>s.log_id
+                        AND (l.alert_target_key IS NULL OR l.alert_target_key=?2)
+                    ORDER BY l.log_id DESC LIMIT 1
+                ))
+            )""").use { update ->
+            for ((item, key) in entries) {
+                if (!SplitArchive.needed(item.size) || item.modified <= 0) continue
+                update.bindString(1, item.id)
+                update.bindString(2, key)
+                update.bindLong(3, ContentUris.parseId(item.uri))
+                update.bindLong(4, item.modified)
+                update.bindString(5, item.name)
+                update.executeUpdateDelete()
+            }
+        }
+    }
+}
+
 // 普通文件越过分卷前先持久化让行标记。恢复时不能把有意让行误判成迟到。
 internal fun SyncDbHelper.deferLiveArchives(entries: List<Pair<String, String>>) {
     if (entries.isEmpty()) return

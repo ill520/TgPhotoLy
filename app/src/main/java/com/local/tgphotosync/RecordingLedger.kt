@@ -41,6 +41,13 @@ internal fun SyncDbHelper.hasSharedCandidate(file: RecordingDocument, key: Strin
         arrayOf(key, file.name, file.size.toString())
     ).use { it.moveToFirst() }
 
+/** 同一条录音换了位置后编号会变。文件名带录音时间时，同名同大小且已送达这个接收方的，就是同一条。 */
+internal fun SyncDbHelper.sameRecordingSent(file: RecordingDocument, key: String): Boolean =
+    recordingNameLatest(file.name) != null && readableDatabase.rawQuery(
+        "SELECT 1 FROM recording_deliveries WHERE channel_key=? AND file_name=? AND size=? AND state='sent' LIMIT 1",
+        arrayOf(key, file.name, file.size.toString())
+    ).use { it.moveToFirst() }
+
 internal fun SyncDbHelper.recordingDelivery(documentId: String, channelKey: String): RecordingDelivery? =
     readableDatabase.rawQuery(
         "SELECT state, attempts, size, modified FROM recording_deliveries WHERE document_id=? AND channel_key=?",

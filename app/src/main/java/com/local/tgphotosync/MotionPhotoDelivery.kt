@@ -13,6 +13,10 @@ internal object MotionPhotoDelivery {
     fun setNative(context: Context, enabled: Boolean) = prefs(context).edit().putBoolean(NATIVE, enabled).apply()
 }
 
+/** 去掉配文格式。只转换本应用 formatMediaCaption 实际生成的标签和转义，且只解码一层。 */
+internal fun plainCaption(caption: String): String = caption.replace("<u>", "").replace("</u>", "")
+    .replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
+
 internal fun sendStagedPhotoOrDocument(
     transport: TelegramSender, target: String, name: String, caption: String, file: File,
     parts: MotionParts?, nativeLive: Boolean, arm: () -> Unit, clear: () -> Unit,
@@ -28,10 +32,7 @@ internal fun sendStagedPhotoOrDocument(
             // 仅在 Telegram 明确拒绝 HTML 实体时做一次降级。每次仍走原授权和发送检查点。
             if (!failure.captionRejected) throw failure
             onRetry(UploadLogStage.RESPONSE, UploadIssue.fromLegacyDetail(failure.diagnostic))
-            // 此处只转换本应用 formatMediaCaption 实际生成的标签和转义，且只解码一层。
-            val plain = (fallbackCaption ?: nextCaption).replace("<u>", "").replace("</u>", "")
-                .replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
-            send(plain, false)
+            send(plainCaption(fallbackCaption ?: nextCaption), false)
         }
     }
     if (nativeLive && parts != null) {

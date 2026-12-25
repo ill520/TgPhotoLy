@@ -2,6 +2,7 @@ package com.local.tgphotosync
 
 import android.content.Context
 import android.database.sqlite.SQLiteException
+import android.os.PowerManager
 import android.os.SystemClock
 import java.io.File
 import java.io.IOException
@@ -72,6 +73,8 @@ internal class RecordingRelay(
     private val seen = HashMap<String, Observation>()
     private val existing = HashSet<String>()
     private val matched = HashSet<Pair<RecordingDocument, String>>()
+    /** 已经判断过新旧的文件，避免每轮重复打开。大小或时间变化后重新判断。 */
+    private val earlier = HashMap<RecordingDocument, Boolean>()
     private var accessRevision = -1L
     private var sessionStart: Long? = null
     @Volatile private var stopped = false
@@ -93,6 +96,14 @@ internal class RecordingRelay(
         sender?.cancel()
         thread?.interrupt()
     }
+
+    /** 一组分卷要传很久，熄屏后也不能停住。每卷续一次，异常退出时到期自动释放。 */
+    private val wakeLock by lazy {
+        context.getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "TgPhotoLy:recording")
+            .apply { setReferenceCounted(false) }
+    }
+
+    private fun keepAwake() = wakeLock.acquire(SyncService.wakeWindowMs)
 
     fun wake() {
         wake.offer(Unit)
@@ -193,6 +204,7 @@ internal class RecordingRelay(
             seen.clear()
             existing.clear()
             matched.clear()
+            earlier.clear()
         }
         if (start == null || !realtimeActive() || !RecordingAccess.anyEnabled(context)) {
             trace = "未运行或未勾选"
@@ -286,7 +298,7 @@ internal class RecordingRelay(
         }
         all.retainAll { it.size > 0 && it.modified in since..now && it.documentId !in existing }
         checkActive()
-        // 文件名可能含较早的录音年份，仍按已有的年份规则选择实时接收方。
+        // 每条录音按自己的录音年份选择接收方，跨年时可能与当前年份不同。
         if (targets.isEmpty() && (shared.asSequence() + all.asSequence()).none { targetsOf(it).isNotEmpty() }) {
             status = problem ?: "勾选了录音的接收窗口还没有确认接收方"
             return result
@@ -322,8 +334,11 @@ internal class RecordingRelay(
                 result.waiting = true
                 continue
             }
+            // 旧录音被重新下载、复制或搬动后，修改时间会变成现在。它们只能从「历史录音」补传。
+            if (earlier.getOrPut(file) { file.recordedBefore(since) { recordingFacts(context, file) } }) continue
             result.add(file, targetsOf(file))
         }
+        earlier.keys.retainAll(files.toHashSet())
         if (status == null) status = problem
         return result
     }
@@ -373,8 +388,10 @@ internal class RecordingRelay(
         SharedRecordings.contentId(file)?.let {
             if (db.recorderAlreadySent(file, key, it)) return false
         }
-        val previous = db.recordingDelivery(file.documentId, key) ?: return true
+        val previous = db.recordingDelivery(file.documentId, key) ?: return batch != null || !db.sameRecordingSent(file, key)
         if (previous.size != file.size) return true
+        // 旧版把几卷 48 MiB 合成一组，超过官方上限被拒后记为跳过。手动补传时重新按新的分法发送。
+        if (batch != null && previous.state == "skipped" && SplitArchive.needed(file.size)) return true
         return previous.state !in setOf("sent", "skipped") && previous.attempts < MAX_ATTEMPTS
     }
 
@@ -410,6 +427,7 @@ internal class RecordingRelay(
         val digest = if (recorder) MessageDigest.getInstance("SHA-256") else null
         fun remember(crc: Long) = db.noteCloudParts(cloudTarget(transport, file, key, CloudForm.DOCUMENT, crc, 1), 1, transport.stored)
         try {
+            keepAwake()
             if (SplitArchive.needed(file.size)) {
                 completedArchive = sendVolumes(db, transport, file, target, key, time, source, attempt > 1, digest,
                     yieldToOrdinary) { notDelivered = it }
@@ -462,6 +480,8 @@ internal class RecordingRelay(
             finish(db, file, key, "unconfirmed", "[NET-IO] ${error.javaClass.simpleName}",
                 refundAttempt = notDelivered)
             reportFailure(if (batch == null) "网络不可用，录音稍后自动发送" else "网络不可用，恢复后请重新核验并继续")
+        } finally {
+            if (wakeLock.isHeld) wakeLock.release()
         }
     }
 
@@ -530,15 +550,16 @@ internal class RecordingRelay(
             for (index in 1..confirmed) writer.write(index, Discard)
             var first = confirmed + 1
             while (first <= layout.count) {
-                val range = recordingGroup(first, layout.count)
-                val parts = mutableListOf<RecordingVolume>()
+                val range = volumeGroup(first, layout.count, layout.perMessage)
+                val parts = mutableListOf<ArchiveVolume>()
                 notDelivered(true)
                 try {
                     try {
                         for (index in range) {
+                            keepAwake()
                             checkSource(file)
                             val staged = File.createTempFile("split-", ".part", context.cacheDir)
-                            parts += RecordingVolume(layout.volumeName(index), layout.volumeLength(index), staged)
+                            parts += ArchiveVolume(layout.volumeName(index), layout.volumeLength(index), staged)
                             staged.outputStream().buffered().use { writer.write(index, it) }
                         }
                     } catch (_: IOException) {
@@ -546,11 +567,13 @@ internal class RecordingRelay(
                     }
                     // 分组发出前让行，此时上一组的回执、取回凭证和引用已经全部落盘。
                     yieldToOrdinary?.invoke(first > confirmed + 1)
+                    // 让行时发完的普通录音会放开防休眠，回来后重新持有。
+                    keepAwake()
                     checkRequest(file, target)
-                    val label = recordingGroupLabel(range, layout.count)
+                    val label = volumeGroupLabel(range, layout.count, layout.perMessage)
                     if (batch == null) trace = "正在发送录音 $label"
                     if (parts.size == 1) {
-                        // 只有旧版断点可能剩最后一卷，Telegram 不接受单文件组。
+                        // 旧版 48 MiB 的卷一条只装得下一卷，或断点只剩一卷。Telegram 不接受单文件组。
                         val part = parts.single()
                         val caption = formatMediaCaption(time, source = source, resend = resend,
                             volume = SplitVolume(first, layout.count))
@@ -558,15 +581,12 @@ internal class RecordingRelay(
                             definitelyNotDelivered = { notDelivered(true) }, onRequestStart = { notDelivered(false) },
                             galleryOriginal = true, beforeGalleryAttempt = { checkRequest(file, target) }, open = part::open)
                     } else {
-                        val caption = buildString {
-                            append(formatMediaCaption(time, source = source, resend = resend))
-                            append('\n').append(label)
-                            if (first == 1) append('\n').append(RuntimeText.outgoing(
-                                "原件已分成 ${layout.count} 卷发送，内容不变。下载全部分卷后，用 7-Zip 或 ZArchiver 打开 .001 解压即可得到原件。"))
-                        }
-                        replyTo = transport.sendRecordingGroup(target, parts, caption, replyTo,
-                            beforePart = { checkRequest(file, target) },
+                        val caption = volumeGroupCaption(formatMediaCaption(time, source = source, resend = resend), range, layout.count, layout.perMessage)
+                        val anchor = transport.sendVolumeGroup(target, parts, caption, replyTo,
+                            beforePart = { keepAwake(); checkRequest(file, target) },
                             definitelyNotDelivered = { notDelivered(true) }, onRequestStart = { notDelivered(false) })
+                        // 后面的组都引用第一组的首条消息。
+                        replyTo = replyTo ?: anchor
                     }
                     db.noteCloudParts(cloud, first, transport.stored)
                     progress.mark(progressKey, range.last, replyTo)

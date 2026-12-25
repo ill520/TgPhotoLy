@@ -14,6 +14,6 @@
     <string name="home_transfer_history_gallery">Older photo backup</string>
     <string name="home_transfer_live_gallery">Live gallery</string>
     <string name="home_transfer_legacy_gallery">Old-version gallery</string>
-    <string name="transfer_oversized_reason">[MEDIA-SIZE] An older version skipped this file because of its size. There is no size limit now: the next backfill sends it in parts. You can also send it manually with official Telegram.</string>
+    <string name="transfer_oversized_reason">[MEDIA-SIZE] An older version skipped this file because of its size. There is no size limit now. Check the original chat first. If the file is missing, sync using the original mode and destination. Eligible files can be resent in parts.</string>
     <string name="transfer_oversized_manual">Send manually</string>
 </resources>

@@ -156,12 +156,17 @@ internal class TelegramSender(
     private fun multipartName(name: String) =
         name.replace("\\", "%5C").replace("\"", "%22").replace("\r", "%0D").replace("\n", "%0A")
 
-    /** 同一份录音的连续分卷。只在全部回执通过核验后返回本组首条消息编号。 */
-    fun sendRecordingGroup(
-        channel: String, parts: List<RecordingVolume>, caption: String, replyTo: Long?,
-        beforePart: () -> Unit, definitelyNotDelivered: () -> Unit, onRequestStart: () -> Unit
+    /**
+     * 同一份原件的连续分卷合成一条文件组消息。只在全部回执通过核验后返回本组首条消息编号。
+     * [beforeAttempt] 每次请求只调用一次，[beforePart] 在每卷写出前都会调用。
+     */
+    fun sendVolumeGroup(
+        channel: String, parts: List<ArchiveVolume>, caption: String, replyTo: Long?,
+        beforePart: () -> Unit, definitelyNotDelivered: () -> Unit, onRequestStart: () -> Unit,
+        beforeTransmit: () -> Unit = {}, beforeAttempt: () -> Unit = {},
+        onRetry: (UploadLogStage, UploadIssue) -> Unit = { _, _ -> }, htmlCaption: Boolean = true
     ): Long {
-        require(parts.size in 2..MAX_RECORDING_GROUP)
+        require(parts.size in 2..MAX_VOLUME_GROUP && parts.sumOf { it.size } <= MAX_MEDIA_BYTES)
         val boundary = UUID.randomUUID().toString()
         val media = JSONArray()
         val headers = parts.mapIndexed { index, part ->
@@ -169,7 +174,10 @@ internal class TelegramSender(
             val field = "part$index"
             val doc = JSONObject().put("type", "document").put("media", "attach://$field")
                 .put("disable_content_type_detection", true)
-            if (index == 0) doc.put("caption", caption).put("parse_mode", "HTML")
+            if (index == 0) {
+                doc.put("caption", caption)
+                if (htmlCaption) doc.put("parse_mode", "HTML")
+            }
             media.put(doc)
             multipartFileHeader(boundary, field, multipartName(part.name), "application/octet-stream").toByteArray()
         }
@@ -190,8 +198,8 @@ internal class TelegramSender(
             start.size + end.size + separator.size * parts.size
         var anchor: Long? = null
         send(channel, SEND_MEDIA_GROUP, "multipart/form-data; boundary=$boundary", length,
-            {}, definitelyNotDelivered, onRequestStart, { _, _ -> }, galleryRequest = true,
-            beforeGalleryAttempt = beforePart, group = parts, onGroupReceipt = { anchor = it }) { out ->
+            beforeTransmit, definitelyNotDelivered, onRequestStart, onRetry, galleryRequest = true,
+            beforeGalleryAttempt = { beforeAttempt(); beforePart() }, group = parts, onGroupReceipt = { anchor = it }) { out ->
             out.write(start)
             val buffer = ByteArray(64 * 1024)
             parts.forEachIndexed { index, part ->
@@ -358,7 +366,7 @@ internal class TelegramSender(
         expectedVideo: VideoIdentity? = null,
         maxIncompleteBodies: Int = DEFAULT_MAX_INCOMPLETE_BODIES,
         beforeGalleryAttempt: () -> Unit = {},
-        group: List<RecordingVolume>? = null,
+        group: List<ArchiveVolume>? = null,
         onGroupReceipt: (Long) -> Unit = {},
         write: (OutputStream) -> Unit
     ) {
@@ -476,7 +484,7 @@ internal class TelegramSender(
         length: Long,
         documentBytes: Long?,
         expectedVideo: VideoIdentity?,
-        group: List<RecordingVolume>?,
+        group: List<ArchiveVolume>?,
         onGroupReceipt: (Long) -> Unit,
         timeout: GalleryTransferTimeout?,
         startBody: () -> Boolean,
@@ -539,7 +547,7 @@ internal class TelegramSender(
         }
         if (code in 200..299 && receipt?.ok == true && receipt.errorCode == null && group != null) {
             val anchor = receipt.group?.validatedAnchor(chatId, group.map { it.size })
-                ?: throw DeliveryUnconfirmed("录音文件组回执缺失或与分卷不符，无法确认整组送达。")
+                ?: throw DeliveryUnconfirmed("分卷文件组回执缺失或与分卷不符，无法确认整组送达。")
             stored = receipt.group.map { StoredFile(it.fileId, it.messageId, it.bytes, StoredFile.DOCUMENT) }
             onGroupReceipt(anchor)
             return Delivery.SENT
@@ -741,7 +749,7 @@ private data class GroupItem(val messageId: Long, val chat: Long, val album: Str
 private fun JsonReader.readGroup(): List<GroupItem> = buildList {
     beginArray()
     while (hasNext()) {
-        require(size < MAX_RECORDING_GROUP)
+        require(size < MAX_VOLUME_GROUP)
         var id = 0L
         var chat = 0L
         var album = ""
@@ -775,7 +783,7 @@ private fun JsonReader.readGroup(): List<GroupItem> = buildList {
 }
 
 private fun List<GroupItem>.validatedAnchor(chatId: Long, sizes: List<Long>): Long? {
-    if (size != sizes.size || size !in 2..MAX_RECORDING_GROUP) return null
+    if (size != sizes.size || size !in 2..MAX_VOLUME_GROUP) return null
     val first = first()
     if (any { it.chat != chatId || it.album != first.album } ||
         map { it.bytes } != sizes || distinctBy { it.messageId }.size != size) return null

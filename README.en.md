@@ -1,24 +1,26 @@
-<p align="center">
-  <img src="docs/images/icon.png" width="128" height="128" alt="TgPhotoLy icon">
-</p>
-
 <h1 align="center">TgPhotoLy</h1>
 
 <p align="center">
   <b>Back up Android photos, videos and recordings to your own Telegram.</b><br>
-  Choose your sources and destination. Automatically back up new files or send older albums at your own pace. Originals stay untouched.
+  Pick your sources and a destination. New files back up automatically, and older albums can follow whenever you like. Originals stay untouched.
+</p>
+
+<p align="center"><a href="README.md">简体中文</a> · <b>English</b></p>
+
+<p align="center">
+  <img src="docs/images/readme-banner-en.jpg" width="100%" alt="TgPhotoLy: back up phone photos, videos and recordings to your own Telegram">
 </p>
 
 <p align="center">
-  <a href="https://github.com/ill520/TgPhotoLy-review/releases/tag/26.12.25"><img src="https://img.shields.io/badge/TgPhotoLy-26.12.25-2f80ed" alt="TgPhotoLy 26.12.25"></a>
+  <a href="https://github.com/ill520/TgPhotoLy/releases/tag/26.12.25.1"><img src="https://img.shields.io/badge/TgPhotoLy-26.12.25.1-2f80ed" alt="TgPhotoLy 26.12.25.1"></a>
   <img src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white" alt="Android 8.0+">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-f5a9b8" alt="License GPL-3.0"></a>
   <img src="https://img.shields.io/badge/Telegram-Bot%20API-26A5E4?logo=telegram&logoColor=white" alt="Telegram Bot API">
 </p>
 
 <p align="center">
-  <a href="https://github.com/ill520/TgPhotoLy-review/releases/download/26.12.25/TgPhotoLy-26.12.25-lite.apk"><img src="https://img.shields.io/badge/Download%20Lite-about%204%20MB-2f80ed?style=for-the-badge&logo=android&logoColor=white" alt="Download Lite, about 4 MB"></a>
-  <a href="https://github.com/ill520/TgPhotoLy-review/releases/download/26.12.25/TgPhotoLy-26.12.25-pro.apk"><img src="https://img.shields.io/badge/Download%20Pro-about%2037%20MB-7b61ff?style=for-the-badge&logo=android&logoColor=white" alt="Download Pro, about 37 MB"></a>
+  <a href="https://github.com/ill520/TgPhotoLy/releases/download/26.12.25.1/TgPhotoLy-26.12.25.1-lite.apk"><img src="https://img.shields.io/badge/Download%20Lite-about%204%20MB-2f80ed?style=for-the-badge&logo=android&logoColor=white" alt="Download Lite, about 4 MB"></a>
+  <a href="https://github.com/ill520/TgPhotoLy/releases/download/26.12.25.1/TgPhotoLy-26.12.25.1-pro.apk"><img src="https://img.shields.io/badge/Download%20Pro-about%2037%20MB-7b61ff?style=for-the-badge&logo=android&logoColor=white" alt="Download Pro, about 37 MB"></a>
 </p>
 
 <p align="center">
@@ -27,19 +29,35 @@
   <a href="#everyday-use">Everyday use</a> ·
   <a href="#faq">FAQ</a> ·
   <a href="#known-limitations">Known limitations</a> ·
-  <a href="README.md">简体中文</a>
+  <a href="#what-could-be-improved">What could be improved</a>
 </p>
-
-<p align="center">
-  <img src="docs/images/26.12.25-starry.jpg" width="24%" alt="Home in the Starry look">
-  <img src="docs/images/26.12.25-light.jpg" width="24%" alt="Home in the Light look, photos dropping into envelopes">
-  <img src="docs/images/26.12.25-dark.jpg" width="24%" alt="Home in the Dark look, film developing in a darkroom">
-  <img src="docs/images/26.12.25-flag.jpg" width="24%" alt="Home in the Blue-pink-white look, photos rising in bubbles">
-</p>
-<p align="center"><sub>Starry · Light · Dark · Blue-pink-white</sub></p>
 
 > [!NOTE]
-> `26.12.25` is the final version. There will be no further updates. The app keeps working and the source stays here for you to adapt under its license. If Telegram changes its API later, some features may stop working.
+> `26.12.25.1` is the final version. There will be no further updates. The app keeps working and the source stays here for you to adapt under its license. If Telegram changes its API later, some features may stop working.
+
+## What it does
+
+<table>
+  <tr>
+    <td width="33%" valign="top">📸 <b>Live sync</b><br>Choose camera, screenshots, downloads and other sources separately. Files are sent only after they finish saving.</td>
+    <td width="33%" valign="top">🗂️ <b>Older photos</b><br>Sent from oldest to newest, to one place or split by year. Picks up where it stopped.</td>
+    <td width="33%" valign="top">🎙️ <b>Recordings</b><br>Calls, WeChat, QQ and voice recorder files. Live sync sends new recordings only. Older ones have their own page.</td>
+  </tr>
+  <tr>
+    <td width="33%" valign="top">📦 <b>No file size limit</b><br>Large files are split, with several parts per message and no loss of quality.</td>
+    <td width="33%" valign="top">📥 <b>Retrieve anytime</b><br>Search, filter and download in batches. Split files are rejoined for you.</td>
+    <td width="33%" valign="top">🧾 <b>Clear records</b><br>A file counts as sent only after Telegram's receipt. You can check why something failed and when it was retried.</td>
+  </tr>
+  <tr>
+    <td width="33%" valign="top">🖼️ <b>Photo watermark</b><br>Three styles with a live preview. Off by default, and originals never change.</td>
+    <td width="33%" valign="top">🔒 <b>PIN and fingerprint</b><br>Lock the app and the bot token separately. The token is stored encrypted on the phone.</td>
+    <td width="33%" valign="top">📱 <b>New phone</b><br>Export encrypted backup records, so the new phone skips most photos already sent.</td>
+  </tr>
+</table>
+
+<p align="center">
+  <img src="docs/images/readme-looks-en.jpg" width="100%" alt="Home in the Starry, Light, Dark and Blue-pink-white looks">
+</p>
 
 ## Which package
 
@@ -48,7 +66,7 @@ If you're not sure, choose **Lite**.
 | | Lite | Pro |
 |---|---|---|
 | For | Phones that can reach Telegram directly, or already use a VPN or HTTP proxy | Importing proxy nodes in the app, or retrieving whole files over 20 MB in one tap |
-| Package | [About 4 MB](https://github.com/ill520/TgPhotoLy-review/releases/download/26.12.25/TgPhotoLy-26.12.25-lite.apk) | [About 37 MB](https://github.com/ill520/TgPhotoLy-review/releases/download/26.12.25/TgPhotoLy-26.12.25-pro.apk) |
+| Package | [About 4 MB](https://github.com/ill520/TgPhotoLy/releases/download/26.12.25.1/TgPhotoLy-26.12.25.1-lite.apk) | [About 37 MB](https://github.com/ill520/TgPhotoLy/releases/download/26.12.25.1/TgPhotoLy-26.12.25.1-pro.apk) |
 | Backup, older photos, recordings, watermark, log, retrieval, new-phone transfer, four looks | ✅ | ✅ |
 | Built-in proxy: subscription links, node links, QR codes | — | ✅ |
 | Enhanced channel: MTProxy, retrieving whole files over 20 MB, finding earlier uploads | — | ✅ |
@@ -59,33 +77,17 @@ Both packages are the same app, so your phone keeps one of them. Install the oth
 > [!IMPORTANT]
 > **Choose Update. Keep the existing installation and its data.** Either edition can replace the official 26.12.22 APK. Both editions use the same application ID, signing certificate and database. If Android reports a signature conflict, cancel and check where you obtained the app. Preview builds and third-party signatures cannot transfer data this way.
 
-Compare the APK's SHA-256 with [SHA256SUMS.txt](https://github.com/ill520/TgPhotoLy-review/releases/download/26.12.25/SHA256SUMS.txt) to check a download. The app doesn't check for updates.
+Compare the APK's SHA-256 with [SHA256SUMS.txt](https://github.com/ill520/TgPhotoLy/releases/download/26.12.25.1/SHA256SUMS.txt) to check a download. The app doesn't check for updates.
 
 ## Languages
 
-<p align="center">
-  <img src="docs/images/26.12.25-settings-en.jpg" width="31%" alt="English settings with the language selector below Bot token">
-  <img src="docs/images/26.12.25-settings.jpg" width="31%" alt="Chinese settings with the same language selector">
-</p>
-
 The app follows your phone's language: Chinese phones show Simplified Chinese, every other language shows English. To pick one yourself, open **Settings → Language / 语言** (on Android 13 and later you can also change it in the system's per-app language settings). Captions and date dividers sent to Telegram follow the app language too.
-
-## Highlights
-
-| | | |
-|:--|:--|:--|
-| 📸 **Live backup**<br>Pick camera, screenshots, downloads and other sources separately. The app checks that each file is ready before sending it. | 🗂️ **Back up older photos**<br>Photos and videos already on your phone are sent from oldest to newest, to one place or split by year, and resume where they left off. | 🎙️ **Recordings**<br>Live sync sends new recordings only. Older files require a separate setup in Settings. Read-only, no microphone permission. |
-| 🖼️ **Image quality**<br>Photos are sent as files by default. Watermarks apply to the uploaded copy only. | 📦 **Large files**<br>Files over 49.5 MiB can be sent in parts. Allow room for temporary files. | 🌐 **Network options**<br>Both editions work with a system VPN or HTTP proxy. Pro also includes an in-app proxy. |
-| 🔒 **Read-only, kept on your phone**<br>Never edits or deletes your originals. The bot token is stored encrypted on the phone only. | 🧾 **Verifiable receipts**<br>A file only counts as sent when Telegram's receipt arrives. The Records tab shows when each photo was found, requested and confirmed. | 🎨 **Four looks**<br>Light, dark, blue-pink-white and starry. A setup checklist walks you through four steps. |
 
 ## How it works
 
-```mermaid
-flowchart LR
-    A["📷 Phone gallery<br/>camera · screenshots · downloads · recordings"] --> B["TgPhotoLy<br/>find new files · check they're complete · queue"]
-    B -->|"Official HTTPS API<br/>api.telegram.org"| C["🤖 Your own<br/>Telegram bot"]
-    C --> D["🔒 Your private channel / group / chat"]
-```
+<p align="center">
+  <img src="docs/images/readme-flow-en.jpg" width="100%" alt="Gallery and recordings go through TgPhotoLy and your own bot to your private channel">
+</p>
 
 Create a bot with `@BotFather` and choose a destination. In direct mode your phone sends files to Telegram. If you use a VPN or proxy, the connection goes through that service. TgPhotoLy runs no file relay.
 
@@ -122,7 +124,14 @@ If you only have an invite link and don't know the channel ID yet, try a private
 | Change the look | **Settings → Appearance**. Each tap switches to the next look. |
 | Switch languages | **Settings → Language / 语言**. In Chinese, choose **设置 → 语言 / Language**. |
 
+<p align="center">
+  <img src="docs/images/readme-records-en.jpg" width="100%" alt="Sync log, Retrieve and Settings">
+</p>
+
 ## Local PIN locks
+
+<details>
+<summary>What each lock protects, and what happens if you forget a PIN</summary>
 
 Go to **Settings → PIN locks**, choose a lock, select **Set PIN** and enter the same digits twice. Both are optional, independent and off by default.
 
@@ -137,7 +146,12 @@ To change or disable a lock, enter its current PIN. After five incorrect entries
 
 **Keep both PINs safe.** These controls are local to this device. They cannot be recovered and are excluded from transfer codes. Clearing app data loses your settings and sync history. Protect the transfer code separately with its own password.
 
+</details>
+
 ## Offline device transfer
+
+<details>
+<summary>Move the token with a transfer code, then bring your backup records</summary>
 
 Move the primary bot token and one live destination. A code cannot sign you into a personal Telegram account. Media, sent records, yearly rules, the second bot and proxy settings stay behind. Sent records move separately, as described below.
 
@@ -157,9 +171,15 @@ Move your photos and videos first. Import the records before starting backfill. 
 
 Import adds missing records and can be repeated. Matching checks names, sizes and modification times or content checksums. Uncertain matches may be sent again. Use the original bot to retrieve earlier files. If retrieval details are missing, see **Find earlier uploads** below.
 
+</details>
+
 ## Features
 
 ### Photos, videos and watermarks
+
+<p align="center">
+  <img src="docs/images/readme-watermark-en.jpg" width="100%" alt="Bottom bar, On photo and Frame watermark styles">
+</p>
 
 - **Choose sources.** Under **Settings → Live forwarding**, select camera, screenshots, downloads or other files. Screen recordings count as screenshots. Files saved to the gallery by WeChat and QQ count as downloads.
 - **Photo watermark** is off by default. In **Settings → Photo watermark**, choose Bottom bar, On photo or Frame. Adjust the text, size and opacity. The time shows when the photo appeared in this phone's gallery. Leave the text blank and turn off **Show time** to send the original.
@@ -171,12 +191,16 @@ Import adds missing records and can be repeated. Matching checks names, sizes an
 ### Recordings
 
 - **Grant folder access.** On Home, select **Recordings** and tap **Grant access**. Choose the folder where your recorder saves files, such as `MIUI/sound_recorder` or `Recordings`. Tap **Use this folder** and allow access. The app reads the folder without using the microphone. If the system hides the folder, try sharing from your recorder.
-- **Live recordings** include only completed files added after the current session starts. The app checks modification times and skips files with unknown times. Use recording history for files created while paused.
-- **Older recordings** — Open **Settings → Recording history**, confirm the folder, enter a bot token and one destination, verify the recipient and start the transfer. The app does not reuse live or photo settings. Only existing files in the selected folder and its subfolders are included, oldest first. While live recording sync is active, only files from before that session are eligible. Keep the page open. Leaving stops the transfer. Verify again to resume. Confirmed files are skipped for the same destination.
+- **Live recordings** include only completed files added after the current session starts. Besides the modification time, the app checks the recording time in the file name and the creation time inside the file, so old recordings that were downloaded again or copied are not sent. Files with an unknown modification time are skipped. Use recording history for files created while paused. If the app restarts, the session starts again from that moment.
+- **Older recordings** — Open **Settings → Recording history**, confirm the folder, enter a bot token and one destination, verify the recipient and start the transfer. The app does not reuse live or photo settings. Only existing files in the selected folder and its subfolders are included, oldest first. While live recording sync is active, only recordings finished before that session are eligible, including old files with a newer modification time. Keep the page open. Leaving stops the transfer. Verify again to resume. Confirmed files are skipped for the same destination.
 - **Share from your recorder** — Enable Recordings and verify the destination first. Select up to 50 files, choose Share → TgPhotoLy, unlock if prompted and check each name, size and destination. Tap **Confirm and queue** to copy them. Paused transfers wait until you resume. Changing the destination keeps these copies on hold until you restore the original destination.
 - **Pending files after an update** — Tap the recording status on the home screen, then **Review recordings received before this update**. Confirm the destination for old copies. If you already received them in your chat, cancel to avoid sending them twice.
 
-### Retrieve files from Telegram
+### Split large files and retrieval
+
+<p align="center">
+  <img src="docs/images/readme-volumes-en.jpg" width="100%" alt="A 420 MiB video becomes 23 parts in three messages and is rejoined on retrieval">
+</p>
 
 Open **Records → Retrieve** to see files with retrieval details on this phone. Tap the download icon to save a single file, even if the original is still on the phone. Batch retrieval skips originals already on the phone. Filter by name, type or date, then tap **Retrieve results**.
 
@@ -186,7 +210,7 @@ Open **Records → Retrieve** to see files with retrieval details on this phone.
 | One file, over 20 MB | Open the original message in Telegram and save it. Pro can also retrieve it in the app after you set up the enhanced connection. |
 | Split ZIP archive | Both editions download all parts and restore the file. Allow about twice the file size in free space. To do it manually, download every part and open `.001` with 7-Zip or ZArchiver. |
 
-By default, files over 49.5 MiB are split into 19 MiB parts. Turn on **Split large files so they can be retrieved** in Settings to split future files over 20 MB. Files already sent stay as they are.
+By default, files over 49.5 MiB are split into 16 MiB parts. Turn on **Split large files so they can be retrieved** in Settings to split future files over 20 MB. Files already sent stay as they are. Parts of the same file are sent three to a message. When a message is full, the next one replies to the first. Telegram limits bots to 50 MB of files per message, which is why each holds three parts.
 
 - **Save locations.** Photos go to `Pictures/TgPhotoLy`, videos to `Movies/TgPhotoLy` and recordings, other files and formats the gallery rejects to `Download/TgPhotoLy`. The app skips retrieved files to avoid uploading them again.
 - **Find earlier uploads.** On a new phone, import the old records first. If retrieval details are still missing, in Pro set up **Settings → Advanced features → Telegram network → Enhanced connection**. Under **Records → Retrieve**, tap **Find earlier uploads**. The bot needs access to the configured channels or groups. Scanning reads messages without resending files.
@@ -225,7 +249,7 @@ Choose **Node only** if direct connections must be avoided. **Node first** can f
 
 **Why were older photos skipped?** Live sync can hold back old files newly indexed by the system. Look for `MEDIA-REINDEX` and review them under **Back up older photos**. Files already confirmed at the same destination with matching names, times and contents may show `MEDIA-DUPLICATE`. Files indexed too late for safe catch-up show `MEDIA-LATE`.
 
-**Why did a new photo arrive before a large video?** Photos can go out between video parts. The part in progress finishes first. Recordings go in groups of up to 10 parts, with other files allowed between groups. To play large videos directly in Telegram, use **Settings → Advanced features → Large file sending** to send them manually through the official client.
+**Why did a new photo arrive before a large video?** Large files are sent as messages of three split parts each. New photos can go out between two messages, and the one in progress finishes first. To play large videos directly in Telegram, use **Settings → Advanced features → Large file sending** to send them manually through the official client.
 
 **Can an outage or pause cause duplicates?** Live gallery sync sends each file to each destination once with at most one automatic resend. A lost receipt can leave two copies in Telegram. Two unconfirmed attempts produce `SEND-LIMIT`. If the original changed before retry, the log shows `MEDIA-CHANGED`.
 
@@ -243,15 +267,15 @@ Choose **Node only** if direct connections must be avoided. **Node first** can f
 |---|---|
 | Photos are sent as files | So Telegram doesn't compress them. They show as files with thumbnails rather than large in-chat images; tap to view the original. |
 | Watermarked photos are not originals | With the watermark on, a re-saved photo is sent. Turn it off to send originals; photos already sent stay as they are. |
-| Files over 49.5 MiB can't be previewed in Telegram | Bots can upload at most 50 MB at a time, so larger files are sent as 19 MiB ZIP parts. To play them directly, hand them to the official app under Advanced features. |
+| Files over 49.5 MiB can't be previewed in Telegram | Bots can upload at most 50 MB at a time, so larger files are sent as 16 MiB ZIP parts. To play them directly, hand them to the official app under Advanced features. |
 | Files between 20 MB and 49.5 MiB need the enhanced channel to be retrieved | They're sent whole, but bots can only download files up to 20 MB. You can also turn on **Split large files so they can be retrieved** in Settings; files sent after that are split and can be retrieved without the enhanced channel. |
-| Very large files arrive in many parts | There is no size limit, but each GiB takes about 54 parts, which fills up the channel. Retrieving a file needs free space of about twice its size. |
+| Very large files arrive in many parts | There is no size limit, but each GiB takes about 65 parts, sent as 22 messages. Sending needs about 50 MB of temporary space. Retrieving a file needs free space of about twice its size. |
 | Backing up older photos takes time | Telegram limits bot sending speed: about one file every 3 seconds to channels and groups (about 1,200 an hour) and about one per second to private chats. Thousands of photos take hours; pause and resume at any time. |
 | Some older files need the enhanced channel to be retrieved | Bots can't download files over 20 MB that earlier versions sent whole, and finding uploads from before this version also uses the enhanced channel. Native live photos come back as a still image and a short video; Telegram compressed the still. |
 | Some photos may be sent again on a new phone | **Settings → New phone: move backup records** prevents most duplicates. Photos compressed, renamed or edited during the move cannot be recognised and are sent again. Records cannot be exported from a lost or broken phone. |
 | One-way backup | Deleting a photo on the phone doesn't delete it in Telegram, and deleting a message in Telegram doesn't touch the original. This is deliberate, to prevent accidental loss. |
 | Telegram isn't a dedicated backup service | Telegram doesn't promise to keep files forever. Keep another copy of photos that really matter. |
-| 64-bit ARM phones only | Almost every phone from recent years qualifies; a few entry-level phones run 32-bit systems. |
+| Pro runs only on 64-bit ARM phones | Use Lite on other phones. Almost every phone from recent years qualifies; a few entry-level phones run 32-bit systems. |
 | Some phone brands kill background apps | Follow [Running in the background](#running-in-the-background). |
 | Telegram must be reachable | Some networks need a proxy; see [Network](#network). |
 | Interface languages: Simplified Chinese and English | English wording for some rare error details may be less polished; reports are welcome. |
@@ -285,6 +309,40 @@ Release signing: set the environment variable `TGPHOTOLY_SIGNING_DIR` to a local
 
 Offline automated tests are described in [qa/README.md](qa/README.md) (in Chinese).
 
+## About the screenshots
+
+Taken on an Android 14 emulator. The photos, file names and records shown are made-up demo content.
+
 ## License
 
 TgPhotoLy is licensed under the [GNU General Public License v3.0](LICENSE). Third-party components, icons, fonts and the offline city data keep their own licenses — see the table in the [Chinese README](README.md#许可证), the [font licenses](app/src/main/assets/font-licenses/) and the [offline city data notice](app/src/main/assets/offline_cities_notice.txt). Offline city names come from Natural Earth (public domain).
+
+## What could be improved
+
+There will be no updates after this version. These are the parts that could still be better. If you'd like to carry on, start here; forks are welcome under the license.
+
+**Sending and retrieving**
+
+1. **Send large files whole.** Bots are limited to 50 MB per message, so large files have to be split. A self-hosted Bot API server, or uploading through the enhanced channel, would allow larger whole files that play directly in Telegram.
+2. **Resend less on weak networks.** If a message is cut off halfway, it starts again from the beginning. The app could put fewer parts in each message when the connection is poor.
+3. **Automatic topics.** Sort camera photos, screenshots, recordings or months into separate topics in a group.
+4. **More destinations.** Live sync supports up to two routes. It could allow any number, each with its own rules.
+5. **Optional previews.** Photos are sent as files, so chats don't show a large image. A compressed preview could be sent alongside.
+
+**Recordings and new phones**
+
+6. **Pick up recordings after a restart.** Live recording sync starts from the moment the app restarts, and anything in between must be sent by hand. It could remember where it stopped.
+7. **Recognize compressed or renamed photos.** These are sent again after moving to a new phone. Comparing image content would reduce duplicates.
+8. **Export backup records on a schedule.** Export is manual today, so records can't be recovered from a lost or broken phone.
+
+**Interface and compatibility**
+
+9. **A lighter Starry animation.** It is the most demanding of the four looks and sometimes misses frames on high refresh rate screens.
+10. **Newer Android versions.** The app is built for Android 14. It could target newer versions and be tested in the background on more phone brands.
+11. **More processors for Pro.** Pro supports only 64-bit ARM. 32-bit ARM and x86 could be added.
+12. **More languages.** Only Simplified Chinese and English are available, and some rare error messages could read more naturally.
+13. **Update reminders.** The app doesn't check for new versions. A "Check for updates" button could be added.
+
+**Code**
+
+14. **Split up large files.** `SyncService.kt` and `MainActivity.kt` are both over 2,000 lines. Smaller files would be easier to read and change.

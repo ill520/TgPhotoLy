@@ -40,7 +40,7 @@ import javax.net.ssl.HttpsURLConnection
 private const val CLOUD_TOKEN = "123456789:OnlyForOfflineFixtureABCDEFGHIJKLMNOP"
 private const val CLOUD_CHAT = -1000123456791L
 
-/** 从 Telegram 取回：凭证升级、19 MiB 真实分卷还原、断点、限流、超限、校验、补录和日志页。全程离线，服务器为进程内假实现。 */
+/** 从 Telegram 取回：凭证升级、16 MiB 真实分卷还原、断点、限流、超限、校验、补录和日志页。全程离线，服务器为进程内假实现。 */
 internal fun checkCloudRestore(test: Instrumentation, output: Bundle) {
     val ctx = test.targetContext
     check(Build.VERSION.SDK_INT >= 30 && Build.HARDWARE == "ranchu")
@@ -266,7 +266,7 @@ private fun checkVolumes(ctx: Context, server: FakeFileServer, work: File, outpu
         check(db.cloudFile(id)?.restoredUri == uri.toString() && CloudRestorer.stillPresent(ctx, uri.toString()))
         check(CloudRestorer.root(ctx).list().orEmpty().isEmpty()) { "取回后缓存未清理" }
     }
-    output.putString("cloud_restore_volumes", "PASS: 45 MiB 原件按 19 MiB 分三卷，断网后只续传缺少的分卷，限流后继续，还原内容逐字节一致")
+    output.putString("cloud_restore_volumes", "PASS: 45 MiB 原件按 16 MiB 分三卷，断网后只续传缺少的分卷，限流后继续，还原内容逐字节一致")
 }
 
 private fun checkSingles(ctx: Context, server: FakeFileServer, work: File, output: Bundle) {
@@ -350,6 +350,13 @@ private fun checkScan(ctx: Context, output: Bundle) {
             doc(130, "W.mp4.zip.002", "2026-12-02 11:00:00（分卷 2/2）", 200),
             ArchivedMessage(2_345, sent, "", "2026-12-03 10:00:00", listOf(StoredFile("s", 2_345, 10, StoredFile.LIVE_PHOTO),
                 StoredFile("m", 2_345, 20, StoredFile.LIVE_VIDEO))))
+        // 合组发送：第一组和中间一组都因回执丢失整组重发，只有每组第一卷带说明。
+        fun group(first: Long, range: IntRange, number: Int) = range.mapIndexed { i, part ->
+            doc(first + i, "G.mp4.zip.00$part", if (i == 0) "2026-12-02 12:00:00\n第 $number/3 组 · 0${range.first}–0${range.last} 卷（共 8 卷）" else "",
+                if (part == 8) 200 else 900)
+        }
+        history += group(140, 1..3, 1) + group(143, 1..3, 1) + group(146, 4..6, 2) + group(149, 4..6, 2) + group(152, 7..8, 3)
+        history.sortBy { it.id }
     }
     val key = telegramChannelKey(CLOUD_CHAT.toString())
     SyncDbHelper(ctx).use { db ->
@@ -360,7 +367,7 @@ private fun checkScan(ctx: Context, output: Bundle) {
         })
         val scan = CloudHistoryScan(ctx, archive, {})
         val found = scan.run(db, CLOUD_CHAT, CLOUD_TOKEN)
-        check(found == 4) { "应找到 4 个文件，实际 $found" }
+        check(found == 5) { "应找到 5 个文件，实际 $found" }
         val rows = db.getSyncLog(LogMediaScope.LEGACY).map { it.fileName }
         check(rows.count { it == "IMG_1.jpg" } == 1 && rows.count { it == "V.mp4" } == 1 && "known.jpg" !in rows) { "$rows" }
         check(rows.none { it!!.contains("别人") || it.startsWith("W.mp4") })
@@ -368,11 +375,14 @@ private fun checkScan(ctx: Context, output: Bundle) {
         val video = db.cloudFilesFor(listOf("tg:${key.take(16)}:120")).values.single()
         check(video.complete && video.target.form == CloudForm.VOLUMES)
         check(db.cloudParts(video.id).map { it.file.fileId } == listOf("scan-120", "scan-122", "scan-123"))
+        val grouped = db.cloudFilesFor(listOf("tg:${key.take(16)}:143")).values.single()
+        check(rows.count { it == "G.mp4" } == 1 && grouped.complete)
+        check(db.cloudParts(grouped.id).map { it.file.fileId } == listOf(143, 144, 145, 149, 150, 151, 152, 153).map { "scan-$it" })
         val asked = archive.windows
         check(CloudHistoryScan(ctx, archive, {}).run(db, CLOUD_CHAT, CLOUD_TOKEN) == 0)
         check(archive.windows - asked < asked) { "再次查找应从上次位置继续" }
     }
-    output.putString("cloud_history_scan", "PASS: 只登记本应用格式的消息，分卷按顺序归组并采用重发的一卷，已有记录补到原处，再次查找不重复（增强通道为假实现）")
+    output.putString("cloud_history_scan", "PASS: 只登记本应用格式的消息，分卷按顺序归组，单卷或整组重发时采用较新的一份，已有记录补到原处，再次查找不重复（增强通道为假实现）")
 }
 
 private fun checkRestoredNotScanned(ctx: Context, output: Bundle) {

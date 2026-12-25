@@ -558,11 +558,16 @@ internal class SyncDbHelper(context: Context) : SQLiteOpenHelper(context, "tg_sy
         return waiting
     }
 
-    fun getRetryScopes(): Map<String, LogMediaScope> = readableDatabase.rawQuery(
-        "SELECT media_id, log_scope FROM media_records WHERE status = 'retry'", null
+    fun getRetryScopes(oversizeLive: MutableSet<String>? = null): Map<String, LogMediaScope> = readableDatabase.rawQuery(
+        "SELECT media_id, log_scope, detail LIKE '[MEDIA-SIZE] %' FROM media_records WHERE status = 'retry'", null
     ).use { cursor ->
         buildMap {
-            while (cursor.moveToNext()) put(cursor.getString(0), LogMediaScope.fromStored(cursor.getString(1)))
+            while (cursor.moveToNext()) {
+                val id = cursor.getString(0)
+                val scope = LogMediaScope.fromStored(cursor.getString(1))
+                put(id, scope)
+                if (scope == LogMediaScope.REALTIME && cursor.getInt(2) == 1) oversizeLive?.add(id)
+            }
         }
     }
 

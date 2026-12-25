@@ -64,11 +64,11 @@ internal fun checkRecordingSync(test: Instrumentation, output: Bundle) {
     val historyTarget = "-1000123456793"
     val manualHistory = AtomicBoolean(false)
     check(ForwardingRoutes.saveBotToken(ctx, token, history = false))
-    val pastYear = java.time.Year.now().value - 1
-    val pastTarget = RealtimeTarget(target.toLong(), RealtimeTargetKind.CHANNEL, "往年录音", null)
+    val laterYear = java.time.Year.now().value + 1
+    val laterTarget = RealtimeTarget(target.toLong(), RealtimeTargetKind.CHANNEL, "来年录音", null)
     check(ForwardingRoutes.saveBotToken(ctx, token, history = true))
     check(ForwardingRoutes.save(ctx, ForwardingOptions(ForwardingMode.BY_YEAR,
-        mapOf(pastYear.toString() to pastTarget), null), token))
+        mapOf(laterYear.toString() to laterTarget), null), token))
     check(RealtimeSyncSettings.setTarget(ctx, target, token))
     val previousSources = RealtimePhotoSources.load(ctx)
     val folder = File(ctx.cacheDir, "recording-fixture").apply { deleteRecursively(); mkdirs() }
@@ -89,10 +89,15 @@ internal fun checkRecordingSync(test: Instrumentation, output: Bundle) {
         return doc
     }
     val oldName = "张三(13800000000)_20261201090000.mp3"
-    val callName = "张三(13800000000)_20261214103000.mp3"
-    val wechatName = "微信录音 李四_20261214110000.aac"
-    val qqName = "QQ录音 王五_20261214120000.aac"
-    val lateName = "微信录音 赵六_20261214130000.aac"
+    // 实时录音的文件名带当前时间，否则会按录音时间归为历史。
+    val stamp = java.time.format.DateTimeFormatter.ofPattern("yyyyMMddHHmmss")
+    // 样本读不出时长，电脑繁忙时服务可能晚几秒才启动。留出一分钟，确保名字里的时间在开启之后。
+    val callTime = LocalDateTime.now().withNano(0).plusMinutes(1)
+    fun fresh(prefix: String, seconds: Long) = "${prefix}_${callTime.plusSeconds(seconds).format(stamp)}"
+    val callName = fresh("张三(13800000000)", 0) + ".mp3"
+    val wechatName = fresh("微信录音 李四", 1) + ".aac"
+    val qqName = fresh("QQ录音 王五", 2) + ".aac"
+    val lateName = fresh("微信录音 赵六", 3) + ".aac"
     val callBytes = ByteArray(6000) { (it % 251).toByte() }
     val wechatBytes = ByteArray(3000) { (it % 13).toByte() }
     val qqBytes = ByteArray(2000) { (it % 7).toByte() }
@@ -105,11 +110,11 @@ internal fun checkRecordingSync(test: Instrumentation, output: Bundle) {
     val captions = ConcurrentHashMap<String, MutableList<String>>()
     val bodies = ConcurrentHashMap<String, ByteArray>()
     val loseFirstQqReceipt = AtomicBoolean(true)
-    val splitName = "微信录音 分卷_${pastYear}0601120000.aac"
-    val legacyName = "微信录音 旧进度_${pastYear}0601120100.aac"
-    val multiName = "微信录音 多组_${pastYear}0601120200.aac"
-    val ordinaryName = "微信录音 普通_${pastYear}0601120300.aac"
-    val sharedName = "微信录音 组间分享_${pastYear}0601120400.aac"
+    val splitName = "微信录音 分卷_${laterYear}0601120000.aac"
+    val legacyName = "微信录音 旧进度_${laterYear}0601120100.aac"
+    val multiName = "微信录音 多组_${laterYear}0601120200.aac"
+    val ordinaryName = "微信录音 普通_${laterYear}0601120300.aac"
+    val sharedName = "微信录音 组间分享_${laterYear}0601120400.aac"
     val sharedBytes = ByteArray(510) { 23 }
     val sharedHash = SharedRecordings.matchingId(sharedBytes.inputStream()) {}.substringAfterLast(':')
     val multiBytes = ByteArray(12 * 1_024 + 200) { (it % 241).toByte() }
@@ -154,9 +159,7 @@ internal fun checkRecordingSync(test: Instrumentation, output: Bundle) {
             val (parts, reply) = parseRecordingGroup(wire, boundary)
             val names = parts.map { it.name }
             groups.add(names)
-            val result = JSONArray()
             val firstId = nextId.get() + 1
-            val groupId = "9000000$firstId"
             if (names.first() == "$multiName.zip.011") {
                 val anchor = firstGroupMessage.get().toLong()
                 check(anchor > 0 && reply?.getLong("message_id") == anchor) { "后组未引用前组首条消息" }
@@ -175,15 +178,10 @@ internal fun checkRecordingSync(test: Instrumentation, output: Bundle) {
             for (part in parts) {
                 captions.getOrPut(part.name) { CopyOnWriteArrayList() }.add(part.caption)
                 bodies[part.name] = part.bytes
-                val id = nextId.incrementAndGet()
-                val message = JSONObject(TelegramReceiptFixtures.document(id, destination.toLong(), part.bytes.size.toLong()))
-                    .getJSONObject("result").put("media_group_id", groupId)
-                message.getJSONObject("document").put("file_name", part.name).put("file_id", "part-$id")
-                    .put("file_unique_id", "unique-$id").put("mime_type", "application/octet-stream")
-                message.remove("caption_entities")
-                if (part.caption.isEmpty()) message.remove("caption") else message.put("caption", part.caption)
-                result.put(message)
             }
+            val result = volumeGroupReceipt(parts.map { it.name to it.bytes.size.toLong() }, parts.first().caption,
+                destination.toLong(), firstId)
+            nextId.addAndGet(parts.size)
             if (groups.size == 1) {
                 // 整组已写完，但回执缺最后一项。关闭再勾选并移出文件，撤权期间不得重试。
                 result.remove(result.length() - 1)
@@ -297,7 +295,7 @@ internal fun checkRecordingSync(test: Instrumentation, output: Bundle) {
         check(bodies[callName]!!.contentEquals(callBytes)) { "通话录音发送的不是写完后的完整内容" }
         check(bodies[wechatName]!!.contentEquals(wechatBytes))
         val callCaption = captions.getValue(callName).single()
-        check("2026-12-14 10:30:00" in callCaption && "通话录音" in callCaption) { "通话录音配文不符：$callCaption" }
+        check(callTime.format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")) in callCaption && "通话录音" in callCaption) { "通话录音配文不符：$callCaption" }
         check("微信录音" in captions.getValue(wechatName).single())
 
         // 回执丢失：自动补发一次，配文标「（补）」。
@@ -311,24 +309,46 @@ internal fun checkRecordingSync(test: Instrumentation, output: Bundle) {
         // 系统重新登记已知旧文件时，只刷新修改时间也不能让它变成实时新增。
         files.remove(beforeStart)
         files.add(beforeStart.copy(modified = System.currentTimeMillis()))
+        // 云端重新下载或复制出来的旧录音：编号和修改时间都是新的，只有文件名或文件内部留着真实录音时间。
+        val redownloaded = listOf("李四(13800000000)_20261130080000.mp3", "2026年08月25日 14点09分.m4a", "2026-11-30 08-00-00.m4a")
+        redownloaded.forEach { put("cloud/", it, ByteArray(430) { 8 }) }
+        // 开启前就录完的也算历史。开启时正在录、之后才录完的算新录音。
+        fun wav(seconds: Int): ByteArray = java.nio.ByteBuffer.allocate(44 + seconds * 8_000).order(java.nio.ByteOrder.LITTLE_ENDIAN).apply {
+            put("RIFF".toByteArray()); putInt(36 + seconds * 8_000); put("WAVEfmt ".toByteArray()); putInt(16)
+            putShort(1); putShort(1); putInt(8_000); putInt(8_000); putShort(1); putShort(8)
+            put("data".toByteArray()); putInt(seconds * 8_000)
+        }.array()
+        fun before(seconds: Long) = LocalDateTime.now().minusSeconds(seconds).format(stamp)
+        val finishedName = "赵六(13800000000)_${before(900)}.wav"
+        val ongoingName = "钱七(13800000000)_${before(900)}.wav"
+        put("call_rec/", finishedName, wav(60))
+        put("call_rec/", ongoingName, wav(900))
+        // 已发过的录音换到别的文件夹，编号和修改时间都变了，也不能再发一次。
+        put("moved/", callName, callBytes)
         // 多轮检查后不重复发送。
         repeat(3) {
             SyncService.requestRecordingScan()
             Thread.sleep(1_000)
         }
         check(!RecordingHistory.active)
-        check(listOf(oldName, olderName, beforeStart.name).none { captions.containsKey(it) }) { "实时同步发送了启动前的录音" }
-        check(arrived.toList().sorted() == listOf(callName, qqName, wechatName).sorted()) { "实时录音清单不符：$arrived" }
+        // 收到请求时回执还没落盘，要等发送记录确认后再核对。
+        await("开启时正在录的通话送达") {
+            ongoingName in arrived && SyncDbHelper(ctx).use { it.recordingSummary().sent == 4 }
+        }
+        check((listOf(oldName, olderName, beforeStart.name, finishedName) + redownloaded).none { captions.containsKey(it) }) {
+            "实时同步发送了启动前的录音：${captions.keys}"
+        }
+        check(arrived.toList().sorted() == listOf(callName, ongoingName, qqName, wechatName).sorted()) { "实时录音清单不符：$arrived" }
         SyncDbHelper(ctx).use { helper ->
             val rows = helper.readableDatabase.rawQuery(
                 "SELECT file_name, state, attempts FROM recording_deliveries ORDER BY file_name", null
             ).use { c -> buildList { while (c.moveToNext()) add(Triple(c.getString(0), c.getString(1), c.getInt(2))) } }
-            check(rows.size == 3 && rows.all { it.second == "sent" }) { "录音发送记录不符：$rows" }
+            check(rows.size == 4 && rows.all { it.second == "sent" }) { "录音发送记录不符：$rows" }
             check(rows.single { it.first == qqName }.third == 2 && rows.filter { it.first != qqName }.all { it.third == 1 })
-            check(helper.recordingSummary().sent == 3)
+            check(helper.recordingSummary().sent == 4)
         }
         output.putString("recording_realtime_delivery",
-            "PASS: 只发启动后写完的新录音，排除授权前及授权后启动前的文件，配文正确，回执丢失后补发一次")
+            "PASS: 只发启动后写完的新录音，排除启动前的文件和重新下载、修改时间变新的旧录音，配文正确，回执丢失后补发一次")
 
         // 授权失效：暂停发送并提示重新授权。
         granted.set(false)
@@ -366,9 +386,8 @@ internal fun checkRecordingSync(test: Instrumentation, output: Bundle) {
         val splitParts = (1..3).map { "$splitName.zip.00$it" }
         val progress = SplitArchiveProgress(ctx)
         val splitKey = progressKey(split, splitBytes)
-        check(split.recordedAt < since && split.modified > since)
         check(RealtimeSyncSettings.recordingTargets(ctx).isEmpty())
-        check(RealtimeSyncSettings.recordingTargets(ctx, pastYear) == listOf(target))
+        check(RealtimeSyncSettings.recordingTargets(ctx, laterYear) == listOf(target))
         await("分卷组回执不完整且授权失效") { !granted.get() && RecordingRelay.status?.contains("授权已失效") == true }
         check(groups == listOf(splitParts) && "no-target.aac" !in arrived)
         check(progress.sent(splitKey) == 0)
@@ -431,7 +450,7 @@ internal fun checkRecordingSync(test: Instrumentation, output: Bundle) {
         }
         output.putString("recording_group_reply", "PASS: 十三卷按 10+3 发送，第二组引用首组第一条，卷号与引用编号一同保存，合并解压原件一致")
         output.putString("recording_archive_yield", "PASS: 同批普通录音先发，首组后新到的已确认分享先于第二组发出，分卷继续且无补发标记")
-        output.putString("recording_consent_and_year", "PASS: 往年三卷合组可还原，缺项回执撤权后暂停，重新授权整组补发，旧版断点只续传剩余两卷")
+        output.putString("recording_consent_and_year", "PASS: 按录音年份分流的三卷合组可还原，缺项回执撤权后暂停，重新授权整组补发，旧版断点只续传剩余两卷")
         output.putString("recording_access_lost", "PASS: 授权失效时暂停发送并提示重新授权，恢复授权后继续发送")
 
         // 独立历史任务：关闭实时和录音勾选，仅保留此前授权的合成目录，清单按乱序提供。
@@ -528,11 +547,27 @@ internal fun checkRecordingSync(test: Instrumentation, output: Bundle) {
     }
 }
 
-private data class RecordingGroupPart(val name: String, val caption: String, val bytes: ByteArray)
+/** 文件组的正常回执，消息编号从 [firstId] 起连续。 */
+internal fun volumeGroupReceipt(parts: List<Pair<String, Long>>, caption: String, chat: Long, firstId: Int): JSONArray {
+    val result = JSONArray()
+    parts.forEachIndexed { index, (name, size) ->
+        val id = firstId + index
+        val message = JSONObject(TelegramReceiptFixtures.document(id, chat, size)).getJSONObject("result")
+            .put("media_group_id", "9000000$firstId")
+        message.getJSONObject("document").put("file_name", name).put("file_id", "part-$id")
+            .put("file_unique_id", "unique-$id").put("mime_type", "application/octet-stream")
+        message.remove("caption_entities")
+        if (index > 0) message.remove("caption") else message.put("caption", caption)
+        result.put(message)
+    }
+    return result
+}
 
-private data class RecordingGroupRequest(val parts: List<RecordingGroupPart>, val reply: JSONObject?)
+internal data class RecordingGroupPart(val name: String, val caption: String, val bytes: ByteArray)
 
-private fun parseRecordingGroup(wire: String, boundary: String): RecordingGroupRequest {
+internal data class RecordingGroupRequest(val parts: List<RecordingGroupPart>, val reply: JSONObject?)
+
+internal fun parseRecordingGroup(wire: String, boundary: String): RecordingGroupRequest {
     // ISO-8859-1 逐字节保留二进制附件，仅对 JSON 和文件名解码 UTF-8。
     fun utf8(value: String) = value.toByteArray(Charsets.ISO_8859_1).toString(Charsets.UTF_8)
     val raw = wire.split("--$boundary")
@@ -599,6 +634,29 @@ private fun checkRecordingRules() {
     check(recordingNameTime("张三(13800000000)_20261214103000.mp3") == expected)
     check(recordingNameTime("微信录音 李四_20261214103000.aac") == expected)
     check(recordingNameTime("随便.m4a") == null)
+    fun latest(year: Int, month: Int, day: Int, hour: Int, minute: Int, second: Int) =
+        LocalDateTime.of(year, month, day, hour, minute, second).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli() + 999
+    for ((name, time) in mapOf(
+        "张三(13800000000)_20261214103000.mp3" to latest(2026, 12, 14, 10, 30, 0),
+        "20261214_1030.m4a" to latest(2026, 12, 14, 10, 30, 59), "张三-2612141030.mp3" to latest(2026, 12, 14, 10, 30, 59),
+        "录音 张三_261214_103000.amr" to latest(2026, 12, 14, 10, 30, 0), "录音_20261214.m4a" to latest(2026, 12, 14, 23, 59, 59),
+        "2026年08月25日 14点09分.m4a" to latest(2026, 8, 25, 14, 9, 59), "2026-12-01 03-04-05.m4a" to latest(2026, 12, 1, 3, 4, 5),
+        // 分不清上下午时只看日期，不能把下午的新录音当成凌晨的旧录音。
+        "2026-12-01 03.04.05 PM.m4a" to latest(2026, 12, 1, 23, 59, 59), "2026年12月1日 下午3点04分.m4a" to latest(2026, 12, 1, 23, 59, 59)))
+        check(recordingNameLatest(name) == time) { "$name 识别为 ${recordingNameLatest(name)}，应为 $time" }
+    for (name in listOf("标准录音 001.m4a", "13800000000.mp3", "20261399.m4a", "会议2026.m4a", "张三-13800000000.mp3", "座机-1010101010.mp3", "20261214103000123.mp3"))
+        check(recordingNameLatest(name) == null) { "$name 不应识别出时间" }
+    val start = latest(2026, 12, 14, 12, 0, 0)
+    fun recording(name: String) = RecordingDocument(Uri.EMPTY, name, name, 1, start + 60_000)
+    fun old(name: String, facts: RecordingFacts?) = recording(name).recordedBefore(start) { facts }
+    check(old("a_20261214113000.mp3", null) && old("a_20261214113000.mp3", RecordingFacts(600_000, null)))
+    check(!old("a_20261214113000.mp3", RecordingFacts(1_900_000, null)) && !old("a_20261214120001.mp3", null))
+    // 名字里写着旧日期，文件内部却是开启之后才创建的，仍是新录音。私有目录读不出时长时不漏发。
+    check(!recording("20261201项目例会.m4a").let { it.recordedBefore(start) { RecordingFacts(1, start + 1) } })
+    check(!RecordingDocument(Uri.parse("${LockedRecordings.SCHEME}://a/b"), "b", "a_20261214113000.mp3", 1, start + 60_000).recordedBefore(start) { null })
+    val day = 24 * 60 * 60_000L
+    check(!old("标准录音 001.m4a", null) && !old("标准录音 001.m4a", RecordingFacts(1, start - day / 2)))
+    check(old("标准录音 001.m4a", RecordingFacts(1, start - 3 * day)))
     check(acceptsRecording("a.mp3") && acceptsRecording("b.AAC") && !acceptsRecording(".a.mp3") && !acceptsRecording("c.txt"))
 }
 
