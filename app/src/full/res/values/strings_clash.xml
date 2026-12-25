@@ -1,9 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- 内置代理（mihomo，Clash Verge 同款核心）。只代理本软件连接 Telegram 的流量。 -->
-    <string name="network_node_kind_http">Enter an HTTP proxy manually</string>
-    <string name="network_node_kind_builtin">Built-in proxy (subscription link, node link, QR import)</string>
-    <string name="network_builtin_manage">Manage built-in proxy</string>
     <string name="network_builtin_none">No nodes imported yet. Tap \"Manage built-in proxy\" and paste a subscription link or scan a QR code.</string>
     <string name="network_builtin_ready">Nodes imported (%1$s, updated %2$s).</string>
     <string name="network_builtin_unsupported">This phone\'s processor doesn\'t support the built-in proxy (64-bit ARM only). Please enter an HTTP proxy manually instead.</string>
@@ -36,6 +33,7 @@
     <string name="clash_imported">Imported %1$d nodes.</string>
     <string name="clash_selected">Switched to \"%1$s\".</string>
     <string name="clash_cleared">Nodes cleared.</string>
+    <string name="clash_clear_failed">Some proxy settings or files could not be removed. Tap “Clear nodes” to try again.</string>
     <string name="clash_no_nodes">The core found no usable nodes in this content. Check that the link is complete.</string>
     <string name="clash_qr_empty">No QR code found in the image. Try a clearer screenshot.</string>
     <string name="clash_qr_failed">Can\'t read this image.</string>

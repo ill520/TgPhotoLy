@@ -25,7 +25,7 @@
             android:accessibilityLiveRegion="polite"
             android:drawableStart="@drawable/ic_home_warning"
             android:drawablePadding="@dimen/ui_space_8"
-            android:fontFamily="sans-serif-medium"
+            android:fontFamily="?attr/skinTitleFont"
             android:maxLines="2"
             android:ellipsize="end"
             android:textColor="@color/home_warning_ink"

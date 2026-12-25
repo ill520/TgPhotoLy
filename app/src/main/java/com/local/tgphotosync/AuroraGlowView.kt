@@ -1,11 +1,6 @@
 package com.local.tgphotosync
 
-import android.animation.ValueAnimator
-import android.content.BroadcastReceiver
 import android.content.Context
-import android.content.Intent
-import android.content.IntentFilter
-import android.database.ContentObserver
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ColorFilter
@@ -14,12 +9,6 @@ import android.graphics.PixelFormat
 import android.graphics.RadialGradient
 import android.graphics.Shader
 import android.graphics.drawable.Drawable
-import android.os.Handler
-import android.os.Looper
-import android.os.PowerManager
-import android.os.SystemClock
-import android.provider.Settings
-import android.view.View
 import android.widget.Button
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.ColorUtils
@@ -27,26 +16,15 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** 壁纸上方的独立光层。静态底图、按钮与文字可复用各自的显示列表。 */
-internal class AuroraGlowView(context: Context) : View(context) {
-    private val power = context.getSystemService(PowerManager::class.java)
-    private val strength = when (Appearance.current(context)) {
-        Appearance.FLAG -> 225
-        Appearance.STARRY -> 170
-        else -> 84
-    }
+/** 壁纸上方的独立光层。星空用三团极光，其余主题交给各自的 [SkinScene]。 */
+internal class AuroraGlowView(context: Context) : AmbientView(context) {
+    private val scene = skinScene(context)
+    private val strength = 170
     private val cyan = light(R.color.aurora_cyan)
     private val rose = light(R.color.aurora_rose)
     private val pearl = light(R.color.aurora_pearl)
     private var phase = 0.0
-    private var lastFrame = 0L
-    private var durationScale = 1f
-    private var playing = false
     private val litButtons = ArrayList<Button>()
-
-    init {
-        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
-    }
 
     fun lightButton(button: Button?) {
         if (button == null) return
@@ -64,72 +42,22 @@ internal class AuroraGlowView(context: Context) : View(context) {
         }
     }
 
-    private val frame = object : Runnable {
-        override fun run() {
-            val now = SystemClock.uptimeMillis()
-            phase = (phase + (now - lastFrame) / (16_000.0 * durationScale)) % 1.0
-            lastFrame = now
-            val level = (phase * 10_000).toInt()
-            for (button in litButtons) {
-                if (button.isShown && button.isEnabled) button.foreground.level = level
-            }
-            invalidate()
-            postOnAnimationDelayed(this, 60L)
+    override fun advance(seconds: Float) {
+        phase = (phase + seconds / 16.0) % 1.0
+        val level = (phase * 10_000).toInt()
+        for (button in litButtons) {
+            if (button.isShown && button.isEnabled) button.foreground.level = level
         }
-    }
-    private val motionSetting = object : ContentObserver(Handler(Looper.getMainLooper())) {
-        override fun onChange(selfChange: Boolean) = updateMotion()
-    }
-    private val powerState = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) = updateMotion()
+        scene?.advance(seconds)
     }
 
-    override fun onAttachedToWindow() {
-        super.onAttachedToWindow()
-        context.contentResolver.registerContentObserver(
-            Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE), false, motionSetting)
-        val filter = IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED).apply {
-            addAction(Intent.ACTION_SCREEN_OFF)
-            addAction(Intent.ACTION_SCREEN_ON)
-        }
-        ContextCompat.registerReceiver(context, powerState, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
-        updateMotion()
-    }
-
-    override fun onDetachedFromWindow() {
-        context.contentResolver.unregisterContentObserver(motionSetting)
-        context.unregisterReceiver(powerState)
-        playing = false
-        removeCallbacks(frame)
-        super.onDetachedFromWindow()
-    }
-
-    override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
-        super.onWindowFocusChanged(hasWindowFocus)
-        updateMotion()
-    }
-
-    override fun onVisibilityAggregated(isVisible: Boolean) {
-        super.onVisibilityAggregated(isVisible)
-        updateMotion()
-    }
-
-    private fun updateMotion() {
-        if (!isAttachedToWindow) return
-        durationScale = Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
-        val play = durationScale > 0 && ValueAnimator.areAnimatorsEnabled() && isShown &&
-            windowVisibility == VISIBLE && hasWindowFocus() && power.isInteractive && !power.isPowerSaveMode
-        if (play == playing) return
-        playing = play
-        if (play) {
-            lastFrame = SystemClock.uptimeMillis()
-            postOnAnimation(frame)
-        } else {
-            removeCallbacks(frame)
-        }
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        if (w > 0 && h > 0) scene?.resize(w, h)
     }
 
     override fun onDraw(canvas: Canvas) {
+        if (scene != null) return scene.draw(canvas, width, height)
         val angle = phase * 2 * PI
         val x = sin(angle).toFloat()
         val y = cos(angle).toFloat()

@@ -1,16 +1,9 @@
 package com.local.tgphotosync
 
 import android.app.Activity
-import android.content.Context
-import android.content.res.Configuration
 import android.content.res.Resources
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.ColorFilter
-import android.graphics.Paint
-import android.graphics.PixelFormat
 import android.graphics.Rect
-import android.graphics.drawable.Drawable
+import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
@@ -22,27 +15,19 @@ import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ScrollView
 import androidx.annotation.DimenRes
-import androidx.annotation.DrawableRes
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.doOnAttach
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
 
 /**
- * 统一配置沉浸式透明状态栏 / 导航栏、高性能缓存背景底图、安全区 Inset 边距与主流应用级无感交互：
- * - 将多层苹果风蓝粉白弥散渐变底图按 1/2 分辨率预渲染为单帧缓存位图，避免每次光标闪烁/输入/滚动重绘多层全屏径向渐变；
+ * 统一配置沉浸式透明状态栏 / 导航栏、安全区 Inset 边距与主流应用级无感交互：
  * - 点击输入框外部空白区域自动收起键盘并释放焦点，同时避免点击按钮时提前触发布局位移；
  * - 为高频控制项提供克制的轻触震动反馈。
  */
 internal object GlassWindowHelper {
-
-    private class CachedBackdrop(val width: Int, val height: Int, val nightMask: Int, val bitmap: Bitmap)
-
-    // 窗口和主页的底图各保留一份缓存。绘制、缩放与主题切换均在界面线程处理。
-    private val cachedBackdrops = mutableMapOf<Int, CachedBackdrop>()
 
     fun enableEdgeToEdge(activity: Activity) {
         val window = activity.window
@@ -57,20 +42,13 @@ internal object GlassWindowHelper {
             window.isNavigationBarContrastEnforced = false
         }
         val appearance = Appearance.current(activity)
-        val backdrop = if (appearance == Appearance.STARRY) {
-            StarrySkyDrawable(activity)
-        } else if (appearance == Appearance.FLAG) {
-            cachedBackdrop(activity, R.drawable.flag_soft_wallpaper)
-        } else if (activity.resources.getBoolean(R.bool.app_flat_surfaces)) {
-            cachedBackdrop(activity, R.drawable.flat_page_background)
-        } else {
-            cachedBackdrop(activity, R.drawable.main_flag_background)
-        }
+        val backdrop = if (appearance == Appearance.STARRY) StarrySkyDrawable(activity)
+            else ColorDrawable(ContextCompat.getColor(activity, R.color.app_background))
         window.setBackgroundDrawable(backdrop)
         val glow = AuroraGlowView(activity)
-        // 星弧按钮自绘发光盘，普通按钮的高光会在盘面外形成游离白斑。
-        if (appearance != Appearance.STARRY) glow.lightButton(activity.findViewById(R.id.btnOverviewRealtime))
-        glow.lightButton(activity.findViewById(R.id.btnStart))
+        // 移动高光只适合玻璃质感的按钮。星弧主按钮自绘发光盘，相纸和暗房的按钮没有反光面。
+        if (appearance == Appearance.FLAG) glow.lightButton(activity.findViewById(R.id.btnOverviewRealtime))
+        if (appearance == Appearance.FLAG || appearance == Appearance.STARRY) glow.lightButton(activity.findViewById(R.id.btnStart))
         val content = activity.findViewById<FrameLayout>(android.R.id.content)
         content.addView(
             glow, 0,
@@ -90,65 +68,6 @@ internal object GlassWindowHelper {
             if (view is ViewGroup) for (index in 0 until view.childCount) visit(view.getChildAt(index))
         }
         visit(root)
-    }
-
-    fun cachedBackdrop(context: Context, @DrawableRes resource: Int): Drawable =
-        CachedMeshWindowDrawable(context, resource)
-
-    private class CachedMeshWindowDrawable(
-        private val context: Context,
-        @DrawableRes private val resource: Int
-    ) : Drawable() {
-        private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
-
-        override fun draw(canvas: Canvas) {
-            val b = bounds
-            val w = b.width()
-            val h = b.height()
-            if (w <= 0 || h <= 0) return
-            val nightMask = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
-            val bmp = obtainBackdropBitmap(context, resource, w, h, nightMask)
-            if (bmp != null) {
-                canvas.drawBitmap(bmp, null, b, paint)
-            } else {
-                val fallback = ContextCompat.getDrawable(context, resource)
-                fallback?.bounds = b
-                fallback?.draw(canvas)
-            }
-        }
-
-        override fun setAlpha(alpha: Int) {
-            paint.alpha = alpha
-        }
-
-        override fun setColorFilter(colorFilter: ColorFilter?) {
-            paint.colorFilter = colorFilter
-        }
-
-        @Deprecated("Deprecated in Java")
-        override fun getOpacity(): Int = PixelFormat.OPAQUE
-    }
-
-    private fun obtainBackdropBitmap(
-        context: Context, @DrawableRes resource: Int, width: Int, height: Int, nightMask: Int
-    ): Bitmap? {
-        val current = cachedBackdrops[resource]
-        if (current != null && current.width == width && current.height == height && current.nightMask == nightMask && !current.bitmap.isRecycled) {
-            return current.bitmap
-        }
-        val scaledW = (width / 2).coerceIn(180, 720)
-        val scaledH = (height / 2).coerceIn(320, 1440)
-        return try {
-            val bitmap = Bitmap.createBitmap(scaledW, scaledH, Bitmap.Config.ARGB_8888)
-            val canvas = Canvas(bitmap)
-            val drawable = ContextCompat.getDrawable(context, resource)
-            drawable?.setBounds(0, 0, scaledW, scaledH)
-            drawable?.draw(canvas)
-            cachedBackdrops[resource] = CachedBackdrop(width, height, nightMask, bitmap)
-            bitmap
-        } catch (_: OutOfMemoryError) {
-            null
-        }
     }
 
     fun dismissKeyboardOnOutsideTap(activity: Activity, event: MotionEvent) {

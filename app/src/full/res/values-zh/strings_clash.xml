@@ -1,9 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- 简体中文界面文字（中文手机显示）。英文默认文字在 values/ 同名文件里，两边条目需保持一致。 -->
 <resources>
-    <string name="network_node_kind_http">手动填写 HTTP 代理</string>
-    <string name="network_node_kind_builtin">内置代理（订阅链接、节点链接、扫码导入）</string>
-    <string name="network_builtin_manage">管理内置代理</string>
     <string name="network_builtin_none">还没有导入节点。点「管理内置代理」，粘贴订阅链接或扫描二维码即可。</string>
     <string name="network_builtin_ready">已导入节点（%1$s，更新于 %2$s）。</string>
     <string name="network_builtin_unsupported">这台手机的处理器不支持内置代理（只支持 64 位 ARM 手机），请改用手动填写 HTTP 代理。</string>
@@ -35,6 +32,7 @@
     <string name="clash_imported">导入成功，识别到 %1$d 个节点。</string>
     <string name="clash_selected">已切换到「%1$s」。</string>
     <string name="clash_cleared">已清除节点。</string>
+    <string name="clash_clear_failed">部分代理设置或文件未能清除，请再点一次「清除节点」重试。</string>
     <string name="clash_no_nodes">核心没有从这些内容里识别出可用节点，请检查链接是否完整。</string>
     <string name="clash_qr_empty">图片里没有找到二维码，请换一张清晰的截图。</string>
     <string name="clash_qr_failed">无法读取这张图片。</string>

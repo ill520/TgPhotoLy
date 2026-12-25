@@ -60,8 +60,14 @@ internal enum class AppLanguage(val tag: String, @StringRes val label: Int) {
         }
 
         /** 当前界面是否显示中文。不是中文时，代码里写死的中文提示要在显示前翻译。 */
-        fun showsChinese(context: Context): Boolean =
-            localized(context).resources.configuration.locales[0].language == "zh"
+        fun showsChinese(context: Context): Boolean {
+            // Android 12 及以下的 Application 不随应用内语言改变。直接读选择，避免每条提示都创建新上下文。
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                val language = current(context)
+                if (language != SYSTEM) return language == CHINESE
+            }
+            return context.resources.configuration.locales[0].language == "zh"
+        }
 
         private fun savedTag(context: Context): String =
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {

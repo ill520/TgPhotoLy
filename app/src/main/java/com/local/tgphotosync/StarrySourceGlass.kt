@@ -16,7 +16,7 @@ import android.view.View
 import androidx.core.graphics.ColorUtils
 
 /** 来源区的流光玻璃。选中、焦点、按下状态均来自原控件，背景不处理点击。 */
-internal class StarrySourceGlass(view: View) : Drawable() {
+internal class StarrySourceGlass(view: View) : Drawable(), SourceSurface {
     private val density = view.resources.displayMetrics.density
     private val audio = view.id == R.id.cbRealtimeSourceRecording
     private val album = view.id == R.id.navOverview
@@ -31,7 +31,7 @@ internal class StarrySourceGlass(view: View) : Drawable() {
     }
     private val primaryColor = palette.first
     private val secondaryColor = palette.second
-    val iconColor = ColorUtils.blendARGB(primaryColor or Color.BLACK, Color.WHITE, .48f)
+    override val iconColor = ColorUtils.blendARGB(primaryColor or Color.BLACK, Color.WHITE, .48f)
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG).apply { strokeCap = Paint.Cap.ROUND }
     private val card = RectF()
     private val horizon = Path()

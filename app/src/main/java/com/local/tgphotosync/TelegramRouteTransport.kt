@@ -166,8 +166,7 @@ internal class TelegramRouteTransport(context: Context) {
             var connection: HttpsURLConnection? = null
             var ready = false
             try {
-                val selected = proxy ?: Proxy(Proxy.Type.HTTP,
-                    InetSocketAddress(ClashCore.LOOPBACK, ClashCore.ensureRunning(appContext)))
+                val selected = proxy ?: Proxy(Proxy.Type.HTTP, EditionFeatures.proxyAddress(appContext))
                 connection = endpoint.openConnection(selected) as HttpsURLConnection
                 connection.connectTimeout = 7_000
                 connection.readTimeout = 8_000

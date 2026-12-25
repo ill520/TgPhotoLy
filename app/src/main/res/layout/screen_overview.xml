@@ -60,7 +60,7 @@
                 android:text="@string/settings_history_token_title"
                 android:textColor="@color/app_ink"
                 android:textSize="@dimen/ui_section_title"
-                android:fontFamily="sans-serif-medium" />
+                android:fontFamily="?attr/skinTitleFont" />
 
             <TextView
                 android:layout_width="match_parent"
@@ -78,7 +78,7 @@
                 android:text="@string/bot_token_label"
                 android:textColor="@color/app_ink"
                 android:textSize="@dimen/ui_control_text"
-                android:fontFamily="sans-serif-medium" />
+                android:fontFamily="?attr/skinTitleFont" />
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -188,7 +188,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:accessibilityLiveRegion="polite"
-                    android:fontFamily="sans-serif-medium"
+                    android:fontFamily="?attr/skinTitleFont"
                     android:textColor="@color/app_hero_text"
                     android:textSize="@dimen/ui_control_text" />
             </LinearLayout>
@@ -218,7 +218,7 @@
                     android:autoSizeMinTextSize="@dimen/ui_caption_text"
                     android:autoSizeStepGranularity="1sp"
                     android:autoSizeTextType="uniform"
-                    android:fontFamily="sans-serif-medium"
+                    android:fontFamily="?attr/skinTitleFont"
                     android:fontFeatureSettings="tnum"
                     android:gravity="end"
                     android:includeFontPadding="false"
@@ -436,7 +436,7 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:fontFamily="sans-serif-medium"
+                android:fontFamily="?attr/skinTitleFont"
                 android:text="@string/dashboard_album"
                 android:textColor="@color/app_ink"
                 android:textSize="@dimen/ui_section_title" />
@@ -469,7 +469,7 @@
                         android:id="@+id/photoCount"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:fontFamily="sans-serif-medium"
+                        android:fontFamily="?attr/skinTitleFont"
                         android:textColor="@color/app_ink"
                         android:textSize="24sp" />
 
@@ -493,7 +493,7 @@
                         android:id="@+id/videoCount"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:fontFamily="sans-serif-medium"
+                        android:fontFamily="?attr/skinTitleFont"
                         android:textColor="@color/app_ink"
                         android:textSize="24sp" />
 

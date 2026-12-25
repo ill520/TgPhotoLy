@@ -20,7 +20,7 @@ GROUPS = {
     "appearance": ("appearance", "onboarding", "language-english"),
     "navigation": ("home-transfer-alerts", "home-sync-counts", "history-wait-notice", "quick-tile"),
     "media": ("gallery-integrity", "gallery-integrity-flow", "motion-photo",
-              "motion-photo-realtime", "photo-attachment-privacy", "media-sources", "split-archive", "cloud-restore", "watermark",
+              "motion-photo-realtime", "photo-attachment-privacy", "media-sources", "split-archive", "cloud-restore", "records-move", "watermark",
               "recording-sync", "recording-locked", "recording-share"),
     "permissions": ("notice-denied", "source-revocation", "gallery-locked", "security-boundaries",
                     "realtime-sources-all", "budget-timeout"),
@@ -29,6 +29,8 @@ GROUPS = {
                 "realtime-divider-rejected", "receipt-diagnostics"),
     "records": ("gallery-history-resume", "gallery-review", "developer-upload-log", "gallery-changed-after-timeout",
                 "gallery-changed-while-running"),
+    # 简洁版用自己的安装包，跑独有场景和受版本差异影响的场景。
+    "lite": ("lite-edition", "telegram-routes", "offline-bot-transfer", "security-boundaries", "cloud-restore", "language-english"),
 }
 
 # Only diagnostic codes, project source locations and exception types go to public CI.
@@ -142,7 +144,7 @@ def run(args):
     adb = runner.device(args.serial)
     if adb("shell", "getprop", "ro.build.version.sdk") != str(args.api):
         raise ValueError("模拟器系统版本与任务不匹配")
-    runner.install_preview(adb, runner.PREVIEW_APK, runner.TEST_APK, args.reuse_preview)
+    runner.install_preview(adb, *runner.built("lite" if args.group == "lite" else "full"), args.reuse_preview)
     failed = []
     print(host_status(), flush=True)
     for index, case in enumerate(cases[start:], start):

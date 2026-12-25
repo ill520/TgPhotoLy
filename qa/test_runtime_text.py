@@ -11,12 +11,15 @@ FORMAT = re.compile(r"%(?:\d+\$)?[sdf]")
 PLACEHOLDER = re.compile(r"\{\d+\}")
 CHINESE_SIDE = re.compile(r"[\u3000-\u303f\u3400-\u9fff\uff00-\uffef]")
 # 手机上真实存在的中文文件夹名，英文说明里照写才找得到。
-CHINESE_ALLOWED = {"recording_access_not_found": "录音"}
+# 语言入口中英文都写，切错语言时也能找回来。
+CHINESE_ALLOWED = {"recording_access_not_found": "录音", "language_title": "语言", "language_row": "语言"}
 
 
-def strings(folder):
+def strings(folder, edition=None):
+    """共用文字，加上指定版本自己的文字。版本里的同名条目覆盖共用的，和打包时一致。"""
     found = {}
-    for path in sorted((RES / folder).glob("*.xml")):
+    folders = [RES / folder] + ([ROOT / "app/src" / edition / "res" / folder] if edition else [])
+    for path in (path for item in folders for path in sorted(item.glob("*.xml"))):
         for node in ET.parse(path).getroot():
             if node.tag == "string":
                 found[node.get("name")] = ("".join(node.itertext()), node.get("translatable") != "false")
@@ -25,7 +28,11 @@ def strings(folder):
 
 class EnglishInterface(unittest.TestCase):
     def test_default_strings_are_english_and_chinese_copy_matches(self):
-        english, chinese = strings("values"), strings("values-zh")
+        for edition in ("full", "lite"):
+            with self.subTest(edition):
+                self.check_copy(strings("values", edition), strings("values-zh", edition))
+
+    def check_copy(self, english, chinese):
         translatable = {name for name, (_, flag) in english.items() if flag}
         self.assertTrue(translatable)
         self.assertEqual(set(chinese) - set(english), set(), "values-zh 里不应有默认语言没有的条目")
@@ -67,7 +74,8 @@ class EnglishInterface(unittest.TestCase):
         english, chinese = strings("values"), strings("values-zh")
         self.assertEqual(english["language_chinese"], ("简体中文", False))
         self.assertEqual(english["language_english"], ("English", False))
-        self.assertEqual(chinese["language_title"][0], "语言")
+        self.assertEqual(chinese["language_title"][0], "语言 / Language")
+        self.assertEqual(english["language_title"][0], "Language / 语言")
         config = (RES / "xml/locales_config.xml").read_text(encoding="utf-8")
         self.assertIn('android:name="en"', config)
         self.assertIn('android:name="zh-CN"', config)

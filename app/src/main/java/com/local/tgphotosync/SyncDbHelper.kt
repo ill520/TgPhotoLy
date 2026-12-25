@@ -32,7 +32,7 @@ internal enum class LogMediaScope(val storedValue: String) {
 
 private const val EMPTY_SHA256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 
-internal class SyncDbHelper(context: Context) : SQLiteOpenHelper(context, "tg_sync.db", null, 25) {
+internal class SyncDbHelper(context: Context) : SQLiteOpenHelper(context, "tg_sync.db", null, 26) {
 
     // 日志、统计和同步各自持有 helper。序列化打开过程，避免并发实例重复迁移。
     override fun getReadableDatabase(): SQLiteDatabase = synchronized(openLock) { super.getReadableDatabase() }
@@ -86,6 +86,7 @@ internal class SyncDbHelper(context: Context) : SQLiteOpenHelper(context, "tg_sy
         addLiveCompressDeferral(db)
         createRecordingLedger(db)
         createCloudLedger(db)
+        createCarriedMedia(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -187,6 +188,8 @@ internal class SyncDbHelper(context: Context) : SQLiteOpenHelper(context, "tg_sy
         // 旧版把分卷文件的校验值误存成空内容的校验值，重试时会被当成原件已变化。清空后按实际内容重新登记。
         if (oldVersion in 20..24) db.execSQL("""UPDATE live_send_queue SET retired_revision=NULL, content_digest=NULL
             WHERE retired_revision='$EMPTY_SHA256'""")
+        // 26：换手机带走备份记录，只新增一张表。
+        if (oldVersion < 26) createCarriedMedia(db)
     }
 
     private fun addGalleryAlertTarget(db: SQLiteDatabase) {

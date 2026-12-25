@@ -331,7 +331,8 @@ internal class SyncRecordsScreen(
         restoreButton.isVisible = mode == SyncLogMode.CLOUD && !job.running && !selecting && waiting.files > 0
         restoreButton.text = activity.getString(if (query.active || view != CloudView.ALL) R.string.cloud_restore_matching
             else R.string.cloud_restore_all, waiting.files, size(waiting.bytes))
-        scanButton.isVisible = !job.running && !selecting &&
+        // 查找旧消息只能走增强通道，简洁版不显示。
+        scanButton.isVisible = EditionFeatures.ADVANCED_NETWORK && !job.running && !selecting &&
             (mode == SyncLogMode.CLOUD || mode == SyncLogMode.LOG && scope == LogMediaScope.LEGACY)
     }
 
@@ -407,7 +408,9 @@ internal class SyncRecordsScreen(
     private fun offerLarge(file: CloudFile) {
         showPrompt(AlertDialog.Builder(activity).setTitle(R.string.cloud_large_title).setMessage(R.string.cloud_large_message)
             .setNegativeButton(R.string.close_dialog, null)
-            .setNeutralButton(R.string.cloud_restore_setup) { _, _ -> openEnhancedChannel() }
+            .apply {
+                if (EditionFeatures.ADVANCED_NETWORK) setNeutralButton(R.string.cloud_restore_setup) { _, _ -> openEnhancedChannel() }
+            }
             .setPositiveButton(R.string.cloud_open_telegram) { _, _ -> openInTelegram(file) })
     }
 
@@ -540,7 +543,7 @@ internal class SyncRecordsScreen(
             })
     }
 
-    private fun openEnhancedChannel() = activity.startActivity(Intent(activity, TdlibActivity::class.java))
+    private fun openEnhancedChannel() = EditionFeatures.openEnhanced(activity)
 
     private fun started(accepted: Boolean) {
         Toast.makeText(activity, if (accepted) R.string.cloud_restore_started else R.string.cloud_restore_busy, Toast.LENGTH_LONG).show()
@@ -830,7 +833,9 @@ internal class SyncRecordsScreen(
     private fun configureRestore(builder: AlertDialog.Builder, row: SyncLogRow) {
         val file = row.cloud?.takeIf { row.status == "ok" && it.complete } ?: return
         if (needsSetup(file)) {
-            builder.setNeutralButton(R.string.cloud_restore_setup) { _, _ -> openEnhancedChannel() }
+            if (EditionFeatures.ADVANCED_NETWORK) {
+                builder.setNeutralButton(R.string.cloud_restore_setup) { _, _ -> openEnhancedChannel() }
+            }
             return
         }
         builder.setNeutralButton(if (file.restoredAt == null) R.string.cloud_restore_one else R.string.cloud_restore_again) { _, _ ->

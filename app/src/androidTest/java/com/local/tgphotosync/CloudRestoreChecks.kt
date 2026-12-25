@@ -54,22 +54,40 @@ internal fun checkCloudRestore(test: Instrumentation, output: Bundle) {
     RecoveryTestContext(ctx).let { isolated ->
         try { checkLogQuery(isolated, output) } finally { isolated.cleanUp() }
     }
-    output.putString("cloud_ledger", "PASS: 23→25 只新增两张表且旧记录保留，凭证逐卷累积，内容变化时重新记录")
+    output.putString("cloud_ledger", "PASS: 23→26 只新增三张表且旧记录保留，凭证逐卷累积，内容变化时重新记录")
 
     check(ForwardingRoutes.saveBotToken(ctx, CLOUD_TOKEN, history = false))
     val server = FakeFileServer().apply { install() }
     val work = File(ctx.cacheDir, "cloud-fixture").apply { deleteRecursively(); mkdirs() }
     try {
+        checkLegacySave(work, output)
         checkVolumes(ctx, server, work, output)
         checkSingles(ctx, server, work, output)
         checkScan(ctx, output)
         checkRestoredNotScanned(ctx, output)
         checkCloudScreen(test, server, output)
     } finally {
-        EnhancedArchive.current = TdlibArchive
+        EnhancedArchive.current = EditionFeatures.archive
         work.deleteRecursively()
         removeRestored(ctx)
     }
+}
+
+private fun checkLegacySave(work: File, output: Bundle) {
+    val folder = File(work, "legacy").apply { check(mkdir()) }
+    val hidden = File(folder, ".test.jpg.part").apply { writeText("old") }
+    val existing = File(folder, "test.jpg")
+    val saved = RestoredMedia.saveLegacyFile(folder, "test.jpg", 0) {
+        existing.writeText("existing")
+        it.write(42)
+    }
+    check(saved.name == "test (1).jpg" && saved.readBytes().contentEquals(byteArrayOf(42)))
+    val error = failure {
+        RestoredMedia.saveLegacyFile(folder, "failed.jpg", 0) { throw CloudFailure(R.string.cloud_error_storage) }
+    }
+    check(error.text == R.string.cloud_error_storage && folder.listFiles()?.size == 3)
+    check(hidden.readText() == "old" && existing.readText() == "existing")
+    output.putString("cloud_legacy_save", "PASS: 旧版保存保留已有隐藏文件和写入期间出现的同名文件，失败无残留")
 }
 
 private fun checkCloudLedger(isolated: RecoveryTestContext) {
@@ -84,7 +102,7 @@ private fun checkCloudLedger(isolated: RecoveryTestContext) {
         }
     }
     SyncDbHelper(isolated).use { db ->
-        check(db.writableDatabase.version == 25)
+        check(db.writableDatabase.version == 26)
         check(db.getSyncLog(LogMediaScope.HISTORY).single().fileName == "old.jpg")
         check(db.restorableCloudCount() == 0)
         val id = db.saveCloudParts(target(5), 1, listOf(StoredFile("f1", 11, 40, StoredFile.DOCUMENT)))
@@ -263,6 +281,11 @@ private fun checkSingles(ctx: Context, server: FakeFileServer, work: File, outpu
 
         val file = fixture("single", photo)
         val before = restoredRows(ctx).size
+        val invalid = db.saveCloudParts(CloudTarget("img_invalid", "k", 123456789, "invalid.jpg", 0, null,
+            CloudForm.DOCUMENT, 2, 0), 1, List(2) { StoredFile(file.name, 100L + it, file.length(), StoredFile.DOCUMENT) })
+        check(failure { engine().restore(db, checkNotNull(db.cloudFile(invalid))) }.text == R.string.cloud_error_incomplete)
+        check(restoredRows(ctx).size == before)
+        output.putString("cloud_document_parts", "PASS: 已有多段普通文件在下载前拦截，无新增相册条目")
         // 内容不符：不进相册，缓存丢弃，重试时重新下载。
         val wrong = failure { engine().restore(db, save("img_wrong", "wrong.jpg", file, 1)) }
         check(wrong.text == R.string.cloud_error_mismatch && restoredRows(ctx).size == before)
@@ -505,7 +528,8 @@ private fun checkCloudScreen(test: Instrumentation, server: FakeFileServer, outp
         await("录音没有相册预览") { windows().any { it.hasText(app.getString(R.string.record_media_recording)) } }
         press(app.getString(R.string.close_dialog))
         open("ui-big.mp4")
-        await("需要增强通道") { windows().any { it.button(app.getString(R.string.cloud_restore_setup)) != null } }
+        await("大文件说明") { windows().any { it.hasText(app.getString(R.string.cloud_detail_enhanced)) &&
+            (it.button(app.getString(R.string.cloud_restore_setup)) != null) == EditionFeatures.ADVANCED_NETWORK } }
         press(app.getString(R.string.close_dialog))
 
         // 取回分页：只列 Telegram 里有凭证的文件，大文件给出两条出路。
@@ -514,7 +538,7 @@ private fun checkCloudScreen(test: Instrumentation, server: FakeFileServer, outp
         shot("cloud")
         act("ui-big.mp4")
         await("大文件的两条出路") { windows().any { it.button(app.getString(R.string.cloud_open_telegram)) != null &&
-            it.button(app.getString(R.string.cloud_restore_setup)) != null } }
+            (it.button(app.getString(R.string.cloud_restore_setup)) != null) == EditionFeatures.ADVANCED_NETWORK } }
         shot("cloud-large")
         press(app.getString(R.string.close_dialog))
 

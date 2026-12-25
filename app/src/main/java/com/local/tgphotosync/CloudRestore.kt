@@ -17,6 +17,8 @@ import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.io.SequenceInputStream
+import java.nio.file.FileAlreadyExistsException
+import java.nio.file.Files
 import java.util.Collections
 import java.util.Locale
 import java.util.zip.CRC32
@@ -113,23 +115,37 @@ internal object RestoredMedia {
         }
         val folder = File(Environment.getExternalStoragePublicDirectory(type), FOLDER)
         if (!folder.isDirectory && !folder.mkdirs()) throw CloudFailure(R.string.cloud_error_permission)
-        val safe = name.replace('/', '_').ifBlank { "file" }
+        val target = saveLegacyFile(folder, name, savedAt, write)
+        MediaScannerConnection.scanFile(context, arrayOf(target.path), arrayOf(mime), null)
+        return Uri.fromFile(target)
+    }
+
+    /** Android 8–9 直接写公共目录。临时文件独占创建，发布时遇到重名就换下一个名字。 */
+    internal fun saveLegacyFile(folder: File, name: String, savedAt: Long, write: (OutputStream) -> Unit): File {
+        val safe = name.replace('/', '_').replace('\u0000', '_').ifBlank { "file" }
         val stem = safe.substringBeforeLast('.')
         val extension = safe.substringAfterLast('.', "").let { if (it.isEmpty() || stem.isEmpty()) "" else ".$it" }
-        val target = generateSequence(0) { it + 1 }.map {
-            File(folder, if (it == 0) safe else "${safe.removeSuffix(extension)} ($it)$extension")
-        }.first { !it.exists() }
-        val partial = File(folder, ".${target.name}.part")
+        val partial = try { File.createTempFile(".restore-", ".part", folder) }
+            catch (_: IOException) { throw CloudFailure(R.string.cloud_error_permission) }
         try {
             val output = try { partial.outputStream() } catch (_: IOException) { throw CloudFailure(R.string.cloud_error_permission) }
             output.use(write)
             if (savedAt > 0) partial.setLastModified(savedAt)
-            if (!partial.renameTo(target)) throw CloudFailure(R.string.cloud_error_storage)
+            var index = 0
+            while (true) {
+                val target = File(folder, if (index == 0) safe else "${safe.removeSuffix(extension)} ($index)$extension")
+                try {
+                    Files.move(partial.toPath(), target.toPath())
+                    return target
+                } catch (_: FileAlreadyExistsException) {
+                    index++
+                } catch (_: IOException) {
+                    throw CloudFailure(R.string.cloud_error_storage)
+                }
+            }
         } finally {
             partial.delete()
         }
-        MediaScannerConnection.scanFile(context, arrayOf(target.path), arrayOf(mime), null)
-        return Uri.fromFile(target)
     }
 }
 
@@ -163,6 +179,8 @@ internal class CloudRestorer(
         if (!file.complete) throw CloudFailure(R.string.cloud_error_incomplete)
         val token = CloudTokens.find(context, file.target.botId) ?: throw CloudFailure(R.string.cloud_error_no_token)
         val parts = db.cloudParts(file.id)
+        if (parts.size != file.target.parts || (file.target.form == CloudForm.DOCUMENT && parts.size != 1))
+            throw CloudFailure(R.string.cloud_error_incomplete)
         val folder = File(root(context), folderName(file, parts))
         if (!folder.isDirectory && !folder.mkdirs()) throw CloudFailure(R.string.cloud_error_storage)
         val targets = parts.map { File(folder, "part-%03d".format(Locale.ROOT, it.index)) }
@@ -210,7 +228,7 @@ internal class CloudRestorer(
         } catch (error: IOException) {
             enhancedBot = null
             checkActive()
-            throw CloudFailure(R.string.cloud_error_enhanced_failed, (error as? TdlibFailure)?.message
+            throw CloudFailure(R.string.cloud_error_enhanced_failed, (error as? EnhancedFailure)?.message
                 ?: context.getString(R.string.cloud_error_interrupted))
         }
     }

@@ -107,21 +107,15 @@
             android:windowSoftInputMode="stateAlwaysHidden|adjustResize" />
 
         <activity
+            android:name=".RecordsMoveActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".RealtimeSettingsActivity"
             android:exported="false" />
 
         <activity
             android:name=".BackgroundHealthActivity"
-            android:exported="false" />
-
-        <!-- 增强通道（TDLib）：应用编号与密钥、MTProxy、测试连接。 -->
-        <activity
-            android:name=".TdlibActivity"
-            android:exported="false" />
-
-        <!-- 内置代理管理（mihomo）：导入订阅、节点链接或二维码。 -->
-        <activity
-            android:name=".ClashProxyActivity"
             android:exported="false" />
 
         <!-- 录音授权引导：只通过系统文件夹选择器取得只读授权，不申请录音或音频权限。 -->
@@ -143,6 +137,12 @@
         <!-- 从 Telegram 取回文件，与同步服务互不影响。 -->
         <service
             android:name=".CloudRestoreService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
+        <!-- 换手机导出、导入备份记录期间保持运行。 -->
+        <service
+            android:name=".RecordsMoveService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 

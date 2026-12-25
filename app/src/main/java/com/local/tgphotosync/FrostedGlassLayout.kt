@@ -59,6 +59,10 @@ class FrostedGlassLayout @JvmOverloads constructor(
         set(value) {
             if (field == value) return
             field = value
+            if (value && appearance != Appearance.STARRY) {
+                elevation = 0f
+                clipToOutline = false
+            }
             invalidate()
         }
 
@@ -76,12 +80,18 @@ class FrostedGlassLayout @JvmOverloads constructor(
         strokeWidth = widthDp * density
         alpha = opacity
     }
-    private val edgeStrokes = if (flatSurface) arrayOf(
+    private val edgeStrokes = if (flatSurface && appearance == Appearance.STARRY) arrayOf(
         edgeStroke(12f, 18), edgeStroke(7f, 28), edgeStroke(3.5f, 54)
     ) else emptyArray()
     private val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeWidth = if (flatSurface) resources.getDimension(R.dimen.ui_stroke) else 1.25f * density
+        strokeWidth = if (flatSurface && appearance == Appearance.FLAG) 1.5f * density
+            else if (flatSurface) resources.getDimension(R.dimen.ui_stroke) else 1.25f * density
+    }
+
+    /** 暗房卡片四角的取景标记。 */
+    private val cornerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = ColorUtils.setAlphaComponent(ContextCompat.getColor(context, R.color.app_accent), 165)
     }
 
     private var tintTopColor = 0
@@ -126,7 +136,7 @@ class FrostedGlassLayout @JvmOverloads constructor(
                 R.styleable.FrostedGlassLayout_glassCornerRadius,
                 when {
                     starryPlate && variant == Variant.CARD -> 20f * density
-                    flatSurface -> resources.getDimension(R.dimen.ui_card_radius)
+                    flatSurface -> SkinDecor.dimension(context, R.attr.skinCardRadius)
                     else -> defaultCornerDp * density
                 }
             )
@@ -210,7 +220,8 @@ class FrostedGlassLayout @JvmOverloads constructor(
             Variant.DRAWER -> 0f
         }
         if (flatSurface) {
-            elevation = 0f
+            // 相纸卡片离开桌面一点点，其余主题靠描边分层。
+            elevation = if (appearance == Appearance.LIGHT && variant != Variant.DRAWER) 3f * density else 0f
         } else if (elevation == 0f && defaultElevationDp > 0f) {
             elevation = defaultElevationDp * density
         }
@@ -282,13 +293,14 @@ class FrostedGlassLayout @JvmOverloads constructor(
                 return
             }
             if (appearance == Appearance.FLAG) {
-                val base = tintPaint.color
-                val strength = if (variant == Variant.DRAWER) 0.16f else 0.07f
-                val blue = ColorUtils.blendARGB(base, ContextCompat.getColor(context, R.color.app_flag_blue), strength)
-                val pink = ColorUtils.blendARGB(base, ContextCompat.getColor(context, R.color.app_flag_pink), strength)
-                tintPaint.shader = LinearGradient(0f, 0f, wf * 0.65f, hf,
-                    intArrayOf(blue, pink, base, pink, blue), null, Shader.TileMode.CLAMP)
+                rimPaint.shader = LinearGradient(0f, 0f, wf, hf, intArrayOf(
+                    ContextCompat.getColor(context, R.color.surface_edge_cool),
+                    ContextCompat.getColor(context, R.color.surface_edge_light),
+                    ContextCompat.getColor(context, R.color.surface_edge_warm)), null, Shader.TileMode.CLAMP)
+                sheenPaint.shader = LinearGradient(0f, 0f, 0f, 46f * density, 0xCCFFFFFF.toInt(), 0x00FFFFFF, Shader.TileMode.CLAMP)
+                return
             }
+            if (appearance != Appearance.STARRY) return
             val edge = LinearGradient(
                 0f, 0f, wf, hf,
                 intArrayOf(
@@ -329,13 +341,19 @@ class FrostedGlassLayout @JvmOverloads constructor(
         }
         if (flatSurface) {
             canvas.drawPath(clipPath, tintPaint)
-            if (!starryPlate) {
+            if (appearance == Appearance.FLAG) canvas.drawPath(clipPath, sheenPaint)
+            if (edgeStrokes.isNotEmpty() && !starryPlate) {
                 val save = canvas.save()
                 canvas.clipPath(clipPath)
                 for (paint in edgeStrokes) canvas.drawPath(strokePath, paint)
                 canvas.restoreToCount(save)
             }
             canvas.drawPath(strokePath, rimPaint)
+            // 单行的分段选择和统计条太矮，取景角会压到文字。
+            if (appearance == Appearance.DARK && variant != Variant.DRAWER && height >= 96 * density) {
+                val inset = 5f * density
+                brackets(canvas, inset, inset, width - inset, height - inset, 9f * density, 1.4f * density, cornerPaint)
+            }
             super.onDraw(canvas)
             return
         }

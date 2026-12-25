@@ -6,5 +6,5 @@
         android:centerColor="?attr/c_app_surface"
         android:endColor="?attr/c_button_secondary_warm" />
     <stroke android:width="@dimen/ui_stroke" android:color="@color/button_secondary_edge" />
-    <corners android:radius="@dimen/ui_control_radius" />
+    <corners android:radius="?attr/skinControlRadius" />
 </shape>

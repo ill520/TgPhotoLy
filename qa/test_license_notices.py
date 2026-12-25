@@ -8,7 +8,7 @@ from zipfile import ZipFile
 ROOT = Path(__file__).resolve().parents[1]
 RES = ROOT / "app/src/main/res"
 LICENSE = ROOT / "LICENSE"
-APK = ROOT / "app/build/outputs/apk/debug/app-debug.apk"
+APKS = [ROOT / f"app/build/outputs/apk/{edition}/debug/app-{edition}-debug.apk" for edition in ("full", "lite")]
 
 
 class LicenseNotices(unittest.TestCase):
@@ -24,7 +24,8 @@ class LicenseNotices(unittest.TestCase):
         self.assertIn("GPL-3.0", opening)
         self.assertNotIn("Apache", opening)
 
-    @unittest.skipUnless(APK.is_file(), "先构建预览包，再校验随包分发的许可原文")
+    @unittest.skipUnless(all(apk.is_file() for apk in APKS), "先构建预览包，再校验随包分发的许可原文")
     def test_preview_contains_unmodified_license(self):
-        with ZipFile(APK) as apk:
-            self.assertEqual(apk.read("assets/licenses/LICENSE"), LICENSE.read_bytes())
+        for path in APKS:
+            with self.subTest(path.name), ZipFile(path) as apk:
+                self.assertEqual(apk.read("assets/licenses/LICENSE"), LICENSE.read_bytes())

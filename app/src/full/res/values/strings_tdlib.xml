@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- 增强通道（TDLib）：可走 MTProxy，机器人一次可发最大 2 GB 的文件。 -->
-    <string name="tdlib_entry">Enhanced connection (MTProxy, large files)</string>
     <string name="tdlib_title">Enhanced connection</string>
     <string name="tdlib_intro">Uses the same protocol as the Telegram app: supports MTProxy and files up to 2 GB. You need to apply for a free \"app ID and key\" pair first.</string>
     <string name="tdlib_api_title">Step 1: Enter app ID and key</string>
@@ -31,6 +30,7 @@
     <string name="tdlib_test_ok">Connected: bot %1$s, route: %2$s.</string>
     <string name="tdlib_test_ok_ping">Connected: bot %1$s, route: %2$s, latency %3$d ms.</string>
     <string name="tdlib_unsupported">This phone\'s processor doesn\'t support the enhanced connection (64-bit ARM only).</string>
-    <string name="tdlib_send_note">For now this page only sets up and tests the enhanced connection. Sending photos, videos and recordings through it will come in a later version.</string>
+    <string name="tdlib_send_note">The enhanced connection retrieves large files and finds earlier uploads. Regular backups are still sent by your bot and aren\'t affected.</string>
     <string name="tdlib_cache_pending">The old login cache could not be cleared. The enhanced connection is paused. Close the app and retry. Your transfer history is unchanged.</string>
+    <string name="edition_name">Pro</string>
 </resources>

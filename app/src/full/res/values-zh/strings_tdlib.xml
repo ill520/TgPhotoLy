@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- 简体中文界面文字（中文手机显示）。英文默认文字在 values/ 同名文件里，两边条目需保持一致。 -->
 <resources>
-    <string name="tdlib_entry">增强通道（MTProxy、大文件）</string>
     <string name="tdlib_title">增强通道</string>
     <string name="tdlib_intro">和 Telegram App 走同一种协议：可以使用 MTProxy，单个文件最大 2 GB。需要先免费申请一对「应用编号和密钥」。</string>
     <string name="tdlib_api_title">第 1 步：填写应用编号和密钥</string>
@@ -31,6 +30,7 @@
     <string name="tdlib_test_ok">连接成功：机器人 %1$s，线路：%2$s。</string>
     <string name="tdlib_test_ok_ping">连接成功：机器人 %1$s，线路：%2$s，延迟 %3$d 毫秒。</string>
     <string name="tdlib_unsupported">这台手机的处理器不支持增强通道（只支持 64 位 ARM 手机）。</string>
-    <string name="tdlib_send_note">目前这里只用来设置和测试增强通道，用它发送照片、视频和录音的功能将在后续版本加入。</string>
+    <string name="tdlib_send_note">增强通道用来取回大文件和查找以前发过的内容。平时的备份仍由机器人发送，不受这里影响。</string>
     <string name="tdlib_cache_pending">旧登录缓存尚未清理完成，增强通道已暂停。请关闭应用后重试，发送记录不受影响。</string>
+    <string name="edition_name">专业版</string>
 </resources>

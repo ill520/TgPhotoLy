@@ -581,7 +581,10 @@ internal class GalleryRoutingFixture(private val test: Instrumentation, beforeDo
                         // 等待期间保留闸门，断言失败退出时 close() 也能立即释放在途请求。
                         replyGates[request]?.let { gate ->
                             try {
-                                check(gate.release.await(45, TimeUnit.SECONDS))
+                                // 要短于应用自己的回执时限，否则应用会按设计重新发送，反而看不出真正的原因。
+                                check(gate.release.await(40, TimeUnit.SECONDS)) {
+                                    "$request 的回执 40 秒没有放行 / ${SyncService.snapshot.displayStatus} / $requests"
+                                }
                                 if (gate.timeout) throw SocketTimeoutException("synthetic history response timeout")
                             } finally {
                                 replyGates.remove(request, gate)
@@ -894,10 +897,14 @@ internal class GalleryRoutingFixture(private val test: Instrumentation, beforeDo
     }
 
     fun await(label: String, timeoutMs: Long = 35_000L, condition: () -> Boolean) {
-        val deadline = SystemClock.elapsedRealtime() + timeoutMs
+        val started = SystemClock.elapsedRealtime()
+        val deadline = started + timeoutMs
         while (true) {
-            failure.get()?.let { throw it }
-            if (condition()) return
+            failure.get()?.let { throw IllegalStateException("$label 等到 ${SystemClock.elapsedRealtime() - started} 毫秒时模拟接收端失败", it) }
+            if (condition()) {
+                android.util.Log.i("DualGallery", "$label ${SystemClock.elapsedRealtime() - started} 毫秒")
+                return
+            }
             check(SystemClock.elapsedRealtime() < deadline) {
                 "$label 超时 / ${SyncService.snapshot.displayStatus} / ${SyncService.snapshot.displayDetail} / $requests"
             }

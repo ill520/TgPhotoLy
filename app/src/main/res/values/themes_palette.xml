@@ -3,6 +3,11 @@
     <!-- 默认配色（浅色、深色、蓝粉白共用）：c_X 指向 pal_X，白天/夜间由 values 与 values-night 自动选择；
          纯别名颜色指向被引用颜色的属性。星空主题以叠加层 ThemeOverlay.TgPhotoLy.Starry 覆盖其中一部分。 -->
     <style name="TgPhotoLyPalette" parent="TgPhotoLySystemBars">
+        <item name="skinTitleFont">sans-serif-medium</item>
+        <item name="skinBrandFont">@font/title_rounded_zh</item>
+        <item name="skinCardRadius">@dimen/ui_card_radius</item>
+        <item name="skinControlRadius">@dimen/ui_control_radius</item>
+        <item name="skinDialogRadius">20dp</item>
         <item name="c_app_accent">@color/pal_app_accent</item>
         <item name="c_app_background">@color/pal_app_background</item>
         <item name="c_app_control_line">@color/pal_app_control_line</item>

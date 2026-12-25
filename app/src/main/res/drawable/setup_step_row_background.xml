@@ -6,13 +6,13 @@
             <item android:state_activated="true">
                 <shape>
                     <solid android:color="@color/setup_row_next_fill" />
-                    <corners android:radius="@dimen/ui_control_radius" />
+                    <corners android:radius="?attr/skinControlRadius" />
                 </shape>
             </item>
             <item>
                 <shape>
                     <solid android:color="@android:color/transparent" />
-                    <corners android:radius="@dimen/ui_control_radius" />
+                    <corners android:radius="?attr/skinControlRadius" />
                 </shape>
             </item>
         </selector>
@@ -20,7 +20,7 @@
     <item android:id="@android:id/mask">
         <shape>
             <solid android:color="@android:color/white" />
-            <corners android:radius="@dimen/ui_control_radius" />
+            <corners android:radius="?attr/skinControlRadius" />
         </shape>
     </item>
 </ripple>

@@ -48,6 +48,17 @@
                 android:paddingStart="46dp"
                 android:paddingEnd="@dimen/ui_space_12"
                 android:paddingBottom="@dimen/ui_space_8" />
+
+            <View style="@style/Widget.TgPhotoLy.PreferenceDivider" />
+
+            <!-- 中英文都写上，切错语言时也能找回来。 -->
+            <Button
+                android:id="@+id/btnSettingsLanguage"
+                style="@style/Widget.TgPhotoLy.PreferenceRow"
+                android:layout_marginBottom="0dp"
+                android:drawableEnd="@drawable/ic_row_chevron"
+                android:drawableStart="@drawable/ic_row_language"
+                android:text="@string/language_title" />
         </com.local.tgphotosync.FrostedGlassLayout>
 
         <TextView
@@ -200,6 +211,13 @@
             <View style="@style/Widget.TgPhotoLy.PreferenceDivider" />
 
             <Button
+                android:id="@+id/btnRecordsMove"
+                style="@style/Widget.TgPhotoLy.PreferenceRow"
+                android:drawableEnd="@drawable/ic_row_chevron"
+                android:drawableStart="@drawable/ic_record_export"
+                android:text="@string/records_move_title" />
+
+            <Button
                 android:id="@+id/btnAddTile"
                 style="@style/Widget.TgPhotoLy.PreferenceRow"
                 android:drawableEnd="@drawable/ic_row_chevron"
@@ -233,13 +251,6 @@
                 android:drawableEnd="@drawable/ic_row_chevron"
                 android:drawableStart="@drawable/ic_row_app_icon"
                 android:text="@string/nav_app_icon" />
-
-            <Button
-                android:id="@+id/btnSettingsLanguage"
-                style="@style/Widget.TgPhotoLy.PreferenceRow"
-                android:drawableEnd="@drawable/ic_row_chevron"
-                android:drawableStart="@drawable/ic_row_language"
-                android:text="@string/language_title" />
 
             <View style="@style/Widget.TgPhotoLy.PreferenceDivider" />
 

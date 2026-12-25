@@ -3,7 +3,7 @@
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_focused="true">
         <shape>
-            <corners android:radius="@dimen/ui_control_radius" />
+            <corners android:radius="?attr/skinControlRadius" />
             <stroke android:width="2dp" android:color="?attr/c_app_accent" />
             <solid android:color="@android:color/transparent" />
         </shape>

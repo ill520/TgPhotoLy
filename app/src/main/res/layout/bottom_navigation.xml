@@ -1,10 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 星空主题在原有三个入口上绘制星弧，其他主题沿用胶囊选中态。 -->
+<!-- 星空主题在原有三个入口上绘制星弧，其他主题的底面和选中标记由 SkinDecor 绘制。 -->
 <com.local.tgphotosync.StarArcNavigation xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/mainBottomNav"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="@drawable/bottom_nav_background"
     android:baselineAligned="false"
     android:orientation="horizontal"
     android:paddingTop="@dimen/ui_space_4"

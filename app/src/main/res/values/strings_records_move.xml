@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="records_move_title">New phone: move backup records</string>
+    <string name="records_move_intro">Bring your records over before backing up older photos on a new phone. Files already sent are recognised and skipped, and you can still retrieve them from Telegram.</string>
+    <string name="records_move_old">On the old phone</string>
+    <string name="records_move_old_help">Stop syncing, then export. Your records are saved as one encrypted file to copy to the new phone. It contains no bot token, settings or photos.</string>
+    <string name="records_move_new">On the new phone</string>
+    <string name="records_move_new_help">Move your photos and enter the same bot token first. Then pick the file from the old phone. Importing only adds missing records and never overwrites anything, so importing twice is fine.</string>
+    <string name="records_move_export">Export backup records</string>
+    <string name="records_move_import">Import backup records</string>
+    <string name="records_move_limits">Photos that cannot be recognised are sent as usual and may be duplicated: files compressed, renamed or edited during the move, files sent by older versions whose dates changed, and files the old phone never confirmed.</string>
+    <string name="records_move_password">File password</string>
+    <string name="records_move_password_again">Enter the file password again</string>
+    <string name="records_move_password_new">Choose a password of 12–128 characters. You need it to import, and a forgotten password cannot be recovered.</string>
+    <string name="records_move_password_old">Enter the password you chose when exporting.</string>
+    <string name="records_move_choose_place">Choose where to save</string>
+    <string name="records_move_exporting">Collecting backup records…</string>
+    <string name="records_move_checking">Checking the file…</string>
+    <string name="records_move_importing">Importing records…</string>
+    <string name="records_move_matching">Recognising photos already sent…</string>
+    <string name="records_move_exported">Exported and checked.\nPhotos and videos: %1$d. Retrievable files: %2$d. Recordings: %3$d.\nFile: %4$s\nTake it to the new phone with its password, and stop syncing on this one.</string>
+    <string name="records_move_imported">Import finished with records for %1$d files.\n%2$d files in this phone\'s gallery were already sent and will be skipped.\nRetrievable from Telegram: %3$d.</string>
+    <string name="records_move_imported_only">Import finished with records for %1$d files. Retrievable: %2$d.\nThe gallery has not been read yet. Photos already sent are recognised when backup starts.</string>
+    <string name="records_move_nothing">This phone has no backup records yet, so no file was created.</string>
+    <string name="records_move_stop_first">Syncing is in progress. Stop it on the home page first, then export or import.</string>
+    <string name="records_move_rejected">This file cannot be opened. Check the password and make sure it is a complete file exported by TgPhotoLy. Nothing was imported.</string>
+    <string name="records_move_too_new">This file was exported by a newer version of TgPhotoLy. Update the app first. Nothing was imported.</string>
+    <string name="records_move_file">The selected file cannot be read or written. Try another place, such as the Download folder.</string>
+    <string name="records_move_database">Local records are unavailable right now. Try again later. Anything already imported is kept.</string>
+    <string name="records_move_failed">Not finished. Please try again. Anything already imported is kept.</string>
+    <string name="records_move_again">The system closed the app while you were choosing a place. Please export again.</string>
+    <string name="records_move_no_picker">No file picker is available on this phone.</string>
+    <string name="records_move_need_photos">To export complete records, allow access to all photos and videos in system settings, then try again. No file was created.</string>
+    <string name="records_move_sync_waiting">Backup records are being exported or imported. This continues when that finishes.</string>
+    <string name="records_move_sync_checking">Checking the records from your old phone to find photos already sent…</string>
+</resources>

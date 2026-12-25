@@ -62,7 +62,7 @@
                 android:text="@string/settings_realtime_token_title"
                 android:textColor="@color/app_ink"
                 android:textSize="@dimen/ui_section_title"
-                android:fontFamily="sans-serif-medium" />
+                android:fontFamily="?attr/skinTitleFont" />
 
             <LinearLayout
                 android:layout_width="match_parent"

@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- 蓝粉白主题背景：玻璃丝带 + 旗帜色带 + 页面边缘渐变。 -->
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:gravity="fill" android:drawable="@drawable/home_glass_wallpaper" />
-    <item android:gravity="fill" android:drawable="@drawable/flag_ribbon" />
-    <item android:gravity="fill" android:drawable="@drawable/page_edge_glow" />
-</layer-list>

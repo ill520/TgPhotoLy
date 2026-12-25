@@ -10,7 +10,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center"
-        android:fontFamily="sans-serif-medium"
+        android:fontFamily="?attr/skinTitleFont"
         android:textSize="32sp"
         android:textColor="@color/starry_cyan"
         android:visibility="gone" />

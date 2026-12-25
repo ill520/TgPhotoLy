@@ -33,7 +33,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:accessibilityHeading="true"
-                android:fontFamily="sans-serif-medium"
+                android:fontFamily="?attr/skinTitleFont"
                 android:text="@string/setup_title"
                 tools:targetApi="p"
                 android:textColor="@color/app_ink"

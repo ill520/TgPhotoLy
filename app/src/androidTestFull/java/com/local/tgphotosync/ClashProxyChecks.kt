@@ -1,12 +1,14 @@
 package com.local.tgphotosync
 
 import android.app.Instrumentation
+import android.content.Context
 import android.net.ConnectivityManager
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.util.Base64
 import java.io.Closeable
+import java.io.File
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Proxy
@@ -32,10 +34,11 @@ internal fun checkClashProxy(test: Instrumentation, output: Bundle) {
     check(ctx.getSystemService(ConnectivityManager::class.java).activeNetwork == null)
 
     checkClashImportRules()
-    output.putString("clash_import_rules", "PASS: 订阅链接、一键导入链接、节点链接、Base64 订阅、Clash 配置均能识别，MTProxy 链接给出说明")
+    checkClashCleanup(ctx)
+    output.putString("clash_import_rules", "PASS: 导入识别、保存失败清理、清除失败与重试")
 
     // 内置的 mihomo 只有 64 位 ARM 版。x86 模拟器（例如 GitHub 托管的模拟器）虽能转译 App 里的 ARM 库，
-    // 但核心作为独立程序运行时无法转译、启动即崩溃。此时只做上面的链接识别检查，核心相关检查明确记为跳过，
+    // 但核心作为独立程序运行时无法转译、启动即崩溃。此时只做上面的导入和清除检查，核心相关检查明确记为跳过，
     // 在 ARM 设备（含 Apple 芯片电脑上的模拟器）上仍完整执行。
     val nativeAbi = Build.SUPPORTED_ABIS.firstOrNull().orEmpty()
     if (nativeAbi != "arm64-v8a") {
@@ -152,6 +155,36 @@ internal fun checkClashProxy(test: Instrumentation, output: Bundle) {
         ClashCore.stop()
         check(!ClashCore.isRunning())
     }
+}
+
+private fun checkClashCleanup(ctx: Context) {
+    check(!ClashProfile.hasSavedData(ctx)) { "清除测试只使用空白预览数据" }
+    val target = ClashProfile.file(ctx)
+    val partial = File(ClashProfile.dir(ctx), "profile.yaml.part")
+    val fixture = ClashImport.Inline("offline", 1)
+    check(ClashProfile.save(ctx, fixture, "https://example.invalid/fixture"))
+    check(target.delete())
+    check(ClashProfile.hasSavedData(ctx) && !ClashProfile.exists(ctx))
+    check(ClashProfile.clear(ctx) && !ClashProfile.hasSavedData(ctx))
+
+    // 非空同名目录让重命名和删除稳定失败，不依赖模拟器的文件权限。
+    check(target.mkdir())
+    val blocker = File(target, "fixture")
+    try {
+        blocker.writeText("offline")
+        check(!ClashProfile.save(ctx, fixture, null))
+        check(!partial.exists()) { "保存失败留下了临时文件" }
+        partial.writeText("offline")
+        check(!ClashProfile.clear(ctx)) { "删除失败不能报告清除成功" }
+        check(!partial.exists() && ClashProfile.hasSavedData(ctx))
+    } finally {
+        blocker.delete()
+    }
+    check(ClashProfile.clear(ctx) && !ClashProfile.hasSavedData(ctx)) { "移除障碍后应可重试清除" }
+    partial.writeText("offline")
+    check(ClashProfile.hasSavedData(ctx) && !ClashProfile.exists(ctx))
+    check(ClashProfile.clear(ctx) && !ClashProfile.hasSavedData(ctx))
+    check(ClashProfile.clear(ctx))
 }
 
 private fun checkClashImportRules() {

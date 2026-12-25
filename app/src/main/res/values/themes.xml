@@ -10,6 +10,8 @@
         <item name="colorControlHighlight">?attr/c_app_ripple_secondary</item>
         <item name="android:colorBackground">?attr/c_app_background</item>
         <item name="android:windowBackground">@color/pal_app_background</item>
+        <!-- 首次启动默认是星空。之后由 Appearance.rememberLaunchLook 换成所选外观。 -->
+        <item name="android:windowSplashScreenBackground" tools:targetApi="s">@color/starry_sky_bottom</item>
         <item name="android:textColorPrimary">?attr/c_app_ink</item>
         <item name="android:textColorSecondary">?attr/c_app_muted</item>
         <item name="android:colorBackgroundFloating">?attr/c_glass_dialog_bg</item>
@@ -49,13 +51,13 @@
     <!-- 对话框里的主要按钮（确认、去设置）：蓝色、中等字重，一眼分出主次。 -->
     <style name="Widget.TgPhotoLy.DialogButton.Positive" parent="Widget.TgPhotoLy.DialogButton">
         <item name="android:textColor">@color/app_accent</item>
-        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:fontFamily">?attr/skinTitleFont</item>
     </style>
 
     <style name="Widget.TgPhotoLy.Primary" parent="Widget.AppCompat.Button">
         <item name="android:background">@drawable/button_primary</item>
         <item name="android:backgroundTint">@null</item>
-        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:fontFamily">?attr/skinTitleFont</item>
         <item name="android:textColor">@color/primary_text</item>
         <item name="android:textAllCaps">false</item>
         <item name="android:textSize">@dimen/ui_body_text</item>
@@ -95,7 +97,7 @@
     <!-- 所有页面的大标题：同一字号、同一字重。 -->
     <style name="Widget.TgPhotoLy.PageTitle" parent="">
         <item name="android:accessibilityHeading" tools:targetApi="p">true</item>
-        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:fontFamily">?attr/skinTitleFont</item>
         <item name="android:textColor">@color/app_ink</item>
         <item name="android:textSize">@dimen/ui_page_title</item>
         <item name="android:textStyle">normal</item>
@@ -117,7 +119,7 @@
     <!-- 卡片上方的分组小标题，例如「照片和视频」。 -->
     <style name="Widget.TgPhotoLy.SettingsGroupTitle" parent="">
         <item name="android:accessibilityHeading" tools:targetApi="p">true</item>
-        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:fontFamily">?attr/skinTitleFont</item>
         <item name="android:textColor">@color/app_ink_soft</item>
         <item name="android:textSize">14sp</item>
         <item name="android:letterSpacing">0.04</item>
@@ -159,7 +161,7 @@
         <item name="android:drawablePadding">@dimen/ui_space_12</item>
         <item name="android:drawableTint">@color/nav_text</item>
         <item name="android:background">@drawable/nav_background</item>
-        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:fontFamily">?attr/skinTitleFont</item>
         <item name="android:textColor">@color/nav_text</item>
         <item name="android:textSize">@dimen/ui_body_text</item>
         <item name="android:ellipsize">end</item>
@@ -186,7 +188,6 @@
     <style name="Widget.TgPhotoLy.BottomNavIndicator" parent="">
         <item name="android:layout_width">64dp</item>
         <item name="android:layout_height">@dimen/ui_bottom_nav_indicator_height</item>
-        <item name="android:background">@drawable/bottom_nav_indicator</item>
         <item name="android:importantForAccessibility">no</item>
     </style>
 
@@ -202,7 +203,7 @@
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:layout_marginTop">@dimen/ui_bottom_nav_label_gap</item>
-        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:fontFamily">?attr/skinTitleFont</item>
         <item name="android:textColor">@color/bottom_nav_content</item>
         <item name="android:textSize">12sp</item>
         <item name="android:maxLines">1</item>

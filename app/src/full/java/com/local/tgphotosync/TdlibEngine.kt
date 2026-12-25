@@ -14,7 +14,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 
 /** TDLib 返回的错误，message 已转成给用户看的中文。 */
-internal class TdlibFailure(val code: Int, val raw: String, message: String) : IOException(message)
+internal class TdlibFailure(val code: Int, val raw: String, message: String) : EnhancedFailure(message)
 
 /** 增强通道连接结果。 */
 internal data class TdlibConnection(val bot: String, val route: String, val pingMs: Int?)

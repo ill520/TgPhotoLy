@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 每套主题自己的标题字体和圆角。 -->
+<resources>
+    <attr name="skinTitleFont" format="reference|string" />
+    <attr name="skinBrandFont" format="reference|string" />
+    <attr name="skinCardRadius" format="dimension" />
+    <attr name="skinControlRadius" format="dimension" />
+    <attr name="skinDialogRadius" format="dimension" />
+</resources>

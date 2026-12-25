@@ -24,21 +24,21 @@ jobs:
           java-version: '17'
           cache: gradle
       - name: Compile preview and its instrumentation
-        run: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
+        run: ./gradlew :app:assembleFullDebug :app:assembleLiteDebug :app:assembleFullDebugAndroidTest :app:assembleLiteDebugAndroidTest
       - name: Record build provenance (verification only, no APK upload)
         run: |
           {
-            printf '预览验证构建，源码提交 `%s`，变体 `debug`。仅用于本次测试。\n\n' "$GITHUB_SHA"
+            printf '预览验证构建，源码提交 `%s`，专业版 full 和简洁版 lite 的调试包。仅用于本次测试。\n\n' "$GITHUB_SHA"
             echo '~~~'
-            sha256sum app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            sha256sum app/build/outputs/apk/{full,lite}/debug/*.apk app/build/outputs/apk/androidTest/{full,lite}/debug/*.apk
             echo '~~~'
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Lint
-        run: ./gradlew :app:lintDebug :app:lintRelease
+        run: ./gradlew :app:lintFullDebug :app:lintFullRelease :app:lintLiteDebug :app:lintLiteRelease
       - name: JVM unit tests (report empty suites)
         run: |
-          ./gradlew :app:testDebugUnitTest
-          if ! find app/build/test-results/testDebugUnitTest -name 'TEST-*.xml' -print -quit 2>/dev/null | grep -q .; then
+          ./gradlew :app:testFullDebugUnitTest
+          if ! find app/build/test-results/testFullDebugUnitTest -name 'TEST-*.xml' -print -quit 2>/dev/null | grep -q .; then
             echo "::notice::此版本没有 JVM 单测结果，Android 模拟器验收另行执行。"
           fi
       - name: Verify offline runner failure detection
@@ -53,7 +53,7 @@ jobs:
       fail-fast: false
       matrix:
         api: [34, 35]
-        group: [settings, appearance, navigation, media, permissions, queue, network, records]
+        group: [settings, appearance, navigation, media, permissions, queue, network, records, lite]
     env:
       AVD_OPTIONS: >-
         -no-window -no-snapshot -noaudio
@@ -67,7 +67,7 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: gradle
-      - run: ./gradlew --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
+      - run: ./gradlew --no-daemon :app:assembleFullDebug :app:assembleLiteDebug :app:assembleFullDebugAndroidTest :app:assembleLiteDebugAndroidTest
       - name: Reserve disk space and enable KVM for the AVD
         run: bash qa/prepare_hosted_avd.sh
       - name: Run independent offline checks

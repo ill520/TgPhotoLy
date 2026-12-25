@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 简洁版没有内置代理和增强通道，相关说明改成这里的写法。 -->
+    <string name="edition_name">简洁版</string>
+    <string name="network_builtin_not_included">之前选的是内置代理，简洁版不带。请改用 HTTP 代理或直连后保存，或安装专业版继续使用。</string>
+    <string name="large_files_bot_help">自动备份用机器人发送，49.5 MiB 以内整个发送原件，更大的自动分卷，不限大小，可在日志里取回。20 MB 到 49.5 MiB 的文件要在 Telegram 里保存；想在这里取回，可在「设置」打开「大文件分成小卷，便于取回」。想让大文件在 Telegram 里直接打开，请选「Telegram 账号」。切换不影响正在进行的任务。</string>
+    <string name="restorable_volumes_help">关闭（默认）：49.5 MB 以内整个发送原件，可在 Telegram 里直接打开，但超过 20 MB 的只能去 Telegram 里保存。开启：超过 20 MB 就按 19 MB 一卷发送，内容不变，可在日志里直接取回。超过 49.5 MB 的文件始终分卷。</string>
+    <string name="cloud_state_enhanced">去 Telegram 保存</string>
+    <string name="cloud_error_enhanced">这个文件超过机器人 20 MB 的下载上限，请在 Telegram 里保存。</string>
+    <string name="cloud_restore_large_note">其中 %1$d 个大文件在这里取不回来，请打开详情，去 Telegram 里保存。</string>
+    <string name="cloud_large_message">Telegram 不让机器人下载 20 MB 以上的文件。\n\n可以在 Telegram 里打开这条消息，直接保存。想让以后的大文件能在这里取回，可在「设置」打开「大文件分成小卷，便于取回」。</string>
+    <string name="cloud_detail_enhanced">这个文件单卷超过机器人 20 MB 的下载上限，请在 Telegram 里打开后保存。</string>
+</resources>

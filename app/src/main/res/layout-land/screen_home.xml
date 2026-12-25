@@ -34,6 +34,13 @@
                 android:layout_height="0dp"
                 android:visibility="gone" />
 
+            <com.local.tgphotosync.SkinHeroView
+                android:id="@+id/skinHero"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:importantForAccessibility="no"
+                android:visibility="gone" />
+
             <include layout="@layout/home_setup_checklist" />
 
             <include layout="@layout/home_background_warning" />
@@ -54,7 +61,7 @@
                         android:layout_height="wrap_content"
                         android:accessibilityLiveRegion="polite"
                         android:breakStrategy="balanced"
-                        android:fontFamily="sans-serif-medium"
+                        android:fontFamily="?attr/skinTitleFont"
                         android:text="@string/overview_background_checking"
                         android:textColor="@color/app_ink"
                         android:textSize="@dimen/ui_section_title"

@@ -38,29 +38,14 @@ internal object UploadNetwork {
         val manager = context.getSystemService(ConnectivityManager::class.java)
         val network = manager.activeNetwork ?: return Link.NONE
         val now = manager.getNetworkCapabilities(network) ?: return Link.OTHER
-        return classify(
-            wifi = now.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || now.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET),
-            cellular = now.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR),
-            vpn = now.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
-        ) { wifiBehindVpn(manager) }
+        return classify(now::hasTransport)
     }
 
-    /** 同时走流量时按流量处理，宁可多等也不偷跑流量。 */
-    internal fun classify(wifi: Boolean, cellular: Boolean, vpn: Boolean, wifiBehindVpn: () -> Boolean): Link = when {
-        cellular -> Link.OTHER
-        wifi -> Link.WIFI
-        vpn && wifiBehindVpn() -> Link.WIFI
+    /** 只认当前网络明确报告的传输方式。VPN 底层未知时，其他可用的 Wi-Fi 不能证明上传走它。 */
+    internal fun classify(hasTransport: (Int) -> Boolean): Link = when {
+        hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> Link.OTHER
+        hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> Link.WIFI
         else -> Link.OTHER
-    }
-
-    // 部分代理应用不声明自己底下走的是哪种网络，此时看手机是否连着能上网的 Wi-Fi。
-    @Suppress("DEPRECATION")
-    private fun wifiBehindVpn(manager: ConnectivityManager): Boolean = manager.allNetworks.any { network ->
-        manager.getNetworkCapabilities(network)?.let {
-            it.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) &&
-                it.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN) &&
-                it.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
-        } == true
     }
 
     /** 发送途中离开 Wi-Fi 时中断本次请求。请求体没有写完，Telegram 不会收到。 */

@@ -213,6 +213,7 @@ internal class RecordingHistoryActivity : AppCompatActivity(), PinEditor {
     private fun startHistory() {
         val route = verified ?: return
         if (!PinAccess.mayEdit(this) || running || check != null) return
+        if (RecordsMoveJob.busy) return errorMessage(R.string.records_move_sync_waiting)
         verified = null
         running = route.folder == RecordingAccess.folder(this) && RecordingHistory.ready(this) &&
             RecordingHistory.start(applicationContext, route.token, route.id)

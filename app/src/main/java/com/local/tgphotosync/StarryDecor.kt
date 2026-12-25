@@ -3,6 +3,7 @@ package com.local.tgphotosync
 import android.app.Activity
 import android.content.res.ColorStateList
 import android.graphics.Typeface
+import android.graphics.drawable.Drawable
 import android.text.SpannableString
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
@@ -25,7 +26,7 @@ import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
 
 /**
- * 星空主题专属的界面装饰。只在 Appearance.STARRY 下调用，其他主题的布局和外观完全不变。
+ * 主页装饰。来源小卡和历史入口四套主题共用排版，各用自己的底面，其余装饰只属于星空。
  *
  * 不改控件 id、勾选逻辑和点击事件，只换外观：
  * - 主页显示纸飞机插画；后台权限状态前加盾牌图标；
@@ -38,9 +39,9 @@ internal object StarryDecor {
     fun isActive(activity: Activity) = Appearance.current(activity) == Appearance.STARRY
 
     fun decorateHome(activity: Activity) {
-        if (!isActive(activity)) return
-        decorateBackgroundStatus(activity)
         decorateSources(activity)
+        if (!isActive(activity)) return decorateRouteRow(activity)
+        decorateBackgroundStatus(activity)
         decorateRouteCard(activity)
         decorateGuides(activity)
     }
@@ -66,6 +67,16 @@ internal object StarryDecor {
         status.gravity = Gravity.CENTER_VERTICAL
     }
 
+    private fun surface(view: View): Drawable =
+        if (Appearance.current(view.context) == Appearance.STARRY) StarrySourceGlass(view) else SkinSourceCard(view)
+
+    private fun ink(activity: Activity) =
+        ContextCompat.getColor(activity, if (isActive(activity)) R.color.starry_ink else R.color.app_ink)
+
+    private fun softInk(activity: Activity, starry: Int) =
+        if (isActive(activity)) starry else ContextCompat.getColor(activity, R.color.app_muted)
+
+    /** 四个照片来源排成等宽小卡，录音和历史相册各占一行。各主题只换底面画法。 */
     private fun decorateSources(activity: Activity) {
         val group = activity.findViewById<FrostedGlassLayout>(R.id.homeSyncContent) ?: return
         group.bareSurface = true
@@ -73,13 +84,13 @@ internal object StarryDecor {
         val config = activity.resources.configuration
         val compact = config.screenWidthDp <= 350 || config.screenHeightDp <= 710
         group.findViewById<TextView>(R.id.homeSourceTitle).apply {
-            setTextColor(ContextCompat.getColor(activity, R.color.starry_ink))
+            setTextColor(ink(activity))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
             setPadding(activity.dp(2), 0, 0, activity.dp(8))
         }
         val textColors = ColorStateList(
             arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
-            intArrayOf(ContextCompat.getColor(activity, R.color.starry_ink), 0xFFC8CBEA.toInt())
+            intArrayOf(ink(activity), softInk(activity, 0xFFC8CBEA.toInt()))
         )
         val tiles = listOf(
             R.id.cbRealtimeSourceCamera to R.drawable.ic_source_camera,
@@ -117,12 +128,12 @@ internal object StarryDecor {
                 updatePadding(top = activity.dp(10))
             }
             box.buttonDrawable = null
-            val glass = StarrySourceGlass(box)
+            val glass = surface(box)
             box.background = glass
             box.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_starry_source_wave, 0, 0, 0)
-            TextViewCompat.setCompoundDrawableTintList(box, ColorStateList.valueOf(glass.iconColor))
+            TextViewCompat.setCompoundDrawableTintList(box, ColorStateList.valueOf((glass as SourceSurface).iconColor))
             box.compoundDrawablePadding = activity.dp(if (compact) 8 else 10)
-            box.setTextColor(ContextCompat.getColor(activity, R.color.starry_ink))
+            box.setTextColor(ink(activity))
             box.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
             box.maxLines = Int.MAX_VALUE
             box.gravity = Gravity.CENTER_VERTICAL or Gravity.START
@@ -143,14 +154,14 @@ internal object StarryDecor {
         textColors: ColorStateList, compact: Boolean
     ) {
         box.buttonDrawable = null
-        val glass = StarrySourceGlass(box)
+        val glass = surface(box)
         box.background = glass
         val size = activity.dp(if (compact) 24 else 28)
         val glyph = ContextCompat.getDrawable(activity, icon)?.apply { setBounds(0, 0, size, size) }
         box.setCompoundDrawablesRelative(null, glyph, null, null)
         val iconColors = ColorStateList(
             arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
-            intArrayOf(glass.iconColor, 0xFFB2B8D5.toInt())
+            intArrayOf((glass as SourceSurface).iconColor, softInk(activity, 0xFFB2B8D5.toInt()))
         )
         TextViewCompat.setCompoundDrawableTintList(box, iconColors)
         box.compoundDrawablePadding = activity.dp(if (compact) 5 else 7)
@@ -171,24 +182,36 @@ internal object StarryDecor {
             bareSurface = true
             setPadding(0, 0, 0, 0)
         }
-        entry.background = StarrySourceGlass(entry)
+        entry.background = surface(entry)
         entry.minimumHeight = activity.dp(70)
         entry.findViewById<ImageView>(R.id.homeHistoryArt).apply {
             background = null
             imageTintList = null
             scaleType = ImageView.ScaleType.FIT_XY
             setPadding(0, 0, 0, 0)
-            setImageDrawable(sourceAlbumArtwork(resources))
+            setImageDrawable(if (isActive(activity)) sourceAlbumArtwork(resources) else SkinDecor.albumArtwork(activity))
         }
         entry.findViewById<TextView>(R.id.homeHistoryTitle).apply {
             setText(R.string.nav_overview)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
         }
         entry.findViewById<TextView>(R.id.homeHistoryDetail).apply {
-            setTextColor(0xFFC8CBEA.toInt())
+            setTextColor(softInk(activity, 0xFFC8CBEA.toInt()))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
         }
-        entry.findViewById<ImageView>(R.id.homeHistoryArrow).imageTintList = ColorStateList.valueOf(0xFFEDE5FF.toInt())
+        entry.findViewById<ImageView>(R.id.homeHistoryArrow).imageTintList = ColorStateList.valueOf(softInk(activity, 0xFFEDE5FF.toInt()))
+    }
+
+    private fun decorateRouteRow(activity: Activity) {
+        val button = activity.findViewById<Button>(R.id.btnHomeLiveRouteSettings) ?: return
+        button.background = SkinSourceCard(button)
+        button.setPadding(activity.dp(16), activity.dp(10), activity.dp(16), activity.dp(10))
+        button.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+            marginStart = 0
+            topMargin = activity.dp(12)
+            bottomMargin = activity.dp(4)
+        }
+        button.minHeight = activity.dp(56)
     }
 
     private fun decorateRouteCard(activity: Activity) {

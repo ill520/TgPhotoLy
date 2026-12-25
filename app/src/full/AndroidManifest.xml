@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 只有专业版带的两个页面。 -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- 增强通道（TDLib）：应用编号与密钥、MTProxy、测试连接。 -->
+        <activity
+            android:name=".TdlibActivity"
+            android:exported="false" />
+
+        <!-- 内置代理管理（mihomo）：导入订阅、节点链接或二维码。 -->
+        <activity
+            android:name=".ClashProxyActivity"
+            android:exported="false" />
+    </application>
+</manifest>

@@ -10,7 +10,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="@dimen/ui_space_8"
         android:accessibilityHeading="true"
-        android:fontFamily="sans-serif-medium"
+        android:fontFamily="?attr/skinTitleFont"
         android:text="@string/live_route_photo_sources"
         android:textColor="@color/app_ink"
         android:textSize="@dimen/ui_control_text" />

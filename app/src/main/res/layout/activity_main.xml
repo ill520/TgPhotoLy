@@ -45,7 +45,7 @@
                     android:layout_height="wrap_content"
                     android:accessibilityHeading="true"
                     tools:targetApi="p"
-                    android:fontFamily="@font/title_rounded_zh"
+                    android:fontFamily="?attr/skinBrandFont"
                     android:text="@string/home_brand_title"
                     android:textColor="@color/app_ink"
                     android:textSize="@dimen/ui_page_title"

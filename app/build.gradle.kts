@@ -58,7 +58,9 @@ val copyProjectLicense by tasks.registering(Sync::class) {
     from(rootProject.layout.projectDirectory.file("LICENSE")) { into("licenses") }
     into(licenseAssets)
 }
-tasks.named("preBuild") { dependsOn(fetchMihomo, copyProjectLicense) }
+tasks.named("preBuild") { dependsOn(copyProjectLicense) }
+// 只有专业版带代理核心，单独构建简洁版时不下载。
+tasks.matching { it.name.matches(Regex("preFull(Debug|Release)Build")) }.configureEach { dependsOn(fetchMihomo) }
 
 val signingDir = providers.environmentVariable("TGPHOTOLY_SIGNING_DIR")
     .orNull?.let { rootProject.file(it) }
@@ -76,8 +78,8 @@ android {
         minSdk = 26
         targetSdk = 34
         testInstrumentationRunner = "com.local.tgphotosync.SyncRecoveryInstrumentation"
-        versionCode = 26122202
-        versionName = "26.12.22"
+        versionCode = 26122501
+        versionName = "26.12.25"
     }
     // 录音机读取服务通过 AIDL 与 Shizuku 进程通信。
     buildFeatures {
@@ -98,6 +100,23 @@ android {
         }
     }
 
+    // 同一套代码出两个安装包。应用身份和版本号相同，可以互相覆盖安装，设置和记录都保留。
+    flavorDimensions += "edition"
+    productFlavors {
+        // 专业版：带内置代理（mihomo）和增强通道（TDLib），只支持 64 位 ARM 手机。
+        create("full") {
+            dimension = "edition"
+            isDefault = true
+        }
+        // 简洁版：不带以上两项，安装包小，不限处理器。
+        create("lite") {
+            dimension = "edition"
+            versionNameSuffix = "-lite"
+        }
+    }
+    // 界面只有中文和英文，不打包支持库自带的其他语言。
+    defaultConfig.resourceConfigurations += listOf("en", "zh", "zh-rCN")
+
     buildTypes {
         debug {
             applicationIdSuffix = ".preview"
@@ -107,6 +126,18 @@ android {
             isMinifyEnabled = false
             if (localSigning != null) signingConfig = localSigning
         }
+    }
+    // 瘦身只用于简洁版。专业版的体积主要来自两个原生库，保持原来的打包方式。
+    androidComponents.beforeVariants(androidComponents.selector().withFlavor("edition" to "lite")) { variant ->
+        variant.isMinifyEnabled = true
+        variant.shrinkResources = true
+    }
+    // 调试包额外保留测试代码要用的库方法，正式包不加这一份。
+    androidComponents.onVariants(androidComponents.selector().withName("liteDebug")) { variant ->
+        variant.proguardFiles.add(layout.projectDirectory.file("proguard-lite-tests.pro"))
+    }
+    productFlavors.named("lite") {
+        proguardFiles(getDefaultProguardFile("proguard-android.txt"), "proguard-lite.pro")
     }
 
     compileOptions {
@@ -119,7 +150,7 @@ android {
     }
 
     // 内置代理核心以原生库形式解压到安装目录，系统只允许从这里执行程序。
-    sourceSets["main"].jniLibs.srcDir(mihomoJniDir)
+    sourceSets["full"].jniLibs.srcDir(mihomoJniDir)
     sourceSets["main"].assets.srcDir(licenseAssets)
     packaging {
         jniLibs {
@@ -134,7 +165,7 @@ android {
     }
 }
 
-tasks.matching { it.name in setOf("packageRelease", "packageReleaseBundle") }.configureEach {
+tasks.matching { it.name in setOf("packageFullRelease", "packageLiteRelease", "packageFullReleaseBundle", "packageLiteReleaseBundle") }.configureEach {
     doFirst {
         check(signingProperties != null) { "请先设置 TGPHOTOLY_SIGNING_DIR 指向本机签名目录" }
     }
@@ -147,6 +178,6 @@ dependencies {
     // 读取录音机锁定录音（需用户自行安装并启动 Shizuku），MIT。
     implementation("dev.rikka.shizuku:api:13.1.5")
     implementation("dev.rikka.shizuku:provider:13.1.5")
-    // 内置代理扫码导入，Apache-2.0。相机只在点「扫描二维码」时使用；相册识别不需要相机。
+    // 扫码导入代理和搬移机器人配置，Apache-2.0，两个版本都带。相机只在点「扫描二维码」时使用；相册识别不需要相机。
     implementation("com.journeyapps:zxing-android-embedded:4.3.0")
 }

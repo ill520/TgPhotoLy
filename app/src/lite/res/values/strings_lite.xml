@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 简洁版没有内置代理和增强通道，相关说明改成这里的写法。 -->
+    <string name="edition_name">Lite</string>
+    <string name="network_builtin_not_included">The built-in proxy was selected before, but the Lite edition doesn\'t include it. Switch to an HTTP proxy or a direct connection and save, or install the Pro edition.</string>
+    <string name="large_files_bot_help">Automatic backup sends with your bot. Files up to 49.5 MiB are sent whole; larger ones are split automatically with no size limit and can be retrieved from the log. Files between 20 MB and 49.5 MiB have to be saved in Telegram; to retrieve them here, turn on \"Split large files so they can be retrieved\" in Settings. To open large files directly in Telegram, choose \"Telegram account\". Switching doesn\'t affect tasks in progress.</string>
+    <string name="restorable_volumes_help">Off (default): files up to 49.5 MB are sent whole and open directly in Telegram, but those over 20 MB can only be saved from Telegram. On: files over 20 MB are sent in 19 MB parts with their content unchanged, so you can retrieve them from the log. Files over 49.5 MB are always split.</string>
+    <string name="cloud_state_enhanced">Save in Telegram</string>
+    <string name="cloud_error_enhanced">This file is over the 20 MB download limit for bots. Save it in Telegram instead.</string>
+    <string name="cloud_restore_large_note">%1$d large files can\'t be retrieved here. Open their details and save them in Telegram.</string>
+    <string name="cloud_large_message">Telegram doesn\'t let bots download files over 20 MB.\n\nOpen the message in Telegram and save it there. To retrieve future large files here, turn on \"Split large files so they can be retrieved\" in Settings.</string>
+    <string name="cloud_detail_enhanced">A part of this file is over the 20 MB download limit for bots. Open it in Telegram to save it.</string>
+</resources>

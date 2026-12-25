@@ -271,9 +271,11 @@ class MainActivity : AppCompatActivity(), PinEditor {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         Appearance.applyTheme(this)
+        Appearance.current(this).rememberLaunchLook(this)
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
         StarArcNavigation.install(this)
+        SkinDecor.install(this)
         GlassWindowHelper.enableEdgeToEdge(this)
         bindViews()
         GlassWindowHelper.applyMainInsets(
@@ -532,6 +534,9 @@ class MainActivity : AppCompatActivity(), PinEditor {
         findViewById<View>(R.id.btnWatermark).setOnClickListener {
             startActivity(Intent(this, WatermarkActivity::class.java))
         }
+        findViewById<View>(R.id.btnRecordsMove).setOnClickListener {
+            if (PinAccess.appOpen) startActivity(Intent(this, RecordsMoveActivity::class.java))
+        }
         findViewById<View>(R.id.btnAddTile).setOnClickListener { SyncTileService.offer(this) }
         findViewById<View>(R.id.btnSettingsLocks).setOnClickListener { PinPrompts.settings(this) }
         findViewById<View>(R.id.btnRecordingHistory).setOnClickListener {
@@ -547,10 +552,7 @@ class MainActivity : AppCompatActivity(), PinEditor {
             startActivity(Intent(this, CustomizeActivity::class.java))
         }
         findViewById<View>(R.id.btnSettingsAppIcon).setOnClickListener { chooseAppIcon() }
-        findViewById<Button>(R.id.btnSettingsLanguage).apply {
-            text = getString(R.string.language_row, getString(AppLanguage.current(this@MainActivity).label))
-            setOnClickListener { chooseLanguage() }
-        }
+        findViewById<Button>(R.id.btnSettingsLanguage).setOnClickListener { chooseLanguage() }
         findViewById<View>(R.id.btnSettingsAdvanced).setOnClickListener {
             AdvancedToolsGate.open(this) { showPage(Page.ADVANCED) }
         }
@@ -606,7 +608,7 @@ class MainActivity : AppCompatActivity(), PinEditor {
             }
         }
         val appVersion = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
-        findViewById<TextView>(R.id.drawerVersion).text = getString(R.string.drawer_version, appVersion)
+        findViewById<TextView>(R.id.drawerVersion).text = getString(R.string.drawer_version, appVersion.replace("-lite", ""), getString(R.string.edition_name))
     }
 
     /** 点底部导航：切到该入口的首页；已在该首页时滚回顶部。 */
@@ -1605,6 +1607,7 @@ class MainActivity : AppCompatActivity(), PinEditor {
         val showSpinner = running && flight == null
         homeSyncIndicator.isVisible = showSpinner
         homeSyncIndicator.setRunning(showSpinner)
+        SkinDecor.setRunning(this, running)
         val elapsed = startedAt?.let { ((SystemClock.elapsedRealtime() - it) / 1_000L).coerceAtLeast(0L) }
         if (elapsed == null) {
             btnRealtime.updateText(getString(R.string.overview_realtime_start))
@@ -2071,7 +2074,11 @@ class MainActivity : AppCompatActivity(), PinEditor {
             getString(if (config.active) config.style.label else R.string.watermark_off))
     }
 
-    /** 语言：跟随系统、简体中文、English。选中后已打开的页面由系统重建为新语言。 */
+    private fun renderLanguageRow(language: AppLanguage) {
+        findViewById<Button>(R.id.btnSettingsLanguage).text = getString(R.string.language_row, getString(language.label))
+    }
+
+    /** 跟随系统和指定相同语言之间切换时，配置不变，页面可能不会重建。 */
     private fun chooseLanguage() {
         val languages = AppLanguage.entries
         val current = AppLanguage.current(this)
@@ -2079,7 +2086,11 @@ class MainActivity : AppCompatActivity(), PinEditor {
             .setTitle(R.string.language_title)
             .setSingleChoiceItems(languages.map { getString(it.label) }.toTypedArray(), languages.indexOf(current)) { dialog, which ->
                 dialog.dismiss()
-                if (languages[which] != current) AppLanguage.select(this, languages[which])
+                val selected = languages[which]
+                if (selected != current) {
+                    AppLanguage.select(this, selected)
+                    renderLanguageRow(selected)
+                }
             }
             .setNegativeButton(R.string.cancel_action, null)
             .show()
@@ -2087,6 +2098,7 @@ class MainActivity : AppCompatActivity(), PinEditor {
 
     override fun onResume() {
         super.onResume()
+        renderLanguageRow(AppLanguage.current(this))
         if (!PinAccess.appOpen) return
         if (PinStore.any()) refreshPinAccess()
         handleNavigationIntent(intent)

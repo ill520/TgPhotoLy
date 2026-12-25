@@ -3,7 +3,7 @@
     <item>
         <shape>
             <gradient android:angle="0" android:startColor="?attr/c_button_halo_cool" android:endColor="?attr/c_button_halo_warm" />
-            <corners android:radius="@dimen/ui_control_radius" />
+            <corners android:radius="?attr/skinControlRadius" />
         </shape>
     </item>
     <item android:left="2dp" android:top="2dp" android:right="2dp" android:bottom="2dp">
@@ -13,7 +13,7 @@
                 android:startColor="?attr/c_button_glow_blue"
                 android:centerColor="?attr/c_button_glow_aqua"
                 android:endColor="?attr/c_button_glow_lilac" />
-            <corners android:radius="@dimen/ui_control_radius" />
+            <corners android:radius="?attr/skinControlRadius" />
         </shape>
     </item>
     <item android:left="2dp" android:top="2dp" android:right="2dp" android:bottom="2dp"

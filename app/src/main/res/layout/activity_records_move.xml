@@ -1,0 +1,143 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 换机带走备份记录：上方是旧手机要做的，下方是新手机要做的。 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/recordsMoveContent"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:paddingHorizontal="@dimen/ui_space_16"
+    android:paddingTop="@dimen/ui_space_4">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <Button
+            android:id="@+id/recordsMoveBack"
+            style="@style/Widget.TgPhotoLy.BackButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/nav_return_up" />
+
+        <TextView
+            style="@style/Widget.TgPhotoLy.PageTitle"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/ui_space_12"
+            android:layout_weight="1"
+            android:text="@string/records_move_title" />
+    </LinearLayout>
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:scrollbars="none">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingBottom="@dimen/ui_space_16">
+
+            <TextView
+                style="@style/Widget.TgPhotoLy.SettingsHint"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/ui_space_8"
+                android:text="@string/records_move_intro" />
+
+            <ProgressBar
+                android:id="@+id/recordsMoveProgress"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center_horizontal"
+                android:layout_marginTop="@dimen/ui_space_12"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/recordsMoveStatus"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/ui_space_12"
+                android:accessibilityLiveRegion="polite"
+                android:background="@drawable/settings_input_background"
+                android:lineSpacingExtra="4dp"
+                android:padding="@dimen/ui_space_12"
+                android:textSize="@dimen/ui_body_text"
+                android:visibility="gone" />
+
+            <TextView
+                style="@style/Widget.TgPhotoLy.SettingsGroupTitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/ui_space_12"
+                android:text="@string/records_move_old" />
+
+            <com.local.tgphotosync.FrostedGlassLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="@dimen/ui_space_16"
+                app:glassVariant="card">
+
+                <TextView
+                    style="@style/Widget.TgPhotoLy.SettingsHint"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/records_move_old_help"
+                    android:textColor="@color/app_ink" />
+
+                <Button
+                    android:id="@+id/btnRecordsExport"
+                    style="@style/Widget.TgPhotoLy.Primary"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/ui_space_12"
+                    android:maxLines="4"
+                    android:text="@string/records_move_export" />
+            </com.local.tgphotosync.FrostedGlassLayout>
+
+            <TextView
+                style="@style/Widget.TgPhotoLy.SettingsGroupTitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/ui_space_12"
+                android:text="@string/records_move_new" />
+
+            <com.local.tgphotosync.FrostedGlassLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="@dimen/ui_space_16"
+                app:glassVariant="card">
+
+                <TextView
+                    style="@style/Widget.TgPhotoLy.SettingsHint"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/records_move_new_help"
+                    android:textColor="@color/app_ink" />
+
+                <Button
+                    android:id="@+id/btnRecordsImport"
+                    style="@style/Widget.TgPhotoLy.Secondary"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/ui_space_12"
+                    android:maxLines="4"
+                    android:text="@string/records_move_import" />
+            </com.local.tgphotosync.FrostedGlassLayout>
+
+            <TextView
+                style="@style/Widget.TgPhotoLy.SettingsHint"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/ui_space_12"
+                android:text="@string/records_move_limits" />
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>

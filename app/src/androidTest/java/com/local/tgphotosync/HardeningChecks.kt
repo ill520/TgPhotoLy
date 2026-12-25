@@ -41,7 +41,7 @@ internal fun checkHardening(test: Instrumentation, output: Bundle) {
 
     // ---- 含密钥的页面禁止截屏：页面创建完成时窗口已带防截屏标记 ----
     val app = test.targetContext.applicationContext as Application
-    val screens = listOf(TdlibActivity::class.java, ClashProxyActivity::class.java, SecondRouteActivity::class.java)
+    val screens = editionSecretScreens + SecondRouteActivity::class.java
     val names = screens.map { it.simpleName }.toSet()
     val seen = ConcurrentHashMap<String, Boolean>()
     val created = CountDownLatch(screens.size)
@@ -70,5 +70,5 @@ internal fun checkHardening(test: Instrumentation, output: Bundle) {
         app.unregisterActivityLifecycleCallbacks(watcher)
     }
     check(seen.keys == names && seen.values.all { it }) { "有页面没有禁止截屏：$seen" }
-    output.putString("sensitive_screens_secure", "PASS: 增强通道、内置代理、第二转发方向三个页面都禁止截屏")
+    output.putString("sensitive_screens_secure", "PASS: ${names.sorted()} 都禁止截屏")
 }

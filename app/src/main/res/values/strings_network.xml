@@ -78,4 +78,8 @@
     <style name="Widget.TgPhotoLy.NetworkResult" parent="Widget.TgPhotoLy.NetworkText">
         <item name="android:accessibilityLiveRegion">polite</item>
     </style>
+    <string name="network_node_kind_http">Enter an HTTP proxy manually</string>
+    <string name="network_node_kind_builtin">Built-in proxy (subscription link, node link, QR import)</string>
+    <string name="network_builtin_manage">Manage built-in proxy</string>
+    <string name="tdlib_entry">Enhanced connection (MTProxy, large files)</string>
 </resources>

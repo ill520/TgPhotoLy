@@ -4,21 +4,21 @@
         <shape>
             <solid android:color="@color/app_disabled_surface" />
             <stroke android:width="@dimen/ui_stroke" android:color="@color/app_line" />
-            <corners android:radius="@dimen/ui_control_radius" />
+            <corners android:radius="?attr/skinControlRadius" />
         </shape>
     </item>
     <item android:state_focused="true">
         <shape>
             <solid android:color="@color/app_surface" />
             <stroke android:width="@dimen/ui_stroke" android:color="@color/app_accent" />
-            <corners android:radius="@dimen/ui_control_radius" />
+            <corners android:radius="?attr/skinControlRadius" />
         </shape>
     </item>
     <item>
         <shape>
             <solid android:color="@color/app_surface" />
             <stroke android:width="@dimen/ui_stroke" android:color="@color/app_control_line" />
-            <corners android:radius="@dimen/ui_control_radius" />
+            <corners android:radius="?attr/skinControlRadius" />
         </shape>
     </item>
 </selector>

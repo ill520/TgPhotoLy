@@ -85,11 +85,12 @@ internal class ClashProxyActivity : AppCompatActivity() {
         update.setOnClickListener { ClashProfile.subscriptionUrl(this)?.let { importSubscription(it) } }
         clear.setOnClickListener {
             ClashCore.stop()
-            ClashProfile.clear(this)
+            val cleared = ClashProfile.clear(this)
             current = null
             delays.clear()
-            show(getString(R.string.clash_cleared), FieldFeedback.SUCCESS)
-            render()
+            if (cleared) show(getString(R.string.clash_cleared), FieldFeedback.SUCCESS)
+            else show(getString(R.string.clash_clear_failed), FieldFeedback.ERROR)
+            render(retryClear = !cleared)
         }
         test.setOnClickListener { testAll() }
         nodes.setOnCheckedChangeListener { group, id ->
@@ -194,14 +195,14 @@ internal class ClashProxyActivity : AppCompatActivity() {
 
     private fun show(message: String?, tone: FieldFeedback) = feedback.renderFieldFeedback(message, tone)
 
-    private fun render() {
+    private fun render(retryClear: Boolean = false) {
         if (isFinishing || isDestroyed) return
         val exists = ClashProfile.exists(this)
         summary.text = if (!exists) getString(R.string.clash_profile_none) else getString(R.string.clash_profile_summary,
             getString(if (ClashProfile.fromSubscription(this)) R.string.clash_source_url else R.string.clash_source_inline),
             DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(ClashProfile.updatedAt(this))))
         findViewById<View>(R.id.btnClashUpdate).isVisible = ClashProfile.fromSubscription(this)
-        findViewById<View>(R.id.btnClashClear).isVisible = exists
+        findViewById<View>(R.id.btnClashClear).isVisible = retryClear || ClashProfile.hasSavedData(this)
         val loaded = current
         findViewById<View>(R.id.clashNodesCard).isVisible = exists && loaded != null
         if (loaded == null) return

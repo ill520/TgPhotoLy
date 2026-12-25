@@ -82,16 +82,19 @@ internal class TelegramNetworkActivity : AppCompatActivity() {
         })
         host.setText(saved.host)
         port.setText(saved.port.takeIf { it > 0 }?.toString().orEmpty())
-        nodeKinds.check(if (settings.nodeKind() == TelegramNodeKind.BUILTIN) R.id.networkNodeBuiltin else R.id.networkNodeHttp)
+        // 简洁版没有内置代理，只留手动填写的 HTTP 代理。
+        nodeKinds.isVisible = EditionFeatures.ADVANCED_NETWORK
+        nodeKinds.check(if (EditionFeatures.ADVANCED_NETWORK && settings.nodeKind() == TelegramNodeKind.BUILTIN) R.id.networkNodeBuiltin else R.id.networkNodeHttp)
         renderMode()
         resetResults()
         modes.setOnCheckedChangeListener { _, _ -> renderMode(); onEdit() }
         nodeKinds.setOnCheckedChangeListener { _, _ -> renderMode(); onEdit() }
-        findViewById<Button>(R.id.btnNetworkTdlib).setOnClickListener {
-            startActivity(android.content.Intent(this, TdlibActivity::class.java))
+        findViewById<Button>(R.id.btnNetworkTdlib).apply {
+            isVisible = EditionFeatures.ADVANCED_NETWORK
+            setOnClickListener { EditionFeatures.openEnhanced(this@TelegramNetworkActivity) }
         }
         findViewById<Button>(R.id.btnNetworkBuiltinManage).setOnClickListener {
-            startActivity(android.content.Intent(this, ClashProxyActivity::class.java))
+            EditionFeatures.openProxy(this)
         }
         host.doAfterTextChanged { onEdit() }
         port.doAfterTextChanged { onEdit() }
@@ -117,15 +120,9 @@ internal class TelegramNetworkActivity : AppCompatActivity() {
     private fun builtin() = nodeKinds.checkedRadioButtonId == R.id.networkNodeBuiltin
 
     private fun renderBuiltinStatus() {
-        val status = findViewById<TextView>(R.id.networkBuiltinStatus)
-        status.text = when {
-            !ClashCore.available(this) -> getString(R.string.network_builtin_unsupported)
-            !ClashProfile.exists(this) -> getString(R.string.network_builtin_none)
-            else -> getString(R.string.network_builtin_ready,
-                getString(if (ClashProfile.fromSubscription(this)) R.string.clash_source_url else R.string.clash_source_inline),
-                java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT)
-                    .format(java.util.Date(ClashProfile.updatedAt(this))))
-        }
+        findViewById<TextView>(R.id.networkBuiltinStatus).text = EditionFeatures.proxyStatus(this)
+        if (!EditionFeatures.ADVANCED_NETWORK && settings.nodeKind() == TelegramNodeKind.BUILTIN &&
+            settings.read().mode != TelegramRouteMode.DIRECT_ONLY) showValidationError(EditionFeatures.proxyStatus(this))
     }
 
     private fun renderMode() {
@@ -169,8 +166,7 @@ internal class TelegramNetworkActivity : AppCompatActivity() {
     private fun saveRoute() {
         val config = draft() ?: return
         if (builtin() && config.mode != TelegramRouteMode.DIRECT_ONLY) {
-            if (!ClashCore.available(this)) return showValidationError(getString(R.string.network_builtin_unsupported))
-            if (!ClashProfile.exists(this)) return showValidationError(getString(R.string.clash_need_profile))
+            EditionFeatures.proxyProblem(this)?.let { return showValidationError(it) }
             settings.saveBuiltin(config.mode)
             feedback.renderFieldFeedback(getString(R.string.network_saved), FieldFeedback.SUCCESS)
             return

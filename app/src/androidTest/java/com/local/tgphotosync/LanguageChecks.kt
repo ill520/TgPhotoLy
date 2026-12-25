@@ -3,13 +3,16 @@ package com.local.tgphotosync
 import android.app.Activity
 import android.app.Application
 import android.app.Instrumentation
+import android.app.LocaleManager
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
 import android.view.inspector.WindowInspector
 import android.widget.EditText
+import android.widget.ListView
 import android.widget.TextView
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -65,6 +68,21 @@ internal fun checkEnglishInterface(test: Instrumentation, result: Bundle) {
     fun awaitScreen(screen: Int) = await(app.resources.getResourceEntryName(screen)) {
         it is MainActivity && it.findViewById<View>(screen).isShown
     }
+    fun chooseLanguage(language: AppLanguage) {
+        click(R.id.btnSettingsLanguage)
+        await("点选语言 $language") {
+            val list = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull { it.languageList() }
+                ?: return@await false
+            val index = language.ordinal
+            list.performItemClick(null, index, list.adapter.getItemId(index))
+        }
+        await("语言行显示 $language") { activity ->
+            activity is MainActivity && activity.hasWindowFocus() && AppLanguage.current(app) == language &&
+                activity.findViewById<View>(R.id.settingsScreen).isShown &&
+                activity.findViewById<TextView>(R.id.btnSettingsLanguage).text.toString() ==
+                activity.getString(R.string.language_row, activity.getString(language.label))
+        }
+    }
     // 逐页收集可见文字：出现中文或被截成省略号都算失败。用户输入框里的内容不检查。
     val checkedPages = ArrayList<String>()
     fun checkPageNow(screen: Int) = onMain {
@@ -72,7 +90,8 @@ internal fun checkEnglishInterface(test: Instrumentation, result: Bundle) {
         val problems = ArrayList<String>()
         root.visibleTexts { view ->
             val text = view.text?.toString().orEmpty()
-            if (HAN.containsMatchIn(text)) problems += "中文残留：" + text.take(40)
+            // 语言入口特意中英文都写，方便切错语言时找回来。
+            if (view.id != R.id.btnSettingsLanguage && HAN.containsMatchIn(text)) problems += "中文残留：" + text.take(40)
             val layout = view.layout
             if (layout != null && (0 until layout.lineCount).any { layout.getEllipsisCount(it) > 0 }) {
                 problems += "文字被截断：" + text.take(40)
@@ -126,7 +145,7 @@ internal fun checkEnglishInterface(test: Instrumentation, result: Bundle) {
         // 设置里的「Language」行：弹出三个选项，名字分别用各自的语言写。
         onMain {
             val row = resumed.get().findViewById<TextView>(R.id.btnSettingsLanguage)
-            check(row.text.toString() == "Language: English") { "语言行文字不对：${row.text}" }
+            check(row.text.toString() == "Language / 语言: English") { "语言行文字不对：${row.text}" }
         }
         click(R.id.btnSettingsLanguage)
         var dialogTexts = emptyList<String>()
@@ -139,7 +158,7 @@ internal fun checkEnglishInterface(test: Instrumentation, result: Bundle) {
             }
             Thread.sleep(100)
         }
-        check(dialogTexts.containsAll(listOf("Language", "Follow system", "简体中文", "English"))) {
+        check(dialogTexts.containsAll(listOf("Language / 语言", "Follow system", "简体中文", "English"))) {
             "语言选择框缺少选项：$dialogTexts"
         }
         test.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
@@ -156,9 +175,10 @@ internal fun checkEnglishInterface(test: Instrumentation, result: Bundle) {
         }
         await("切换到中文后设置页重建") {
             it !== english && it is MainActivity && it.findViewById<View>(R.id.settingsScreen).isShown &&
-                it.findViewById<TextView>(R.id.btnSettingsLanguage).text.toString() == "语言：简体中文"
+                it.findViewById<TextView>(R.id.btnSettingsLanguage).text.toString() == "语言 / Language：简体中文"
         }
         check(RuntimeText.display("未运行") == "未运行")
+        check(describe(AppLanguage.localized(app), CloudJobState(running = true)) == "正在准备…")
         check(formatMediaCaption(LocalDateTime.of(2026, 12, 17, 8, 30), source = "微信", resend = true)
             .contains("（补）") ) { "中文界面的配文应保持中文" }
         check(OfflineCityLookup(app).cityFor(39.93084, 116.38634) == "北京市")
@@ -168,9 +188,23 @@ internal fun checkEnglishInterface(test: Instrumentation, result: Bundle) {
         onMain { AppLanguage.select(app, AppLanguage.ENGLISH) }
         await("切回英文后设置页重建") {
             it !== chinese && it is MainActivity && it.findViewById<View>(R.id.settingsScreen).isShown &&
-                it.findViewById<TextView>(R.id.btnSettingsLanguage).text.toString() == "Language: English"
+                it.findViewById<TextView>(R.id.btnSettingsLanguage).text.toString() == "Language / 语言: English"
         }
-        result.putString("language_switch", "PASS: settings row, chooser options, recreate to Chinese and back")
+        check(describe(AppLanguage.localized(app), CloudJobState(running = true)) == "Preparing…")
+
+        // 从弹框实际点选。系统已用英文时，这两次切换可能不重建页面，语言行也必须及时更新。
+        chooseLanguage(AppLanguage.SYSTEM)
+        val systemLocales = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            checkNotNull(app.getSystemService(LocaleManager::class.java)).systemLocales
+        } else app.resources.configuration.locales
+        await("动态文案跟随系统") { activity ->
+            val chinese = systemLocales[0].language == "zh"
+            (activity.resources.configuration.locales[0].language == "zh") == chinese &&
+                RuntimeText.display("未运行") == (if (chinese) "未运行" else "Not running")
+        }
+        chooseLanguage(AppLanguage.ENGLISH)
+        await("恢复英文") { it.getString(R.string.language_system) == "Follow system" && !RuntimeText.prefersChinese() }
+        result.putString("language_switch", "PASS: settings chooser, Chinese, English, follow system, restore progress")
 
         check(RuntimeText.display("未运行") == "Not running") { "代码提示未翻译" }
         check(RuntimeText.display("手机共享存储: photos 0 · videos 0") == "Phone shared storage: photos 0 · videos 0")
@@ -190,6 +224,13 @@ internal fun checkEnglishInterface(test: Instrumentation, result: Bundle) {
 }
 
 private val HAN = Regex("[\\u3400-\\u9fff]")
+
+private fun View.languageList(): ListView? = when {
+    !isShown -> null
+    this is ListView && count == AppLanguage.entries.size && adapter.getItem(AppLanguage.ENGLISH.ordinal) == "English" -> this
+    this is ViewGroup -> (0 until childCount).firstNotNullOfOrNull { getChildAt(it).languageList() }
+    else -> null
+}
 
 /** 遍历可见的文字控件（不含输入框）。 */
 private fun View.visibleTexts(visit: (TextView) -> Unit) {

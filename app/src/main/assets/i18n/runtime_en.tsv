@@ -449,6 +449,7 @@ ZIP 分卷缺少成员记录	The ZIP split archive is missing member records
 读取期间文件大小发生变化，请等保存完成后重试。	The file size changed while reading. Wait until it finishes saving and try again.
 超过 49.5 MiB	Over 49.5 MiB
 跟随默认规则	Follow default rules
+简洁版不带内置代理，请到「Telegram 网络」改用 HTTP 代理或直连，或安装专业版。	The Lite edition doesn't include the built-in proxy. Under "Telegram network", switch to an HTTP proxy or a direct connection, or install the Pro edition.
 还没有导入内置代理的订阅或节点。	No subscription or nodes imported for the built-in proxy yet.
 这个一键导入链接里没有订阅地址。	This one-tap import link contains no subscription address.
 这台手机的处理器不支持内置代理（只支持 64 位 ARM 手机）。	This phone's processor doesn't support the built-in proxy (64-bit ARM only).

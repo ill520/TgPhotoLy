@@ -21,7 +21,7 @@
     <string name="settings_token_ready">已保存，可以开始同步</string>
     <string name="settings_token_missing">还没有填写，开始同步前请先填写</string>
     <string name="token_next_routes">下一步：设置实时转发方向</string>
-    <string name="language_title">语言</string>
-    <string name="language_row">语言：%1$s</string>
+    <string name="language_title">语言 / Language</string>
+    <string name="language_row">语言 / Language：%1$s</string>
     <string name="language_system">跟随系统</string>
 </resources>

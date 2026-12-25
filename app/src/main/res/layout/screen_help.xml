@@ -49,7 +49,7 @@
                 android:id="@+id/tokenGuideHeading"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:fontFamily="sans-serif-medium"
+                android:fontFamily="?attr/skinTitleFont"
                 android:text="@string/token_guide_title"
                 android:textColor="@color/app_ink"
                 android:textSize="@dimen/ui_section_title" />
@@ -202,7 +202,7 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:fontFamily="sans-serif-medium"
+                android:fontFamily="?attr/skinTitleFont"
                 android:accessibilityHeading="true"
                 android:text="@string/help_target_title"
                 android:textColor="@color/app_ink"
@@ -229,7 +229,7 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:fontFamily="sans-serif-medium"
+                android:fontFamily="?attr/skinTitleFont"
                 android:accessibilityHeading="true"
                 android:text="@string/help_history_title"
                 android:textColor="@color/app_ink"
@@ -256,7 +256,7 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:fontFamily="sans-serif-medium"
+                android:fontFamily="?attr/skinTitleFont"
                 android:accessibilityHeading="true"
                 android:text="@string/help_realtime_title"
                 android:textColor="@color/app_ink"
@@ -284,7 +284,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:accessibilityHeading="true"
-                android:fontFamily="sans-serif-medium"
+                android:fontFamily="?attr/skinTitleFont"
                 android:text="@string/help_retry_title"
                 android:textColor="@color/app_ink"
                 android:textSize="@dimen/ui_section_title" />

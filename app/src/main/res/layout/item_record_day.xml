@@ -4,7 +4,7 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:accessibilityHeading="true"
-    android:fontFamily="sans-serif-medium"
+    android:fontFamily="?attr/skinTitleFont"
     android:paddingHorizontal="@dimen/ui_space_4"
     android:paddingTop="@dimen/ui_space_8"
     android:paddingBottom="@dimen/ui_space_8"

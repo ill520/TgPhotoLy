@@ -9,13 +9,23 @@ import sys
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
-PREVIEW_APK = ROOT / "app/build/outputs/apk/debug/app-debug.apk"
-TEST_APK = ROOT / "app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
+
+
+def built(edition):
+    """同一次构建的预览包和配套测试包。"""
+    out = ROOT / "app/build/outputs/apk"
+    return (out / edition / f"debug/app-{edition}-debug.apk",
+            out / "androidTest" / edition / f"debug/app-{edition}-debug-androidTest.apk")
+
+
+PREVIEW_APK, TEST_APK = built("full")
 APP = "com.local.tgphotosync.preview"
 RUNNER = APP + ".test/com.local.tgphotosync.SyncRecoveryInstrumentation"
 PERMISSIONS = ("READ_MEDIA_IMAGES", "READ_MEDIA_VIDEO", "POST_NOTIFICATIONS")
 # 模拟器系统语言多为英文，而既有场景按中文界面断言：每个场景清空数据后按应用单独设定语言（Android 13 起支持）。
 ENGLISH_CASES = ("language-english",)
+# 两个安装包各自独有的场景，其余场景两版都要通过。
+EDITION_CASES = {"full": ("clash-proxy", "tdlib-engine"), "lite": ("lite-edition",)}
 # A successful am command alone also occurs when the test process reports failure.
 EXPECT = {
     "password-locks": ("pin_token_guard", "pin_route_guard", "pin_history_guard", "pin_second_guard",
@@ -68,13 +78,17 @@ EXPECT = {
     "motion-photo-realtime": ("realtime_motion_photo",),
     "split-archive": ("split_archive_format", "split_archive_unlimited", "split_archive_fallback", "split_archive_delivered", "split_archive_resume", "recording_group_layout"),
     "cloud-restore": ("cloud_ledger", "log_query", "log_tools", "cloud_restore_volumes", "cloud_restore_single", "cloud_restore_enhanced", "cloud_restore_live",
-                      "cloud_history_scan", "cloud_restored_not_uploaded", "cloud_originals_skipped", "cloud_records_screen"),
+                      "cloud_history_scan", "cloud_restored_not_uploaded", "cloud_originals_skipped", "cloud_records_screen",
+                      "cloud_document_parts", "cloud_legacy_save"),
+    "records-move": ("records_file_seal", "records_export_import", "records_recognised", "records_many", "records_service_skip",
+                     "records_page", "records_safeguards", "records_document_parts", "records_live_metadata"),
     "upload-network": ("wifi_rules", "wifi_wait_and_resume", "wifi_leave_midway", "wifi_setting_change"),
     "quick-tile": ("tile_needs_setup", "tile_toggle"),
     "watermark": ("watermark_styles", "watermark_files", "watermark_large", "watermark_sent", "watermark_page"),
     "fingerprint-lock": ("fingerprint_scope", "fingerprint_revoked"),
     "recording-sync": ("recording_rules", "recording_realtime_delivery", "recording_access_lost", "recording_consent_and_year",
-                       "recording_history_manual", "recording_history_changed", "recording_group_reply", "recording_archive_yield"),
+                       "recording_history_manual", "recording_history_changed", "recording_history_wifi",
+                       "recording_group_reply", "recording_archive_yield"),
     "recording-locked": ("locked_recorder_delivery", "locked_shizuku_down", "recording_share_import"),
     "recording-share": ("share_consent", "share_identity", "share_source_changed", "share_destination_bound",
                         "share_delivery", "share_legacy"),
@@ -82,6 +96,7 @@ EXPECT = {
                      "tdlib_resume_cleanup"),
     "clash-proxy": ("clash_import_rules", "clash_core_nodes", "clash_forwarding", "clash_route_transport",
                     "clash_links_and_restart"),
+    "lite-edition": ("lite_contents", "lite_keeps_route_choice", "lite_network_page"),
     "photo-attachment-privacy": ("attachment_privacy", "gallery_retry_original", "gallery_retry_original_interrupt"),
     "security-boundaries": ("gallery_only_package", "retired_folder_release", "bounded_diagnostics",
                             "rate_wait_cap", "token_vault_states", "sensitive_screens_secure"),
@@ -206,13 +221,24 @@ def main(argv=None):
     select.add_argument("--suite", action="store_true", help="运行所有登记场景")
     select.add_argument("--case", choices=EXPECT, action="append", help="运行指定场景，可重复")
     parser.add_argument("--reuse-preview", action="store_true", help="允许清空该临时 AVD 上已有的预览包数据")
-    parser.add_argument("--apk", type=Path, default=PREVIEW_APK)
-    parser.add_argument("--test-apk", type=Path, default=TEST_APK)
+    parser.add_argument("--edition", choices=EDITION_CASES, default="full", help="专业版 full（默认）或简洁版 lite")
+    parser.add_argument("--apk", type=Path, help="默认使用本仓库刚构建的预览包")
+    parser.add_argument("--test-apk", type=Path)
     args = parser.parse_args(argv)
+    preview, instrumentation = built(args.edition)
+    args.apk, args.test_apk = args.apk or preview, args.test_apk or instrumentation
+    allowed = cases_for(args.edition)
+    if not args.suite and (wrong := [case for case in args.case if case not in allowed]):
+        parser.error(f"{args.edition} 版没有这些场景：{', '.join(wrong)}")
     adb = device(args.serial)
     install_preview(adb, args.apk, args.test_apk, args.reuse_preview)
-    for case in (EXPECT if args.suite else args.case):
+    for case in (allowed if args.suite else args.case):
         run_case(adb, case)
+
+
+def cases_for(edition):
+    other = {case for name, cases in EDITION_CASES.items() if name != edition for case in cases}
+    return [case for case in EXPECT if case not in other]
 
 
 def install_preview(adb, apk, test_apk, reuse_preview=False):

@@ -22,6 +22,7 @@ import android.widget.EditText
 import android.widget.Spinner
 import android.widget.TextView
 import androidx.appcompat.content.res.AppCompatResources
+import androidx.core.graphics.ColorUtils
 
 /** 在无账号的预览模拟器检查真实窗口的重建、底部导航与每个应用内入口。 */
 internal fun checkAppearance(test: Instrumentation, result: Bundle) {
@@ -128,6 +129,7 @@ internal fun checkAppearance(test: Instrumentation, result: Bundle) {
         val cycle = listOf(Appearance.LIGHT, Appearance.DARK, Appearance.FLAG, Appearance.STARRY)
         check(cycle == Appearance.entries) { "主题循环顺序应为 浅色 → 深色 → 蓝粉白 → 星空" }
         val startingIndex = cycle.indexOf(original)
+        val looks = HashMap<Appearance, List<String>>()
         onMain {
             val nav = resumed.get().findViewById<View>(R.id.mainBottomNav)
             for (label in listOf("主页", "记录", "设置")) check(nav.containsText(label)) { "底部导航缺少入口：$label" }
@@ -143,8 +145,15 @@ internal fun checkAppearance(test: Instrumentation, result: Bundle) {
             val night = resumed.get().resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
             if (expected == Appearance.DARK) check(night == Configuration.UI_MODE_NIGHT_YES)
             if (expected == Appearance.LIGHT) check(night == Configuration.UI_MODE_NIGHT_NO)
-            checkStarryDecor(test, resumed.get(), expected == Appearance.STARRY, night)
-            if (step == cycle.size) break
+            if (expected == Appearance.FLAG) check(night == Configuration.UI_MODE_NIGHT_NO) { "蓝粉白应始终是明亮底色" }
+            checkDecor(test, resumed.get(), expected == Appearance.STARRY, night)
+            onMain { looks[expected] = resumed.get().themeLook() }
+            if (step == cycle.size) {
+                // 底色、强调色、标题字体和圆角中任何一项重复，两套主题就会看着相似。
+                check(looks.size == cycle.size)
+                for (index in 0..3) check(looks.values.map { it[index] }.toSet().size == cycle.size) { "主题外观重复：$looks" }
+                break
+            }
             click(R.id.navHome)
             awaitHome()
             onMain {
@@ -334,8 +343,24 @@ private fun checkNetworkCards(activity: Activity) {
     }
 }
 
-/** 星空主题：叠加层配色、主页插画和来源卡片只在星空下出现，其他主题保持原样。 */
-private fun checkStarryDecor(test: Instrumentation, activity: Activity, starry: Boolean, night: Int) {
+private fun Activity.themeLook(): List<String> =
+    listOf(R.attr.c_app_background, R.attr.c_app_accent, R.attr.skinTitleFont, R.attr.skinCardRadius).map { id ->
+        TypedValue().also { check(theme.resolveAttribute(id, it, true)) }.coerceToString().toString()
+    }
+
+private fun Activity.checkContrast() {
+    fun color(id: Int) = TypedValue().also { check(theme.resolveAttribute(id, it, true)) }.data
+    for (surface in listOf(R.attr.c_app_background, R.attr.c_app_surface, R.attr.c_app_primary_container)) {
+        for (text in listOf(R.attr.c_app_ink, R.attr.c_app_muted, R.attr.c_app_danger, R.attr.c_app_success)) {
+            val back = ColorUtils.setAlphaComponent(color(surface), 255)
+            val ratio = ColorUtils.calculateContrast(ColorUtils.setAlphaComponent(color(text), 255), back)
+            check(ratio >= 4.5) { "${resources.getResourceEntryName(text)} 在 ${resources.getResourceEntryName(surface)} 上对比度只有 $ratio" }
+        }
+    }
+}
+
+/** 星空的插画只在星空下出现。其余三套各有主页场景，来源小卡四套共用排版。 */
+private fun checkDecor(test: Instrumentation, activity: Activity, starry: Boolean, night: Int) {
     test.runOnMainSync {
         val value = TypedValue()
         check(activity.theme.resolveAttribute(R.attr.c_app_background, value, true)) { "主题缺少页面底色属性" }
@@ -344,11 +369,16 @@ private fun checkStarryDecor(test: Instrumentation, activity: Activity, starry: 
         if (starry) check(night == Configuration.UI_MODE_NIGHT_YES) { "星空主题应使用夜间模式" }
         val hero = activity.findViewById<View>(R.id.homeHeroArt)
         if (hero != null) check((hero.visibility == View.VISIBLE) == starry) { "主页插画只应在星空主题显示" }
+        activity.findViewById<View>(R.id.skinHero)?.let {
+            check((it.visibility == View.VISIBLE) != starry) { "主页场景只应在星空以外的主题显示" }
+        }
+        activity.checkContrast()
         check((activity.findViewById<View>(R.id.guideHeroArt).visibility == View.VISIBLE) == starry)
         check((activity.findViewById<View>(R.id.starryTokenExample).visibility == View.VISIBLE) == starry)
         check((activity.findViewById<View>(R.id.developerGuideScreen).background == null) == starry)
         val camera = activity.findViewById<CompoundButton>(R.id.cbRealtimeSourceCamera)
-        check((camera.buttonDrawable == null) == starry) { "来源卡片样式只应在星空主题出现" }
+        check(camera.buttonDrawable == null && camera.background is SourceSurface) { "来源应显示为小卡" }
+        check((camera.background is StarrySourceGlass) == starry) { "来源小卡的底面与主题不符" }
         check(camera.text.toString() == activity.getString(R.string.home_sync_photo_camera)) { "来源卡片文字不应改变" }
     }
 }

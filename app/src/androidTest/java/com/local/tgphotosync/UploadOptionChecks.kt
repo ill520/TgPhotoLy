@@ -13,6 +13,10 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.media.ExifInterface
 import android.net.ConnectivityManager
+import android.net.NetworkCapabilities.TRANSPORT_CELLULAR
+import android.net.NetworkCapabilities.TRANSPORT_ETHERNET
+import android.net.NetworkCapabilities.TRANSPORT_VPN
+import android.net.NetworkCapabilities.TRANSPORT_WIFI
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -35,7 +39,7 @@ private const val OPTION_TOKEN = "123456789:OnlyForOfflineFixtureABCDEFGHIJKLMNO
 private const val OPTION_TARGET = "-1000123456795"
 
 /** 合成照片进入真实同步服务，传输层在进程内应答。仅用于断网的临时模拟器。 */
-private class OptionFixture(private val test: Instrumentation) {
+internal class OptionFixture(private val test: Instrumentation) {
     val ctx: Context = test.targetContext
     val sent = CopyOnWriteArrayList<Pair<String, ByteArray>>()
     private val rows = mutableListOf<Uri>()
@@ -130,13 +134,13 @@ private fun Bitmap.encode(format: Bitmap.CompressFormat = Bitmap.CompressFormat.
 
 /** 只走 Wi-Fi：判断、等待、恢复，以及发送途中离开 Wi-Fi 不占补发次数。 */
 internal fun checkUploadNetwork(test: Instrumentation, output: Bundle) {
-    fun link(wifi: Boolean, cell: Boolean, vpn: Boolean, behind: Boolean = false) = UploadNetwork.classify(wifi, cell, vpn) { behind }
-    check(link(wifi = true, cell = false, vpn = false) == UploadNetwork.Link.WIFI)
-    check(link(wifi = true, cell = false, vpn = true) == UploadNetwork.Link.WIFI)
-    check(link(wifi = false, cell = false, vpn = true, behind = true) == UploadNetwork.Link.WIFI)
-    check(link(wifi = false, cell = false, vpn = true) == UploadNetwork.Link.OTHER)
-    check(link(wifi = true, cell = true, vpn = true, behind = true) == UploadNetwork.Link.OTHER)
-    check(link(wifi = false, cell = true, vpn = false, behind = true) == UploadNetwork.Link.OTHER)
+    fun link(vararg active: Int) = UploadNetwork.classify { it in active }
+    check(link(TRANSPORT_WIFI) == UploadNetwork.Link.WIFI)
+    check(link(TRANSPORT_ETHERNET) == UploadNetwork.Link.WIFI)
+    check(link(TRANSPORT_VPN, TRANSPORT_WIFI) == UploadNetwork.Link.WIFI)
+    check(link(TRANSPORT_VPN) == UploadNetwork.Link.OTHER)
+    check(link(TRANSPORT_VPN, TRANSPORT_WIFI, TRANSPORT_CELLULAR) == UploadNetwork.Link.OTHER)
+    check(link(TRANSPORT_CELLULAR) == UploadNetwork.Link.OTHER)
     val f = OptionFixture(test)
     val ctx = f.ctx
     check(!UploadNetwork.wifiOnly(ctx) && UploadNetwork.issue(ctx) == TelegramNetworkIssue.OFFLINE)

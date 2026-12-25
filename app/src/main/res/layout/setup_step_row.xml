@@ -20,7 +20,7 @@
         android:layout_width="32dp"
         android:layout_height="wrap_content"
         android:background="@drawable/setup_badge_todo"
-        android:fontFamily="sans-serif-medium"
+        android:fontFamily="?attr/skinTitleFont"
         android:gravity="center"
         android:importantForAccessibility="no"
         android:includeFontPadding="false"
@@ -39,7 +39,7 @@
             android:id="@+id/setupStepTitle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:fontFamily="sans-serif-medium"
+            android:fontFamily="?attr/skinTitleFont"
             android:textColor="@color/app_ink"
             android:textSize="@dimen/ui_control_text" />
 

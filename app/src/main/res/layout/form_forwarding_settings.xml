@@ -71,7 +71,7 @@
                 android:text="@string/forwarding_year_header"
                 android:textColor="@color/app_ink"
                 android:textSize="@dimen/ui_body_text"
-                android:fontFamily="sans-serif-medium" />
+                android:fontFamily="?attr/skinTitleFont" />
 
             <Space
                 android:layout_width="24dp"
@@ -84,7 +84,7 @@
                 android:text="@string/forwarding_settings_title"
                 android:textColor="@color/app_ink"
                 android:textSize="@dimen/ui_body_text"
-                android:fontFamily="sans-serif-medium" />
+                android:fontFamily="?attr/skinTitleFont" />
         </LinearLayout>
 
         <LinearLayout

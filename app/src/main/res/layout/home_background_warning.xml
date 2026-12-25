@@ -41,7 +41,7 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:accessibilityLiveRegion="assertive"
-                android:fontFamily="sans-serif-medium"
+                android:fontFamily="?attr/skinTitleFont"
                 android:text="@string/home_warning_title"
                 android:textColor="@color/home_warning_ink"
                 android:textSize="@dimen/ui_section_title" />
@@ -87,7 +87,7 @@
         android:drawableStart="@drawable/ic_home_warning"
         android:ellipsize="end"
         android:focusable="true"
-        android:fontFamily="sans-serif-medium"
+        android:fontFamily="?attr/skinTitleFont"
         android:gravity="start|center_vertical"
         android:maxLines="1"
         android:minHeight="@dimen/ui_touch_target"

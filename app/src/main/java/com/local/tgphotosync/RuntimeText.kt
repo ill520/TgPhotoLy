@@ -1,7 +1,6 @@
 package com.local.tgphotosync
 
 import android.content.Context
-import android.os.Build
 import java.time.Month
 import java.time.format.TextStyle
 import java.util.Locale
@@ -37,7 +36,6 @@ internal object RuntimeText {
     @Volatile private var exact: Map<String, String> = emptyMap()
     @Volatile private var templates: List<Entry> = emptyList()
     @Volatile private var loaded = false
-    @Volatile private var chinese: Boolean? = null
     private val cache = object : LinkedHashMap<String, String>(256, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?) = size > 600
     }
@@ -46,9 +44,8 @@ internal object RuntimeText {
         appContext = context.applicationContext ?: context
     }
 
-    /** 语言切换后清空判断结果和缓存。 */
+    /** 语言切换后清空译文缓存。跟随系统时语言可在进程运行中改变，不缓存语言判断。 */
     fun reset() {
-        chinese = null
         synchronized(cache) { cache.clear() }
     }
 
@@ -56,7 +53,7 @@ internal object RuntimeText {
     fun display(text: CharSequence?): CharSequence? {
         if (text == null || text.isEmpty() || !HAN.containsMatchIn(text)) return text
         val context = appContext ?: return text
-        if (showsChinese(context)) return text
+        if (AppLanguage.showsChinese(context)) return text
         val plain = text.toString()
         val translated = translate(plain)
         // 带样式的文字翻译后不再保留样式，宁可失去加粗也不显示中英混杂。
@@ -68,19 +65,11 @@ internal object RuntimeText {
     /** 发往 Telegram 的配文和分隔线：跟随界面语言。尚未初始化（例如纯单元测试）时保持中文。 */
     fun outgoing(text: String): String {
         val context = appContext ?: return text
-        return if (!HAN.containsMatchIn(text) || showsChinese(context)) text else translate(text)
+        return if (!HAN.containsMatchIn(text) || AppLanguage.showsChinese(context)) text else translate(text)
     }
 
     /** 当前界面是否中文；尚未初始化时按中文处理（保持原有行为）。 */
-    fun prefersChinese(): Boolean = appContext?.let { showsChinese(it) } ?: true
-
-    /**
-     * Android 13 起由系统切换语言，新语言在 [reset] 之后才生效。这段空档里若缓存结果，切到中文后仍会一直翻译成英文，
-     * 所以每次直接读系统配置，开销很小。更早的版本读取保存的选择，切换前已写好，可以缓存。
-     */
-    private fun showsChinese(context: Context): Boolean =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) AppLanguage.showsChinese(context)
-        else chinese ?: AppLanguage.showsChinese(context).also { chinese = it }
+    fun prefersChinese(): Boolean = appContext?.let { AppLanguage.showsChinese(it) } ?: true
 
     /** 供测试直接调用：不看当前语言，强制翻译成英文。 */
     internal fun translate(text: String): String {

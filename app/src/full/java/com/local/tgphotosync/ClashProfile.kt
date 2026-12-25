@@ -43,7 +43,13 @@ internal object ClashProfile {
 
     fun file(context: Context): File = File(dir(context), "profile.yaml")
 
+    private fun partial(context: Context) = File(dir(context), "profile.yaml.part")
+
     fun exists(context: Context): Boolean = file(context).let { it.isFile && it.length() > 0 }
+
+    // 中断的导入可能只留下临时文件或订阅设置。仍允许清除，但不能据此启动代理。
+    fun hasSavedData(context: Context): Boolean =
+        file(context).exists() || partial(context).exists() || prefs(context).all.isNotEmpty()
 
     fun subscriptionUrl(context: Context): String? = prefs(context).getString(KEY_URL, null)
 
@@ -121,18 +127,27 @@ internal object ClashProfile {
     }
 
     /** 保存节点内容。url 为 null 表示手动导入。 */
+    @Synchronized
     fun save(context: Context, content: ClashImport.Inline, url: String?): Boolean {
         val target = file(context)
-        val partial = File(target.path + ".part")
-        partial.writeText(content.text, Charsets.UTF_8)
-        if (!partial.renameTo(target)) return false
+        val partial = partial(context)
+        try {
+            partial.writeText(content.text, Charsets.UTF_8)
+            if (!partial.renameTo(target)) return false
+        } finally {
+            if (partial.isFile) partial.delete()
+        }
         return prefs(context).edit().putString(KEY_SOURCE, if (url == null) "inline" else "url")
             .putString(KEY_URL, url).putLong(KEY_UPDATED, System.currentTimeMillis()).commit()
     }
 
+    @Synchronized
     fun clear(context: Context): Boolean {
-        file(context).delete()
-        return prefs(context).edit().clear().commit()
+        fun remove(file: File) = !file.exists() || file.delete()
+        val profileRemoved = remove(file(context))
+        val partialRemoved = remove(partial(context))
+        val settingsRemoved = prefs(context).edit().clear().commit()
+        return profileRemoved && partialRemoved && settingsRemoved
     }
 
     private fun isWebUrl(value: String) = value.startsWith("https://", true) || value.startsWith("http://", true)

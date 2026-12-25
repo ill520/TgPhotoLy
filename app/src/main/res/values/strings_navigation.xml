@@ -12,7 +12,7 @@
     <string name="contact_telegram">Telegram @lanyuan</string>
     <string name="contact_x">X (Twitter) @seaskyfor</string>
     <string name="external_link_unavailable">Can\'t open the link. Check that a browser or the matching app is installed.</string>
-    <string name="drawer_version">Version %1$s</string>
+    <string name="drawer_version">Version %1$s · %2$s</string>
     <string name="help_intro">To back up existing photos and videos, create a bot and prepare a receiving chat first, then choose what to sync. If you only send to yourself, you can use your private chat with the bot.</string>
     <string name="help_target_title">Prepare a receiving chat</string>
     <string name="help_target_body"><b>Private chat</b>　Ask the recipient to open this bot in Telegram, tap \"Start\" and send a message. Enter the recipient\'s own @username as the destination. For backfill, tick \"Look up by personal username\" and verify soon after. To back up to yourself, enter your own username.\n\n<b>Channel</b>　In Telegram, open the channel info → Administrators → Add administrator, pick this bot and allow \"Post messages\". Enter the public @username or t.me/username from the channel info as the destination.\n\n<b>Group</b>　Add the bot to the group and allow it to send text and files. Enter the group\'s public username or t.me link as the destination.\n\nFor groups or channels with only a private invite link, enter the full numeric ID provided by the chat admin, keeping the leading minus sign. Invite links, links to single messages and the bot\'s own username can\'t be used as a destination.</string>

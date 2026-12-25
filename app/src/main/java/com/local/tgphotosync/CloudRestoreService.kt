@@ -119,6 +119,9 @@ class CloudRestoreService : Service() {
     @Volatile private var restorer: CloudRestorer? = null
     private var nextNotice = 0L
 
+    // Android 12 及以下服务不会随 AppCompat 页面重建，通知和结果在显示时取当前语言。
+    private val texts: Context get() = AppLanguage.localized(this)
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -127,7 +130,7 @@ class CloudRestoreService : Service() {
             if (worker == null) stopSelf(startId)
             return START_NOT_STICKY
         }
-        SyncContinuity.ensureSyncNotificationChannel(this)
+        SyncContinuity.ensureSyncNotificationChannel(texts)
         startForeground(NOTIFICATION, notification())
         val action = intent?.action
         val id = intent?.getLongExtra("id", 0L) ?: 0L
@@ -152,13 +155,13 @@ class CloudRestoreService : Service() {
                     if (action == ACTION_SCAN) scan(db) { lock.acquire(WAKE_MS) } else restore(db, action, id) { lock.acquire(WAKE_MS) }
                 }
             } catch (_: InterruptedException) {
-                getString(R.string.cloud_job_cancelled)
+                texts.getString(R.string.cloud_job_cancelled)
             } catch (failure: CloudFailure) {
-                failure.describe(this)
+                failure.describe(texts)
             } catch (_: SQLException) {
-                getString(R.string.cloud_error_database)
+                texts.getString(R.string.cloud_error_database)
             } catch (failure: IOException) {
-                RuntimeText.display((failure as? TdlibFailure)?.message ?: getString(R.string.cloud_error_interrupted))
+                RuntimeText.display((failure as? EnhancedFailure)?.message ?: texts.getString(R.string.cloud_error_interrupted))
             } finally {
                 if (lock.isHeld) lock.release()
             }
@@ -199,7 +202,7 @@ class CloudRestoreService : Service() {
         val explicit = HashSet<Long>()
         val handled = HashSet<Long>()
         if (action == ACTION_ONE) explicit += id
-        if (files.isEmpty()) return getString(R.string.cloud_job_nothing)
+        if (files.isEmpty()) return texts.getString(R.string.cloud_job_nothing)
         update(force = true) { it.copy(total = it.total + files.size) }
         var renewAt = 0L
         val engine = CloudRestorer(applicationContext, ::checkActive, { done, total ->
@@ -241,7 +244,7 @@ class CloudRestoreService : Service() {
                 last = engine.restore(db, file)
                 update { it.copy(done = it.done + 1) }
             } catch (failure: CloudFailure) {
-                problems += name to failure.describe(this)
+                problems += name to failure.describe(texts)
                 update { it.copy(failed = it.failed + 1) }
                 // 空间、权限和网络问题会影响后面所有文件，继续只会重复失败。
                 stopped = failure.text in setOf(R.string.cloud_error_space, R.string.cloud_error_storage,
@@ -250,20 +253,21 @@ class CloudRestoreService : Service() {
         }
         if (stopped) CloudRestoreJob.clearQueue()
         val result = CloudRestoreJob.state
+        val strings = texts
         if (action == ACTION_ONE && result.total == 1) {
             problems.firstOrNull()?.let { return it.second }
             update { it.copy(savedUri = last?.toString()) }
-            return getString(R.string.cloud_job_one_done)
+            return strings.getString(R.string.cloud_job_one_done)
         }
         val left = result.total - result.done - result.skipped - result.failed
         return buildList {
-            add(getString(R.string.cloud_job_done, result.done, result.skipped, result.failed))
-            if (left > 0) add(getString(R.string.cloud_job_left, left))
+            add(strings.getString(R.string.cloud_job_done, result.done, result.skipped, result.failed))
+            if (left > 0) add(strings.getString(R.string.cloud_job_left, left))
             // 逐个说明没取回的文件和原因，过多时只列前几个。
             problems.take(PROBLEM_LINES).forEach { (name, reason) ->
-                add(getString(R.string.cloud_job_problem, name ?: getString(R.string.failure_no_name), reason))
+                add(strings.getString(R.string.cloud_job_problem, name ?: strings.getString(R.string.failure_no_name), reason))
             }
-            if (problems.size > PROBLEM_LINES) add(getString(R.string.cloud_job_more_problems, problems.size - PROBLEM_LINES))
+            if (problems.size > PROBLEM_LINES) add(strings.getString(R.string.cloud_job_more_problems, problems.size - PROBLEM_LINES))
         }.joinToString("\n")
     }
 
@@ -284,7 +288,7 @@ class CloudRestoreService : Service() {
             }.run(db, chat, token)
             update(force = true) { it.copy(done = it.done + 1) }
         }
-        return getString(R.string.cloud_scan_done, found)
+        return texts.getString(R.string.cloud_scan_done, found)
     }
 
     private fun notification(): Notification {
@@ -292,19 +296,20 @@ class CloudRestoreService : Service() {
         val cancel = PendingIntent.getService(this, 7, Intent(this, CloudRestoreService::class.java).setAction(ACTION_CANCEL),
             PendingIntent.FLAG_IMMUTABLE)
         val state = CloudRestoreJob.state
+        val strings = texts
         fun base() = NotificationCompat.Builder(this, SyncService.CHANNEL).setSilent(true).setOngoing(true).setOnlyAlertOnce(true)
             .setSmallIcon(android.R.drawable.stat_sys_download).setContentIntent(open)
-            .setContentTitle(getString(if (state.scanning) R.string.cloud_scan_title else R.string.cloud_job_title))
-            .addAction(0, getString(R.string.cancel_action), cancel)
+            .setContentTitle(strings.getString(if (state.scanning) R.string.cloud_scan_title else R.string.cloud_job_title))
+            .addAction(0, strings.getString(R.string.cancel_action), cancel)
         // 锁屏上不显示文件名。
-        return base().setContentText(describe(this, state)).setPublicVersion(base().build())
+        return base().setContentText(describe(strings, state)).setPublicVersion(base().build())
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .apply { state.percent?.let { setProgress(100, it, false) } }.build()
     }
 
     override fun onDestroy() {
         cancelWork()
-        CloudRestoreJob.change { if (it.running) it.copy(running = false, message = getString(R.string.cloud_job_cancelled)) else it }
+        CloudRestoreJob.change { if (it.running) it.copy(running = false, message = texts.getString(R.string.cloud_job_cancelled)) else it }
         super.onDestroy()
     }
 }

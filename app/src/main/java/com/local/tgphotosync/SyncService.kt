@@ -585,7 +585,7 @@ class SyncService : BackupForegroundService() {
         }
         activeService = this
         if (recordingRelay == null) recordingRelay = RecordingRelay(this, { connectionRetry }) {
-            !stopped && !finishing && snapshot.running && sessionMode != SyncMode.HISTORY_ONLY &&
+            !stopped && !finishing && !RecordsMoveJob.busy && snapshot.running && sessionMode != SyncMode.HISTORY_ONLY &&
                 RealtimeSyncSettings.load(this).enabled
         }.also { it.start() }
         manager.notify(NOTIFICATION, notification(snapshot.status))
@@ -596,6 +596,7 @@ class SyncService : BackupForegroundService() {
             activeSessions.incrementAndGet()
             try {
                 checkActive()
+                awaitRecordsMove()
                 SyncDbHelper(this).use { db -> runSession(db, rules, restoring) }
             } catch (_: InterruptedException) {
                 // 正常停止，尚未确认的媒体留到下次处理。
@@ -955,6 +956,9 @@ class SyncService : BackupForegroundService() {
         var nextReadRecovery = 0L
         var checkedFinalHistoryChange = false
         var checkedHistoryReads = false
+        // 同名同大小、但内容不同的文件，每轮扫描不再重复读取。
+        val carriedDifferent = HashSet<String>()
+        val carriedMetadata = CarriedMetadataWait()
         val feed = if (!historyOnly) RealtimeGalleryFeed(this, db, boundary, includeHistory = false, { frame ->
             discovery.observeLive(frame.live)
             val images = frame.live.count { it.image }
@@ -1084,7 +1088,32 @@ class SyncService : BackupForegroundService() {
                         nextReadRecovery = lastScanAt + 60_000L
                         checkedHistoryReads = true
                     }
-                    val done = db.getDoneRecords(items = if (realtimeOnly) frame?.gallery?.items else null)
+                    val recorded = db.getDoneRecords(items = if (realtimeOnly) frame?.gallery?.items else null)
+                    // 在建计划前核对。已有计划可能有部分目标送达，不能在事后直接改成全都已发送。
+                    if (feed != null) {
+                        val retry = carriedMetadata.retryAt(db, eligibleItems.asSequence().filter {
+                            it.id !in recorded && it.id !in ambiguousIds
+                        }, SystemClock.elapsedRealtime())
+                        if (retry != null) {
+                            retryAt = retry
+                            feed.refresh()
+                            continue
+                        }
+                    }
+                    // 实时只比对文件名、大小和时间，不读内容。
+                    val carried = db.adoptCarried(eligibleItems.asSequence().filter {
+                        it.id !in recorded && it.id !in ambiguousIds && it.id !in carriedDifferent && scanScope.classify(it) ==
+                            if (realtimeOnly) RealtimeMediaScope.LIVE else RealtimeMediaScope.HISTORY
+                    }, ::checkActive, if (realtimeOnly) null else { item ->
+                        if (carriedDifferent.isEmpty()) {
+                            change { it.copy(detail = getString(R.string.records_move_sync_checking)) }
+                            notifyStatus(force = true)
+                        }
+                        carriedDifferent += item.id
+                        // 大量文件要读很久，熄屏后也不能停住。
+                        carriedCrc(this, item) { checkActive(); renewWakeLock() }
+                    })
+                    val done = if (carried.isEmpty()) recorded else recorded + carried.associateWith { "ok" }
                     val previouslyUnrouted = db.getUnroutedMedia()
                     val activeRoutes = if (historyOnly) historicalKeys else liveKeys
                     val savedTargets = ForwardingRoutes.load(this)
@@ -2408,6 +2437,19 @@ class SyncService : BackupForegroundService() {
         }
     }
 
+    /** 正在导入或导出备份记录时先等它完成。记录没到齐就开始，会把发过的照片再发一遍。 */
+    private fun awaitRecordsMove() {
+        if (!RecordsMoveJob.busy) return
+        val before = snapshot
+        change { it.copy(detail = getString(R.string.records_move_sync_waiting)) }
+        notifyStatus(force = true)
+        while (RecordsMoveJob.busy) {
+            checkActive()
+            Thread.sleep(300)
+        }
+        change { it.copy(detail = before.detail) }
+    }
+
     private fun checkActive() {
         if (stopped || finishing || Thread.currentThread().isInterrupted) throw InterruptedException()
     }
@@ -2524,7 +2566,7 @@ class SyncService : BackupForegroundService() {
         main.removeCallbacks(checkBackgroundAccess)
         recordingRelay?.stop()
         // 同步结束后关闭内置代理核心，下次连接时按需启动。等待核心退出可能要一两秒，不占用主线程。
-        Thread(ClashCore::stop, "TgPhotoLy-clash-stop").start()
+        Thread(EditionFeatures::stopProxy, "TgPhotoLy-clash-stop").start()
         if (registered) contentResolver.unregisterContentObserver(observer)
         if (networkRegistered) connectivity.unregisterNetworkCallback(networkObserver)
         task?.cancel(true)

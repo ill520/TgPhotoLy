@@ -6,7 +6,7 @@
                 <shape>
                     <solid android:color="@color/app_pressed_surface" />
                     <stroke android:width="@dimen/ui_stroke" android:color="@color/app_line" />
-                    <corners android:radius="@dimen/ui_card_radius" />
+                    <corners android:radius="?attr/skinCardRadius" />
                 </shape>
             </item>
             <item android:drawable="@drawable/record_panel" />
@@ -15,7 +15,7 @@
     <item android:id="@android:id/mask">
         <shape>
             <solid android:color="@android:color/white" />
-            <corners android:radius="@dimen/ui_card_radius" />
+            <corners android:radius="?attr/skinCardRadius" />
         </shape>
     </item>
 </ripple>

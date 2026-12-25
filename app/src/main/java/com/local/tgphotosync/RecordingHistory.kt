@@ -113,14 +113,14 @@ internal object RecordingHistory {
                         delivered(file) -> previous++
                         file !in stable || fingerprint == null -> skipped++
                         else -> {
-                            try {
-                                // 途中离开 Wi-Fi 会停下当前录音。再次发送时会先等 Wi-Fi，次数设上限以免原件读不出时空转。
-                                for (attempt in 1..5) {
+                            // 只按本次中断原因重试。回执不明时，即使网络恰好切换也不能追加发送。
+                            for (attempt in 1..5) {
+                                try {
                                     relay.sendHistory(db, file, fingerprint)
-                                    if (delivered(file) || !UploadNetwork.waitsForWifi(app)) break
+                                    break
+                                } catch (failure: MediaFailure) {
+                                    if (failure.code != TelegramNetworkIssue.WIFI.code) break
                                 }
-                            } catch (_: MediaFailure) {
-                                // 入队后被替换或移除的文件不能影响后续条目。
                             }
                             if (delivered(file)) sent++ else skipped++
                             batch.problem?.let { status = it; return }

@@ -445,6 +445,8 @@ internal class RecordingRelay(
                 finish(db, file, key, "skipped", failure.diagnostic, refundAttempt = true)
             } else {
                 finish(db, file, key, "unconfirmed", failure.diagnostic, refundAttempt = notDelivered)
+                // 历史任务只重试明确因离开 Wi-Fi 中断、请求体尚未写完的这一次。
+                if (batch != null && notDelivered && failure.code == TelegramNetworkIssue.WIFI.code) throw failure
                 if (failure.scope != FailureScope.ITEM) reportFailure("录音接收方暂时不可用：${failure.reason}")
             }
         } catch (unknown: DeliveryUnconfirmed) {

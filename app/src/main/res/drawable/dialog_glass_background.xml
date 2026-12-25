@@ -13,13 +13,13 @@
                     android:centerColor="?attr/c_surface_edge_light"
                     android:endColor="?attr/c_surface_edge_warm"
                     android:startColor="?attr/c_surface_edge_cool" />
-                <corners android:radius="20dp" />
+                <corners android:radius="?attr/skinDialogRadius" />
             </shape>
         </item>
         <item android:bottom="1dp" android:left="1dp" android:right="1dp" android:top="1dp">
             <shape>
                 <solid android:color="@color/glass_dialog_bg" />
-                <corners android:radius="19dp" />
+                <corners android:radius="?attr/skinDialogRadius" />
             </shape>
         </item>
     </layer-list>

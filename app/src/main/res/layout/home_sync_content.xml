@@ -18,7 +18,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:accessibilityHeading="true"
-        android:fontFamily="sans-serif-medium"
+        android:fontFamily="?attr/skinTitleFont"
         android:text="@string/home_first_route_sources"
         android:textColor="@color/app_muted"
         android:textSize="@dimen/ui_body_text" />

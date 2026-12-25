@@ -28,6 +28,16 @@ class SyncRecoveryInstrumentation : Instrumentation() {
     }
 
     override fun onStart() {
+        // 上一个场景发过按键后，系统会停在键盘操作状态，列表回到顶部时会跳过表头。
+        setInTouchMode(true)
+        // 主页动画每帧都会安排下一次绘制。模拟器画得慢时，系统一直等不到主线程空闲，打开页面会卡住几十秒甚至不返回。
+        // 这几个场景核对发送顺序和回执时限，不检查动画，统一停在静止画面。其他场景恢复默认。
+        if (android.os.Build.HARDWARE == "ranchu") {
+            val scale = if (scenario in setOf("dual-gallery-history", "gallery-history-resume", "history-wait-notice",
+                    "realtime-divider-rejected")) 0 else 1
+            android.os.ParcelFileDescriptor.AutoCloseInputStream(uiAutomation.executeShellCommand(
+                "settings put global animator_duration_scale $scale")).use { it.readBytes() }
+        }
         val output = Bundle()
         try {
             check(targetContext.packageName == "com.local.tgphotosync.preview")
@@ -82,10 +92,10 @@ class SyncRecoveryInstrumentation : Instrumentation() {
                 check(android.os.Build.HARDWARE == "ranchu")
                 SyncDbHelper(targetContext).use { store ->
                     val db = store.writableDatabase
-                    check(db.version == 25)
-                    for (table in listOf("cloud_files", "cloud_parts")) check(db.rawQuery(
+                    check(db.version == 26)
+                    for (table in listOf("cloud_files", "cloud_parts", "carried_media")) check(db.rawQuery(
                         "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", arrayOf(table)).use { it.moveToFirst() }) {
-                        "升级后缺少取回凭证表" }
+                        "升级后缺少取回凭证表或换机记录表" }
                     check(db.rawQuery("SELECT 1 FROM sqlite_master WHERE type='table' AND name='recording_deliveries'", null)
                         .use { it.moveToFirst() }) { "升级后缺少录音发送记录表" }
                     check(db.rawQuery("PRAGMA table_info(live_send_queue)", null).use { columns ->
@@ -197,13 +207,7 @@ class SyncRecoveryInstrumentation : Instrumentation() {
                 finish(Activity.RESULT_OK, output)
                 return
             }
-            if (scenario == "tdlib-engine") {
-                checkTdlibEngine(this, output)
-                finish(Activity.RESULT_OK, output)
-                return
-            }
-            if (scenario == "clash-proxy") {
-                checkClashProxy(this, output)
+            if (checkEdition(scenario, this, output)) {
                 finish(Activity.RESULT_OK, output)
                 return
             }
@@ -302,6 +306,11 @@ class SyncRecoveryInstrumentation : Instrumentation() {
             }
             if (scenario == "fingerprint-lock") {
                 checkFingerprintLock(this, output)
+                finish(Activity.RESULT_OK, output)
+                return
+            }
+            if (scenario == "records-move") {
+                checkRecordsMove(this, output)
                 finish(Activity.RESULT_OK, output)
                 return
             }

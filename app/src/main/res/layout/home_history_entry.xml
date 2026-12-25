@@ -47,7 +47,7 @@
                 android:id="@+id/homeHistoryTitle"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:fontFamily="sans-serif-medium"
+                android:fontFamily="?attr/skinTitleFont"
                 android:text="@string/home_history_entry"
                 android:textColor="@color/app_ink"
                 android:textSize="@dimen/ui_body_text" />

@@ -66,4 +66,8 @@
     <string name="network_limited_seconds">[TG-429] Telegram 正在限流，请在 %1$d 秒后重新排查。</string>
     <string name="network_api_failed">[TG-%1$d] Telegram 未完成检查，请稍后重新排查。</string>
     <string name="network_unknown_error">[NET-CHECK] 无法完成检查，请核对连接方式并重新排查。</string>
+    <string name="network_node_kind_http">手动填写 HTTP 代理</string>
+    <string name="network_node_kind_builtin">内置代理（订阅链接、节点链接、扫码导入）</string>
+    <string name="network_builtin_manage">管理内置代理</string>
+    <string name="tdlib_entry">增强通道（MTProxy、大文件）</string>
 </resources>

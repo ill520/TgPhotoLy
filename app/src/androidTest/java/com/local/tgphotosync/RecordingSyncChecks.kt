@@ -129,7 +129,13 @@ internal fun checkRecordingSync(test: Instrumentation, output: Bundle) {
     val renamedName = "乙(13800000000)_20261201121000.mp3"
     val changedVolume = "丙(13800000000)_20261201122000.mp3"
     val block = 1024 * 1024
-    interceptRecordingReceipts(expectedToken = { if (manualHistory.get()) historyToken else token }) { method, body ->
+    val recoveredName = "微信录音 断线恢复_20261130070000.aac"
+    val uncertainName = "微信录音 回执不明_20261130071000.aac"
+    val wifiRequests = AtomicInteger(-1)
+    interceptRecordingReceipts(expectedToken = { if (manualHistory.get()) historyToken else token }, onDisconnect = {
+        // 首次请求写入被拦截，连接关闭时 Wi-Fi 已恢复，早于上层任务判断是否补发。
+        if (wifiRequests.get() >= 0 && wifiRequests.getAndIncrement() == 0) UploadNetwork.testLink = UploadNetwork.Link.WIFI
+    }) { method, body ->
         if (manualHistory.get() && method != "sendDocument" && method != "sendMediaGroup") {
             val bot = JSONObject().put("id", 2).put("is_bot", true)
             val info = when (method) {
@@ -201,6 +207,10 @@ internal fun checkRecordingSync(test: Instrumentation, output: Bundle) {
         bodies[name] = document
         // QQ 录音的第一次回执内容不完整，模拟回执丢失。
         if (name == qqName && loseFirstQqReceipt.getAndSet(false)) return@interceptRecordingReceipts "{\"ok\":true}"
+        if (name == uncertainName) {
+            UploadNetwork.testLink = UploadNetwork.Link.OTHER
+            return@interceptRecordingReceipts "{\"ok\":true}"
+        }
         arrived.add(name)
         if (manualHistory.get() && name == olderName) {
             // 第一个回执返回期间，替换一个同名、等长、时间戳也相同的排队文件。
@@ -488,6 +498,33 @@ internal fun checkRecordingSync(test: Instrumentation, output: Bundle) {
         check(arrived.drop(realtimeCount) == expectedHistory && groups.size == 6)
         check(!SyncService.snapshot.running && !RecordingAccess.anyEnabled(ctx))
         output.putString("recording_history_manual", "PASS: 历史录音单独启动、独立令牌和目标，仅发启动前的有效录音，普通优先、队内按时序")
+
+        files.clear()
+        val recovered = put("app_rec/", recoveredName, ByteArray(400) { 9 }, old.modified)
+        val uncertain = put("app_rec/", uncertainName, ByteArray(410) { 7 }, old.modified + 1)
+        val previousWifi = UploadNetwork.wifiOnly(ctx)
+        val previousLink = UploadNetwork.testLink
+        try {
+            // 假连接放行建连，首块由实际写入检查拦截。第二条则在完整交出请求后丢失回执并断网。
+            UploadNetwork.setWifiOnly(ctx, true)
+            UploadNetwork.testLink = UploadNetwork.Link.OTHER
+            wifiRequests.set(0)
+            check(RecordingHistory.start(ctx, historyToken, historyTarget))
+            await("历史录音切换网络") { !RecordingHistory.active }
+            check(wifiRequests.get() == 3) { "预计拦截一次、成功一次、回执不明一次，实际 ${wifiRequests.get()} 次" }
+            SyncDbHelper(ctx).use { db ->
+                val route = telegramChannelKey(historyTarget)
+                val sent = checkNotNull(db.recordingDelivery(recovered.documentId, route))
+                val unknown = checkNotNull(db.recordingDelivery(uncertain.documentId, route))
+                check(sent.state == "sent" && sent.attempts == 1)
+                check(unknown.state == "unconfirmed" && unknown.attempts == 1)
+            }
+            output.putString("recording_history_wifi", "PASS: 写入前断线并立即恢复可继续，回执不明遇断网未追加发送")
+        } finally {
+            wifiRequests.set(-1)
+            UploadNetwork.testLink = previousLink
+            UploadNetwork.setWifiOnly(ctx, previousWifi)
+        }
     }
 }
 
@@ -565,7 +602,8 @@ private fun checkRecordingRules() {
     check(acceptsRecording("a.mp3") && acceptsRecording("b.AAC") && !acceptsRecording(".a.mp3") && !acceptsRecording("c.txt"))
 }
 
-internal fun interceptRecordingReceipts(expectedToken: (() -> String)? = null, reply: (String, ByteArrayOutputStream) -> String) {
+internal fun interceptRecordingReceipts(expectedToken: (() -> String)? = null, onDisconnect: () -> Unit = {},
+                                        reply: (String, ByteArrayOutputStream) -> String) {
     URL.setURLStreamHandlerFactory { protocol ->
         if (protocol != "https") null else object : URLStreamHandler() {
             override fun openConnection(url: URL): URLConnection = error("应显式指定直连")
@@ -577,7 +615,7 @@ internal fun interceptRecordingReceipts(expectedToken: (() -> String)? = null, r
                     private val request = ByteArrayOutputStream()
 
                     override fun connect() {}
-                    override fun disconnect() {}
+                    override fun disconnect() = onDisconnect()
                     override fun usingProxy() = false
                     override fun getCipherSuite() = "offline-test"
                     override fun getLocalCertificates(): Array<Certificate>? = null
